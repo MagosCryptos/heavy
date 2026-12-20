@@ -2,7 +2,8 @@
 	import {
 		RiskAcknowledgment,
 		LiquidationPriceInput,
-		SwapLossNotice
+		SwapLossNotice,
+		WayBackNotice
 	} from '#lib/components/forms/index.js';
 	import {
 		Amount,
@@ -236,6 +237,16 @@
 						<SwapAgainstOracle loss={form.swap.judged?.loss} />
 					{/snippet}
 				</ValueUpdate>
+				{#if form.isIncreasing}
+					<ValueUpdate
+						label="Selling It Back vs Oracle Price"
+						title="What the exchange would pay now for the collateral this swap buys, against its value at the oracle price. A leveraged position is left by selling collateral this way, unless its debt is repaid with BOLD from elsewhere"
+					>
+						{#snippet after()}
+							<SwapAgainstOracle loss={form.wayBack?.loss} />
+						{/snippet}
+					</ValueUpdate>
+				{/if}
 			</div>
 		</div>
 	{/if}
@@ -268,6 +279,11 @@
 			symbol={form.loan.collateralSymbol}
 			advice="A smaller change moves the pool less."
 		/>
+	{/if}
+
+	<!-- Whether the collateral a lever up buys could be sold back: a warning, nothing to accept -->
+	{#if form.showsSwapLoss}
+		<WayBackNotice wayBack={form.wayBack} symbol={form.loan.collateralSymbol} />
 	{/if}
 
 	<!-- Liquidation-risk acknowledgment gate -->

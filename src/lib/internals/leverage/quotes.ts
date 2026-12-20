@@ -86,6 +86,25 @@ export async function quoteExactOutput(
 }
 
 /**
+ * What the exchange would pay now for `collateralAmount`: the way out of a
+ * leveraged position, which holds no BOLD to repay its debt with and is left
+ * by selling collateral (a lever down, a close from collateral). An open and a
+ * lever up are quoted beside it: the two directions draw on different depth,
+ * and a purchase near the oracle price says nothing of the sale (on
+ * 2026-12-20 mainnet's rETH pool sold rETH 0.9% over the oracle and paid at
+ * most 584 BOLD for any amount of it). 0 where the exchange can't fill the
+ * sale at all.
+ */
+export async function quoteSaleBack(collateralAmount: bigint, branchId: BranchId): Promise<bigint> {
+	try {
+		return await quoteExactInput(collateralAmount, true, branchId);
+	} catch (error) {
+		if (error instanceof InsufficientLiquidityError) return 0n;
+		throw error;
+	}
+}
+
+/**
  * Calculate price impact by comparing marginal vs bulk exchange rate
  *
  * @param inputAmount - Amount to swap

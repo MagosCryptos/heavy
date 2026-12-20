@@ -10,7 +10,8 @@
 		CollateralSelector,
 		RiskAcknowledgment,
 		LiquidationPriceInput,
-		SwapLossNotice
+		SwapLossNotice,
+		WayBackNotice
 	} from '#lib/components/forms/index.js';
 	import {
 		Amount,
@@ -43,7 +44,7 @@
 	} from '#lib/state/loans/positionChecks.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/account/balanceChecks.js';
 	import { openLeverageQuote, priceImpactInWords } from '#lib/state/loans/leverageQuotes.js';
-	import { SwapCheck } from '#lib/state/loans/swapCheck.svelte.js';
+	import { SwapCheck, judgeWayBack } from '#lib/state/loans/swapCheck.svelte.js';
 	import { parseEther, maxUint256 } from 'viem';
 
 	const flowContext = getFlowContext();
@@ -121,6 +122,12 @@
 					price: prices.getRawPrice(branch.symbol)
 				}
 	);
+
+	// The way out of the position this opens, beside the way in: what selling
+	// the collateral the swap buys would give up now. The form quoted the
+	// purchase alone, and opened on a branch whose pool pays next to nothing
+	// for the collateral.
+	const wayBack = $derived(judgeWayBack(currentQuote, prices.getRawPrice(branch.symbol)));
 
 	// Leverage calculations
 	const totalExposure = $derived(
@@ -462,6 +469,17 @@
 						</span>
 					</div>
 					<div class="summary-item">
+						<span
+							class="summary-label"
+							title="What the exchange would pay now for the collateral this swap buys, against its value at the oracle price. A leveraged position is left by selling collateral this way, unless its debt is repaid with BOLD from elsewhere"
+						>
+							Selling It Back vs Oracle Price
+						</span>
+						<span class="summary-value">
+							<SwapAgainstOracle loss={wayBack?.loss} />
+						</span>
+					</div>
+					<div class="summary-item">
 						<span class="summary-label">Risk Level</span>
 						{#if position.riskLevel !== null}
 							<RiskBadge level={position.riskLevel} kind="liquidation" />
@@ -514,6 +532,11 @@
 				symbol={branch.symbol}
 				advice="A smaller position, or less leverage, moves the pool less."
 			/>
+		{/if}
+
+		<!-- Whether the collateral bought could be sold back: a warning, nothing to accept -->
+		{#if !isPastLiquidation(status)}
+			<WayBackNotice {wayBack} symbol={branch.symbol} />
 		{/if}
 
 		<!-- Liquidation-risk acknowledgment gate -->

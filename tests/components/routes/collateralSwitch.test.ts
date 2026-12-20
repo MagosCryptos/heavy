@@ -119,6 +119,7 @@ describe('switching collateral on a form that stays mounted', () => {
 					prices: {
 						formattedPrices: { ETH: 2500, WSTETH: 3000, RETH: 2800 },
 						getPrice: () => 2000,
+						getRawPrice: () => 2000n * 10n ** 18n,
 						isStale: () => false
 					},
 					shutdown: { isBranchShutdown: () => false },

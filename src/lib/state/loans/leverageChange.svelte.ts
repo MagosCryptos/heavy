@@ -23,7 +23,7 @@ import {
 	meetsMinDebt,
 	riskAllowsSubmit
 } from './positionChecks.js';
-import { SwapCheck } from './swapCheck.svelte.js';
+import { SwapCheck, judgeWayBack } from './swapCheck.svelte.js';
 import { valueOfPredictedUpfrontFee } from './upfrontFee.svelte.js';
 
 const E18 = 10n ** 18n;
@@ -211,6 +211,13 @@ export class LeverageChangeForm extends LoanTab {
 					price: this.collateralPriceWei
 				};
 	});
+
+	/**
+	 * The way back from a lever up, beside the way in: what selling the
+	 * collateral it buys would give up now. Null for a lever down, which is
+	 * that sale
+	 */
+	readonly wayBack = $derived(judgeWayBack(this.currentQuote, this.collateralPriceWei));
 
 	/**
 	 * A lever down whose sale returns too little to lower the LTV: it would

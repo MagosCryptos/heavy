@@ -4,7 +4,8 @@
 import {
 	calculateLeverageParams,
 	quoteExactOutput,
-	quoteLeverageChange
+	quoteLeverageChange,
+	quoteSaleBack
 } from '#lib/internals/leverage/quotes.js';
 import { assertFlashLoanable } from '#lib/internals/leverage/flashLoans.js';
 import { applySlippage } from '#lib/internals/protocol/rules.js';
@@ -18,16 +19,23 @@ export function priceImpactInWords(priceImpact: number | null): string {
 }
 
 /**
- * The quote for opening a leveraged position, taken as the form changes. Create
- * during component initialisation.
+ * The quote for opening a leveraged position, taken as the form changes, with
+ * what selling the collateral it buys would return now (`saleBack`: the way
+ * out, quoted beside the way in). Create during component initialisation.
  */
 export function openLeverageQuote<
 	Inputs extends { deposit: bigint; leverage: number; branchId: BranchId }
 >(inputs: () => Inputs, wanted: () => boolean) {
-	return new MatchedQuote<Inputs, Awaited<ReturnType<typeof calculateLeverageParams>>>({
+	return new MatchedQuote<
+		Inputs,
+		Awaited<ReturnType<typeof calculateLeverageParams>> & { saleBack: bigint }
+	>({
 		inputs,
 		wanted,
-		take: ({ deposit, leverage, branchId }) => calculateLeverageParams(deposit, leverage, branchId)
+		take: async ({ deposit, leverage, branchId }) => {
+			const quote = await calculateLeverageParams(deposit, leverage, branchId);
+			return { ...quote, saleBack: await quoteSaleBack(quote.flashLoanAmount, branchId) };
+		}
 	});
 }
 
@@ -36,22 +44,29 @@ export function openLeverageQuote<
  * matched on what the user chose (the inputs), and the flash loan is sized as
  * it is taken (`flashLoan`) and carried with it: the size follows the debt,
  * which interest moves at every block, so as an input it would drop the quote
- * at every read of the loan. Create during component initialisation.
+ * at every read of the loan. A lever up carries what selling the collateral it
+ * buys would return now (`saleBack`); a lever down is that sale, and carries
+ * null. Create during component initialisation.
  */
 export function leverageChangeQuote<
 	Inputs extends { direction: Parameters<typeof quoteLeverageChange>[0]; branchId: BranchId }
 >(inputs: () => Inputs, flashLoan: () => bigint, wanted: () => boolean) {
 	return new MatchedQuote<
 		Inputs,
-		Awaited<ReturnType<typeof quoteLeverageChange>> & { flashLoanAmount: bigint }
+		Awaited<ReturnType<typeof quoteLeverageChange>> & {
+			flashLoanAmount: bigint;
+			saleBack: bigint | null;
+		}
 	>({
 		inputs,
 		wanted,
 		take: async ({ direction, branchId }) => {
 			const flashLoanAmount = flashLoan();
+			const quote = await quoteLeverageChange(direction, flashLoanAmount, branchId);
 			return {
 				flashLoanAmount,
-				...(await quoteLeverageChange(direction, flashLoanAmount, branchId))
+				...quote,
+				saleBack: direction === 'up' ? await quoteSaleBack(flashLoanAmount, branchId) : null
 			};
 		}
 	});

@@ -56,7 +56,8 @@ const quoteExactOutput = vi.hoisted(() => vi.fn());
 vi.mock('#lib/internals/leverage/quotes.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/leverage/quotes.js')>()),
 	quoteLeverageChange,
-	quoteExactOutput
+	quoteExactOutput,
+	quoteSaleBack: async (collateral: bigint) => collateral * 2000n
 }));
 vi.mock('#lib/internals/leverage/flashLoans.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/leverage/flashLoans.js')>()),

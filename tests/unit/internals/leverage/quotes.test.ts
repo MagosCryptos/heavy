@@ -39,6 +39,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 const {
 	calculateLeverageParams,
 	quoteLeverageChange,
+	quoteSaleBack,
 	calculatePriceImpact,
 	InsufficientLiquidityError
 } = await import('#lib/internals/leverage/quotes.js');
@@ -186,6 +187,32 @@ describe('leverage quotes', () => {
 				expect(readContract).not.toHaveBeenCalled();
 			}
 		);
+	});
+
+	// The way out of a leveraged position: what the pool pays for the
+	// collateral, which a purchase near the oracle price says nothing of
+	describe('quoteSaleBack', () => {
+		it('asks what selling the collateral returns now', async () => {
+			quoteAt((amount, collToBold) => (collToBold ? amount * 3000n : amount / 3000n));
+
+			expect(await quoteSaleBack(2n * E18, 2)).toBe(6000n * E18);
+			expect(calls()).toEqual([
+				{ functionName: 'quoteExactInput', args: [2n * E18, true, COLL_TOKEN] }
+			]);
+		});
+
+		it('is nothing where the exchange can’t fill the sale', async () => {
+			readContract.mockRejectedValue(revert());
+
+			expect(await quoteSaleBack(2n * E18, 2)).toBe(0n);
+		});
+
+		it('fails where the exchange could not be asked', async () => {
+			const down = new HttpRequestError({ url: 'https://rpc.example' });
+			readContract.mockRejectedValue(down);
+
+			await expect(quoteSaleBack(2n * E18, 2)).rejects.toBe(down);
+		});
 	});
 
 	describe('calculatePriceImpact', () => {

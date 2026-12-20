@@ -60,6 +60,8 @@ function makeLoan(trove: Loan): LoanView {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockQuoteLeverageChange: ReturnType<typeof vi.fn>;
+// What the exchange would pay now for the collateral a lever up buys
+let mockQuoteSaleBack: ReturnType<typeof vi.fn>;
 // The ETH price (null = none); the oracle's raw price is read apart from it
 let livePrice: number | null;
 let rawPrice: bigint | null;
@@ -136,6 +138,8 @@ describe('loan leverage page', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockQuoteLeverageChange = vi.fn();
+		// Its oracle value, at the $2,000 the price mock holds
+		mockQuoteSaleBack = vi.fn(async (collateral: bigint) => collateral * 2000n);
 		branchTotals = null;
 		livePrice = 2000;
 		rawPrice = 2000n * E18;
@@ -164,7 +168,8 @@ describe('loan leverage page', () => {
 
 		vi.doMock('#lib/internals/leverage/quotes.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/leverage/quotes.js')>()),
-			quoteLeverageChange: mockQuoteLeverageChange
+			quoteLeverageChange: mockQuoteLeverageChange,
+			quoteSaleBack: mockQuoteSaleBack
 		}));
 	});
 
@@ -383,6 +388,60 @@ describe('loan leverage page', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// A lever up buys collateral the loan can only shed by selling it back
+	// through the same exchange: the tab quoted the purchase alone
+	describe('the way back, quoted beside a lever up', () => {
+		it(
+			'shows what selling the collateral bought would give up now, and warns from 5%',
+			async () => {
+				// 2x to 3x buys 5 ETH, worth $10,000, which the exchange would pay 9,000 BOLD for
+				mockQuoteSaleBack.mockResolvedValue(9000n * E18);
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 10_050n * E18, priceImpact: 0 });
+				const target = await mountPage();
+				setLeverage(target, '3');
+
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('20,050.00 BOLD'), QUOTE_WAIT);
+				expect(mockQuoteSaleBack).toHaveBeenLastCalledWith(5n * E18, 0);
+				expect(stat(target, 'Selling It Back vs Oracle Price')).toBe('10.00 % worse');
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					'Right now the exchange would pay 9,000.00 BOLD for the 5.0000 ETH this swap buys, worth $ 10,000.00 at the oracle price: 10.00 % less.'
+				);
+				// A warning: the change may be sent
+				await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says nothing more while the collateral sells back within 5% of the oracle',
+			async () => {
+				mockQuoteSaleBack.mockResolvedValue(9600n * E18);
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 10_050n * E18, priceImpact: 0 });
+				const target = await mountPage();
+				setLeverage(target, '3');
+
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('20,050.00 BOLD'), QUOTE_WAIT);
+				expect(stat(target, 'Selling It Back vs Oracle Price')).toBe('4.00 % worse');
+				expect(target.textContent).not.toContain('Hard to sell back right now');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'has no such figure for a lever down, which is that sale, and asks the exchange nothing more',
+			async () => {
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 4990n * E18, priceImpact: 0 });
+				const target = await mountPage();
+				setLeverage(target, '1.5');
+
+				await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('5,010.00 BOLD'), QUOTE_WAIT);
+				expect(stat(target, 'Selling It Back vs Oracle Price')).toBeUndefined();
+				expect(mockQuoteSaleBack).not.toHaveBeenCalled();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	// The exchange quotes nothing for a small trade when the pool has nothing
 	// left to pay, and the figure then read 0.00 %

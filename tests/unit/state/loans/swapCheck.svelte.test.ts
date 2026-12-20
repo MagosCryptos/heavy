@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { flushSync } from 'svelte';
 import { showModel } from '../../../mocks/show.svelte.js';
-import { SwapCheck } from '#lib/state/loans/swapCheck.svelte.js';
+import { SwapCheck, judgeWayBack } from '#lib/state/loans/swapCheck.svelte.js';
 
 /**
  * A form's check of its leverage swap against the oracle: the judgement of
@@ -31,6 +31,41 @@ function sellGivingUp(hundredths: bigint) {
 	};
 	flushSync();
 }
+
+// A leveraged loan holds no BOLD: it is left by selling collateral back
+describe('judgeWayBack', () => {
+	it('judges the sale of the collateral bought, at what the exchange would pay for it now', () => {
+		// 1.6 of the collateral, worth 3,200, for 584 BOLD: mainnet's rETH pool
+		// on 2026-12-20, which sold the same 1.6 at 0.9% over the oracle
+		expect(
+			judgeWayBack({ flashLoanAmount: (16n * E18) / 10n, saleBack: 584n * E18 }, PRICE)
+		).toEqual({
+			collateral: (16n * E18) / 10n,
+			bold: 584n * E18,
+			oracleValue: 3200n * E18,
+			loss: (8175n * E18) / 10_000n,
+			level: 'severe'
+		});
+	});
+
+	it('finds a sale at the oracle value fair, and one the exchange can’t fill a loss of all of it', () => {
+		expect(judgeWayBack({ flashLoanAmount: E18, saleBack: 2000n * E18 }, PRICE)).toMatchObject({
+			loss: 0n,
+			level: 'fair'
+		});
+		expect(judgeWayBack({ flashLoanAmount: E18, saleBack: 0n }, PRICE)).toMatchObject({
+			loss: E18,
+			level: 'severe'
+		});
+	});
+
+	it('judges nothing without a quote, for a lever down (which is the sale), or without a price', () => {
+		expect(judgeWayBack(null, PRICE)).toBeNull();
+		expect(judgeWayBack({ flashLoanAmount: E18, saleBack: null }, PRICE)).toBeNull();
+		expect(judgeWayBack({ flashLoanAmount: E18, saleBack: 584n * E18 }, null)).toBeNull();
+		expect(judgeWayBack({ flashLoanAmount: E18, saleBack: 584n * E18 }, undefined)).toBeNull();
+	});
+});
 
 describe('SwapCheck', () => {
 	it('judges nothing, and lets nothing be sent, without a quote or without a price', () => {

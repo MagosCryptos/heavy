@@ -47,7 +47,9 @@ const quoteFor = (direction: 'up' | 'down', boldAmount: bigint, flashLoanAmount:
 	direction,
 	flashLoanAmount,
 	boldAmount,
-	priceImpact: 0.002
+	priceImpact: 0.002,
+	// What the exchange would pay for the collateral a lever up buys: its oracle value
+	saleBack: direction === 'up' ? flashLoanAmount * 2000n : null
 });
 
 beforeEach(() => {
@@ -218,6 +220,28 @@ describe('LeverageChangeForm', () => {
 
 			expect(form.raisesLtv).toBe(false);
 			expect(form.isValid).toBe(true);
+		});
+
+		// The way back from a lever up is the sale of what it buys; a lever down is that sale
+		it('judges what selling back the collateral a lever up buys would give up, and nothing for a lever down', () => {
+			const form = create();
+			form.setTarget(3);
+			// 5 ETH bought, worth 10,000, which the exchange would pay 9,000 for now
+			quote.current = { ...quoteFor('up', 10_050n * WAD, 5n * WAD), saleBack: 9000n * WAD };
+			flushSync();
+			expect(form.wayBack).toMatchObject({
+				collateral: 5n * WAD,
+				bold: 9000n * WAD,
+				loss: WAD / 10n,
+				level: 'severe'
+			});
+			// A warning: it holds nothing back
+			expect(form.isValid).toBe(true);
+
+			form.setTarget(1.5);
+			quote.current = quoteFor('down', 4990n * WAD, (5n * WAD) / 2n);
+			flushSync();
+			expect(form.wayBack).toBeNull();
 		});
 
 		it('forgets the acceptance once the change is confirmed', () => {

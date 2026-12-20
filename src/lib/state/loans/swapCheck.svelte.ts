@@ -19,6 +19,34 @@ export function swapInWords(loss: bigint): string {
 		: `${formatNumber(toFloat(loss) * 100)}% worse`;
 }
 
+/**
+ * The way out of a leveraged position against the oracle: what selling back
+ * the collateral an open or a lever up buys would give up now, judged as the
+ * swap itself is (`judgeSwap`). Such a loan holds no BOLD, so it is left by
+ * that sale, and a pool that sells collateral near the oracle price may pay
+ * next to nothing for it. The forms say so from `severe` and hold nothing
+ * back for it: the pool may fill again, and the debt can be repaid with BOLD
+ * from elsewhere. Null with no quote of the sale (a lever down is the sale),
+ * or no price.
+ */
+export function judgeWayBack(
+	quote: { flashLoanAmount: bigint; saleBack: bigint | null } | null,
+	price: bigint | null | undefined
+) {
+	if (quote === null || quote.saleBack === null || price === null || price === undefined) {
+		return null;
+	}
+	const judgement = judgeSwap({
+		sells: true,
+		collateral: quote.flashLoanAmount,
+		bold: quote.saleBack,
+		price
+	});
+	return judgement === null
+		? null
+		: { collateral: quote.flashLoanAmount, bold: quote.saleBack, ...judgement };
+}
+
 /** The quote on screen as a swap (`judgeSwap`'s terms), its price as the form holds it; null with no quote */
 type QuotedSwap = () => {
 	sells: boolean;

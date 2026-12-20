@@ -33,6 +33,8 @@ const delegate: Delegate = {
 
 let mockStartFlow: ReturnType<typeof vi.fn>;
 let mockCalculateLeverageParams: ReturnType<typeof vi.fn>;
+// What the exchange would pay now for the collateral the open buys
+let mockQuoteSaleBack: ReturnType<typeof vi.fn>;
 let mockPredictFee: ReturnType<typeof vi.fn>;
 // The collateral's live price (null = none) and the wallet's ETH, for the gates
 let livePrice: number | null;
@@ -131,6 +133,8 @@ describe('multiply form: preview and submit from the quote', () => {
 		branchTotals = null;
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockCalculateLeverageParams = vi.fn();
+		// Its oracle value, at the $2,000 the price mock holds
+		mockQuoteSaleBack = vi.fn(async (collateral: bigint) => collateral * 2000n);
 		mockPredictFee = vi.fn().mockResolvedValue(0n);
 		livePrice = 2000;
 		isShutdown = false;
@@ -198,7 +202,8 @@ describe('multiply form: preview and submit from the quote', () => {
 
 		vi.doMock('#lib/internals/leverage/quotes.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/leverage/quotes.js')>()),
-			calculateLeverageParams: mockCalculateLeverageParams
+			calculateLeverageParams: mockCalculateLeverageParams,
+			quoteSaleBack: mockQuoteSaleBack
 		}));
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
@@ -345,6 +350,71 @@ describe('multiply form: preview and submit from the quote', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// A leveraged loan holds no BOLD, so it is left by selling collateral through
+	// the same exchange. The form quoted the purchase alone: an rETH position
+	// opened near the oracle price while the pool paid a fifth of it for rETH
+	describe('the way back, quoted beside the open', () => {
+		const openWith = async (saleBack: bigint) => {
+			mockQuoteSaleBack.mockResolvedValue(saleBack);
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 5n * E18,
+				boldAmount: 10_050n * E18,
+				totalDeposit: 10n * E18,
+				priceImpact: 0.001
+			});
+			const target = await mountPage();
+			setInput(deposit(target), '5');
+			setInput(target.querySelector('input[type="range"]'), '2');
+			await vi.waitFor(
+				() => expect(summaryValue(target, 'Debt')).toBe('10,050.00 BOLD'),
+				QUOTE_WAIT
+			);
+			return target;
+		};
+
+		it(
+			'shows what selling the collateral bought would give up now, and says nothing more under 5%',
+			async () => {
+				// 5 ETH, worth $10,000, for 9,700 BOLD
+				const target = await openWith(9700n * E18);
+
+				expect(mockQuoteSaleBack).toHaveBeenLastCalledWith(5n * E18, 0);
+				expect(summaryValue(target, 'Selling It Back vs Oracle Price')).toBe('3.00 % worse');
+				expect(target.textContent).not.toContain('Hard to sell back right now');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'warns, in figures, when selling it back would give up 5% or more, and holds nothing back',
+			async () => {
+				const target = await openWith(1825n * E18);
+
+				expect(summaryValue(target, 'Selling It Back vs Oracle Price')).toBe('81.75 % worse');
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					'Hard to sell back right now A leveraged position holds no BOLD: it is left by selling collateral through this exchange (lowering the leverage, or closing from collateral), unless its debt is repaid with BOLD from elsewhere. Right now the exchange would pay 1,825.00 BOLD for the 5.0000 ETH this swap buys, worth $ 10,000.00 at the oracle price: 81.75 % less.'
+				);
+				// Nothing to accept: the open's own swap is within 1% of the oracle
+				expect(target.querySelector('input[type="checkbox"]')).toBeNull();
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says so when the exchange can’t fill the sale at all',
+			async () => {
+				const target = await openWith(0n);
+
+				expect(summaryValue(target, 'Selling It Back vs Oracle Price')).toBe('100.00 % worse');
+				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+					"Right now the exchange can't fill a sale of the 5.0000 ETH this swap buys at all."
+				);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	// The zapper buys at whatever the pool quotes, and nothing on chain holds an
 	// open to the oracle: the form showed the pool's own price impact and no more
