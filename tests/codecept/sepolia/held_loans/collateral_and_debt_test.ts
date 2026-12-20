@@ -6,7 +6,8 @@
 //
 // Who takes what differs by branch: on wstETH and rETH the loan goes straight
 // to BorrowerOperations, which pulls added collateral by allowance and burns
-// repaid BOLD without one. On ETH, a loan the zapper opened repays through the
+// repaid BOLD without one. On ETH a repayment alone goes to BorrowerOperations
+// too, with nothing to approve; one that moves ETH with it goes through the
 // zapper, which pulls the BOLD by allowance.
 
 import { expect } from '@playwright/test';
@@ -139,19 +140,24 @@ Scenario(
 		I.waitForButtonEnabled(REMOVE_BUTTON, LIVE_READS_SEC);
 		I.click(REMOVE_BUTTON);
 
-		// The zapper pulls the BOLD, so the approval comes first, and the wallet says no
-		const zapper = lower('PUBLIC_COLL_0_CONTRACT_LEVERAGE_ZAPPER');
+		// A repayment alone goes straight to BorrowerOperations, which burns the
+		// BOLD from the wallet: one transaction, nothing to approve, and the
+		// wallet says no
 		const [refused] = (await I.waitForRefusedTransactions(1)) as Tx[];
 		I.waitForText('Rejected in your wallet', LIVE_READS_SEC);
-		expect(refused!.to.toLowerCase()).toBe(lower('PUBLIC_CONTRACT_BOLD_TOKEN'));
+		I.dontSee('Approve BOLD');
+		expect(refused!.to.toLowerCase()).toBe(lower('PUBLIC_COLL_0_CONTRACT_BORROWER_OPERATIONS'));
 
-		// Retry asks again, for the same approval
+		// Retry asks again, for the same repayment
 		I.click('Retry');
-		const [approval] = (await I.waitForSentTransactions(1)) as Tx[];
-		expect(approval!.data).toBe(refused!.data);
-		const { functionName, args } = decodeFunctionData({ abi: erc20Abi, data: approval!.data });
-		expect(functionName).toBe('approve');
-		expect(String(args![0]).toLowerCase()).toBe(zapper);
-		expect(args![1]).toBe(1000n * WAD);
+		const [repayment] = (await I.waitForSentTransactions(1)) as Tx[];
+		expect(repayment!.data).toBe(refused!.data);
+		const { functionName, args } = decodeFunctionData({
+			abi: BorrowerOperations,
+			data: repayment!.data
+		});
+		expect(functionName).toBe('adjustTrove');
+		// troveId, collChange, isCollIncrease, boldChange, isDebtIncrease, maxUpfrontFee
+		expect(args!.slice(0, 5)).toEqual([ETH_ZAPPED.troveId, 0n, false, 1000n * WAD, false]);
 	}
 );

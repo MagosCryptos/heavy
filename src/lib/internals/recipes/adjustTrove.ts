@@ -29,10 +29,17 @@ import { loanLink } from './links.js';
  * is for troves it opened. A trove opened directly on BorrowerOperations gets
  * such a change from BorrowerOperations instead, and its collateral comes
  * back as WETH. Adding ETH while borrowing can't be done that way: the
- * contract would pull WETH, not ETH.
+ * contract would pull WETH, not ETH. A repayment with no collateral moved goes
+ * to BorrowerOperations for every trove.
  */
 async function routesThroughZapper(request: AdjustTroveRequest): Promise<boolean> {
 	if (!isWethBranch(request.branchId)) return false;
+
+	// A repayment alone moves no ETH, so it needs no wrapping, and sent to
+	// BorrowerOperations it needs no allowance either: the BOLD is burnt from
+	// the caller, and the owner may always call, whoever opened the trove.
+	// Through the zapper it took an approval first, one transaction more.
+	if (request.collateralChange === 0n && request.debtChange < 0n) return false;
 
 	const paysOut = request.collateralChange < 0n || request.debtChange > 0n;
 	if (!paysOut) return true;

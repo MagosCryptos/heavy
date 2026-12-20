@@ -206,65 +206,33 @@ describe('AdjustTrove Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n
 			};
 
-			it('returns BOLD approval + adjust when allowance insufficient', async () => {
-				mockReadContract.mockResolvedValue(0n); // No allowance
-
-				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
-
-				const steps = await getAdjustTroveSteps(repayRequest);
-
-				expect(steps.length).toBe(2);
-				expect(steps[0]!.id).toBe('approveBold');
-				expect(steps[0]!.label).toBe('Approve BOLD');
-				expect(steps[1]!.id).toBe('adjustTrove');
-				expect(steps[1]!.label).toBe('Repay Debt');
-			});
-
-			it('skips BOLD approval when allowance sufficient', async () => {
-				mockReadContract.mockResolvedValue(1000000000000000000000n); // Sufficient
-
-				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
-
-				const steps = await getAdjustTroveSteps(repayRequest);
-
-				expect(steps.length).toBe(1);
-				expect(steps[0]!.id).toBe('adjustTrove');
-			});
-
-			// adjustTroveWithRawETH pulls the BOLD with transferFrom
-			it('checks the BOLD allowance granted to the WETH zapper', async () => {
-				mockReadContract.mockResolvedValue(0n);
-
-				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
-
-				await getAdjustTroveSteps(repayRequest);
-
-				expect(mockReadContract).toHaveBeenCalledWith(
-					expect.anything(),
-					expect.objectContaining({
-						address: contractAddress('BoldToken'),
-						functionName: 'allowance',
-						args: [MOCK_ACCOUNT, contractAddress('LeverageWETHZapper', 0)]
-					})
-				);
-			});
-
 			// BorrowerOperations burns the repayment from the caller, so an
-			// approval only costs the user a transaction
-			it.each([1, 2] as const)(
-				'repays on LST branch %i with no BOLD approval',
+			// approval only costs the user a transaction. On the ETH branch a
+			// repayment went through the zapper, which pulls the BOLD and so
+			// took an approval first
+			it.each([0, 1, 2] as const)(
+				'repays on branch %i with no BOLD approval, straight to BorrowerOperations',
 				async (branchId) => {
-					mockReadContract.mockResolvedValue(0n);
+					mockReadContract.mockResolvedValue(0n); // No allowance anywhere
 
 					const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 					const steps = await getAdjustTroveSteps({ ...repayRequest, branchId });
 
 					expect(steps.map((step) => step.id)).toEqual(['adjustTrove']);
+					expect(steps[0]!.label).toBe('Repay Debt');
 					expect(mockReadContract).not.toHaveBeenCalledWith(
 						expect.anything(),
 						expect.objectContaining({ address: contractAddress('BoldToken') })
 					);
+
+					await steps[0]!.send();
+					const call = mockWriteContract.mock.calls.at(-1)![1];
+					expect(call.address).toBe(contractAddress('BorrowerOperations', branchId));
+					expect(call.functionName).toBe('adjustTrove');
+					// collChange, isCollIncrease, boldChange, isDebtIncrease
+					expect(call.args.slice(1, 5)).toEqual([0n, false, 500000000000000000000n, false]);
+					expect(call.value).toBeUndefined();
 				}
 			);
 		});
@@ -719,7 +687,7 @@ describe('AdjustTrove Flow Integration', () => {
 				);
 			});
 
-			it('executes BOLD approval for repayment', async () => {
+			it('executes BOLD approval for a repayment the zapper pulls', async () => {
 				mockReadContract.mockResolvedValue(0n);
 
 				const request: AdjustTroveRequest = {
@@ -727,7 +695,8 @@ describe('AdjustTrove Flow Integration', () => {
 					account: MOCK_ACCOUNT,
 					branchId: 0,
 					troveId: MOCK_TROVE_ID,
-					collateralChange: 0n,
+					// Withdrawn as ETH, so through the zapper, which pulls the BOLD
+					collateralChange: -100000000000000000n,
 					debtChange: -500000000000000000000n,
 					maxUpfrontFee: 100000000000000000000n
 				};
@@ -922,7 +891,8 @@ describe('AdjustTrove Flow Integration', () => {
 
 			const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
-			const repayRequest = { ...baseRequest, collateralChange: 0n, debtChange: -500n };
+			// ETH withdrawn with it, so through the zapper, which needs the allowance
+			const repayRequest = { ...baseRequest, collateralChange: -1n, debtChange: -500n };
 
 			await expect(getAdjustTroveSteps(repayRequest)).rejects.toThrow('Network error');
 		});
@@ -945,9 +915,10 @@ describe('AdjustTrove Flow Integration', () => {
 
 			const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
-			const repayRequest = { ...baseRequest, collateralChange: 0n, debtChange: -500n };
+			const repayRequest = { ...baseRequest, collateralChange: -1n, debtChange: -500n };
 			const steps = await getAdjustTroveSteps(repayRequest);
 
+			expect(steps[0]!.id).toBe('approveBold');
 			await expect(steps[0]!.send()).rejects.toThrow('BOLD approval failed');
 		});
 
@@ -1139,7 +1110,8 @@ describe('AdjustTrove Flow Integration', () => {
 				account: MOCK_ACCOUNT,
 				branchId: 0,
 				troveId: MOCK_TROVE_ID,
-				collateralChange: 0n,
+				// ETH added with it, so through the zapper, which pulls the BOLD
+				collateralChange: 1000000000000000000n,
 				debtChange: -500000000000000000000n,
 				maxUpfrontFee: 100000000000000000000n
 			};
