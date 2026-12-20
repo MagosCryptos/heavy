@@ -12,7 +12,7 @@ import type { TxReviewItem, UpdateLeverageRequest } from '#lib/state/transaction
 import { toFloat } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
 import { leverageLimits, leverageOf } from './leverage.js';
-import { leverageChangeQuote } from './leverageQuotes.js';
+import { leverageChangeQuote, priceImpactInWords } from './leverageQuotes.js';
 import { LoanTab } from './loanTab.svelte.js';
 import type { LoanScope } from './loanView.js';
 import { assessPosition, ccrRestrictionFor } from './positionAssessment.js';
@@ -384,7 +384,7 @@ export class LeverageChangeForm extends LoanTab {
 					label: q.direction === 'up' ? 'Debt' : 'Debt, at most',
 					value: `${formatNumber(this.loan.debtAmount)} → ${formatNumber(this.#projectedDebt)} BOLD`
 				},
-				{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
+				{ label: 'Price impact', value: priceImpactInWords(q.priceImpact) },
 				{ label: 'Swap vs oracle price', value: this.swap.inWords ?? '—' },
 				{ label: 'Loan to value', value: `${formatNumber(this.projectedLtv * 100, 1)}%` },
 				{

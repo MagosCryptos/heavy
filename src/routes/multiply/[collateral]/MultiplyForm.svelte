@@ -42,7 +42,7 @@
 		riskAllowsSubmit
 	} from '#lib/state/loans/positionChecks.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/account/balanceChecks.js';
-	import { openLeverageQuote } from '#lib/state/loans/leverageQuotes.js';
+	import { openLeverageQuote, priceImpactInWords } from '#lib/state/loans/leverageQuotes.js';
 	import { SwapCheck } from '#lib/state/loans/swapCheck.svelte.js';
 	import { parseEther, maxUint256 } from 'viem';
 
@@ -275,7 +275,7 @@
 						value: `${formatNumber(toFloat(q.totalDeposit), 4)} ${branch.symbol}`
 					},
 					{ label: 'Debt', value: `${formatNumber(debtAmount)} BOLD` },
-					{ label: 'Price impact', value: `${formatNumber(q.priceImpact * 100)}%` },
+					{ label: 'Price impact', value: priceImpactInWords(q.priceImpact) },
 					{ label: 'Swap vs oracle price', value: swap.inWords ?? '—' },
 					{ label: 'Loan to value', value: `${formatNumber(ltv * 100, 1)}%` },
 					{
@@ -443,11 +443,11 @@
 							Price Impact
 						</span>
 						<span class="summary-value">
-							{#if currentQuote}
-								<Amount value={currentQuote.priceImpact * 100} decimals={2} suffix="%" />
-							{:else}
-								—
-							{/if}
+							<Amount
+								value={currentQuote?.priceImpact == null ? null : currentQuote.priceImpact * 100}
+								decimals={2}
+								suffix="%"
+							/>
 						</span>
 					</div>
 					<div class="summary-item">

@@ -91,28 +91,26 @@ export async function quoteExactOutput(
  * @param inputAmount - Amount to swap
  * @param collToBold - Swap direction
  * @param branchId - The branch
- * @returns Price impact as a decimal (e.g., 0.01 = 1%)
+ * @returns Price impact as a decimal (e.g., 0.01 = 1%), or null where there
+ * is no small trade's rate to compare with: the amount is too small to take a
+ * thousandth of, or the pool quotes nothing for that thousandth. The second is
+ * a pool with nothing left to pay, where the impact is total: it read as 0%.
  */
 export async function calculatePriceImpact(
 	inputAmount: bigint,
 	collToBold: boolean,
 	branchId: BranchId
-): Promise<number> {
-	// Get output for full amount
-	const outputAmount = await quoteExactInput(inputAmount, collToBold, branchId);
-
-	// Get output for marginal amount (1/1000 of input)
+): Promise<number | null> {
+	// The marginal amount: 1/1000 of the input
 	const marginalInput = inputAmount / 1000n;
-	if (marginalInput === 0n) return 0;
+	if (marginalInput === 0n) return null;
 
+	const outputAmount = await quoteExactInput(inputAmount, collToBold, branchId);
 	const marginalOutput = await quoteExactInput(marginalInput, collToBold, branchId);
+	if (marginalOutput === 0n) return null;
 
-	// Calculate exchange rates
-	const bulkRate = Number(outputAmount) / Number(inputAmount) || 0;
-	const marginalRate = Number(marginalOutput) / Number(marginalInput) || 0;
-
-	// Price impact = (marginalRate - bulkRate) / marginalRate
-	if (marginalRate === 0) return 0;
+	const bulkRate = Number(outputAmount) / Number(inputAmount);
+	const marginalRate = Number(marginalOutput) / Number(marginalInput);
 	return (marginalRate - bulkRate) / marginalRate;
 }
 
@@ -174,8 +172,8 @@ export async function calculateLeverageParams(
 	boldAmount: bigint;
 	/** Deposit plus flash loan: the trove's collateral */
 	totalDeposit: bigint;
-	/** As a fraction, e.g. 0.01 = 1% */
-	priceImpact: number;
+	/** As a fraction, e.g. 0.01 = 1%; null where it can't be told (`calculatePriceImpact`) */
+	priceImpact: number | null;
 }> {
 	// Calculate flash loan amount (additional collateral needed)
 	const totalDeposit = (initialDeposit * leverageToBigInt(leverageFactor)) / DECIMAL_PRECISION;
@@ -213,8 +211,8 @@ export async function quoteLeverageChange(
 	 * Either way, what the debt moves by in the worst case.
 	 */
 	boldAmount: bigint;
-	/** As a fraction, e.g. 0.01 = 1% */
-	priceImpact: number;
+	/** As a fraction, e.g. 0.01 = 1%; null where it can't be told (`calculatePriceImpact`) */
+	priceImpact: number | null;
 }> {
 	// Either way the zapper flash-loans the collateral moved
 	await assertFlashLoanable(branchId, flashLoanAmount);

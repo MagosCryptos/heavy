@@ -384,6 +384,29 @@ describe('loan leverage page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The exchange quotes nothing for a small trade when the pool has nothing
+	// left to pay, and the figure then read 0.00 %
+	it(
+		'shows no price impact where the quote has none, on the page and in the review',
+		async () => {
+			mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 10_050n * E18, priceImpact: null });
+			const target = await mountPage();
+			setLeverage(target, '3');
+
+			await vi.waitFor(() => expect(stat(target, 'Debt')).toBe('20,050.00 BOLD'), QUOTE_WAIT);
+			expect(stat(target, 'Price Impact')).toBe('—');
+
+			await vi.waitFor(() => expect(adjustButton(target).disabled).toBe(false));
+			adjustButton(target).click();
+			await tick();
+			expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
+				label: 'Price impact',
+				value: '—'
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The tab showed only projected figures, and the liquidation price only
 	// in the review before the wallet
 	it(

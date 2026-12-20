@@ -28,7 +28,10 @@ const quote = $state({
 	noLiquidity: false,
 	unavailable: false
 });
-vi.mock('#lib/state/loans/leverageQuotes.js', () => ({ leverageChangeQuote: () => quote }));
+vi.mock('#lib/state/loans/leverageQuotes.js', async (importOriginal) => ({
+	...(await importOriginal<object>()),
+	leverageChangeQuote: () => quote
+}));
 
 const { LeverageChangeForm } = await import('#lib/state/loans/leverageChange.svelte.js');
 

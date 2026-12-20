@@ -9,7 +9,13 @@ import {
 import { assertFlashLoanable } from '#lib/internals/leverage/flashLoans.js';
 import { applySlippage } from '#lib/internals/protocol/rules.js';
 import type { BranchId } from '#lib/types/index.js';
+import { formatNumber } from '#lib/utils/format.js';
 import { MatchedQuote } from './matchedQuote.svelte.js';
+
+/** A quote's price impact as a review row says it: a dash where it can't be told, never 0% */
+export function priceImpactInWords(priceImpact: number | null): string {
+	return priceImpact === null ? '—' : `${formatNumber(priceImpact * 100)}%`;
+}
 
 /**
  * The quote for opening a leveraged position, taken as the form changes. Create
@@ -60,9 +66,12 @@ const CLOSE_SLIPPAGE_TOLERANCE = 0.0005;
 /**
  * What closing from the loan's collateral would take: the collateral to
  * flash-loan (the exchange's quote for the debt plus slippage), the BOLD that
- * sale buys, and the collateral left for the user. 'unviable' means the debt
- * is worth more collateral than the trove holds, so it can't be closed this
- * way; a FlashLoanTooLargeError, that Balancer can't lend that much of it.
+ * sale buys, and the collateral left for the user. 'unviable' means the
+ * exchange asks more collateral for the debt than the trove holds, so it
+ * can't be closed this way (the pool's price says that, not the oracle's: a
+ * thin pool asks it of a healthy loan); a FlashLoanTooLargeError, that
+ * Balancer can't lend that much of it; an InsufficientLiquidityError, that the
+ * exchange can't fill the swap at all.
  */
 export async function quoteCloseFromCollateral(
 	debt: bigint,

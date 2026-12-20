@@ -314,6 +314,38 @@ describe('multiply form: preview and submit from the quote', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The exchange quotes nothing for a small trade when the pool has nothing
+	// left to pay, and the figure then read 0.00 %
+	it(
+		'shows no price impact where the quote has none, on the page and in the review',
+		async () => {
+			mockCalculateLeverageParams.mockResolvedValue({
+				flashLoanAmount: 5n * E18,
+				boldAmount: 10_050n * E18,
+				totalDeposit: 10n * E18,
+				priceImpact: null
+			});
+			const target = await mountPage();
+			setInput(deposit(target), '5');
+			setInput(target.querySelector('input[type="range"]'), '2');
+
+			await vi.waitFor(
+				() => expect(summaryValue(target, 'Debt')).toBe('10,050.00 BOLD'),
+				QUOTE_WAIT
+			);
+			expect(summaryValue(target, 'Price Impact')).toBe('—');
+
+			await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+			submit(target);
+			await tick();
+			expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
+				label: 'Price impact',
+				value: '—'
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The zapper buys at whatever the pool quotes, and nothing on chain holds an
 	// open to the oracle: the form showed the pool's own price impact and no more
 	describe('the swap, judged against the oracle', () => {

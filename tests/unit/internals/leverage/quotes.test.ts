@@ -195,5 +195,35 @@ describe('leverage quotes', () => {
 
 			expect(await calculatePriceImpact(1000n * E18, false, 1)).toBeCloseTo(0.01, 10);
 		});
+
+		// A pool with nothing left to pay quotes dust for the whole amount and
+		// nothing for a thousandth of it: the impact is total, and it read as 0%
+		it('has no figure when the pool quotes nothing for the small slice', async () => {
+			quoteAt((amount) => (amount >= 1000n * E18 ? 108n : 0n));
+
+			expect(await calculatePriceImpact(1000n * E18, true, 2)).toBeNull();
+		});
+
+		it('says the whole of it when only the full amount is quoted nothing', async () => {
+			quoteAt((amount) => (amount >= 1000n * E18 ? 0n : amount));
+
+			expect(await calculatePriceImpact(1000n * E18, true, 2)).toBe(1);
+		});
+
+		it('has no figure for an amount too small to take a thousandth of, and asks the pool nothing', async () => {
+			quoteAt((amount) => amount);
+
+			expect(await calculatePriceImpact(999n, false, 1)).toBeNull();
+			expect(readContract).not.toHaveBeenCalled();
+		});
+
+		it('hands a lever down the figure it has, or none', async () => {
+			quoteAt((amount, collToBold) => (collToBold ? (amount >= E18 ? 108n : 0n) : amount / 3000n));
+
+			expect(await quoteLeverageChange('down', E18, 2)).toEqual({
+				boldAmount: 107n,
+				priceImpact: null
+			});
+		});
 	});
 });

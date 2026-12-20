@@ -220,7 +220,9 @@
 				>
 					{#snippet after()}
 						<Amount
-							value={form.currentQuote ? form.currentQuote.priceImpact * 100 : null}
+							value={form.currentQuote?.priceImpact == null
+								? null
+								: form.currentQuote.priceImpact * 100}
 							decimals={2}
 							suffix="%"
 						/>
