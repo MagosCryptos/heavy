@@ -132,6 +132,13 @@ export const SBoldAbi = [
 	},
 	{
 		type: 'function',
+		name: 'maxRedeem',
+		inputs: [{ name: 'owner', type: 'address' }],
+		outputs: [{ type: 'uint256' }],
+		stateMutability: 'view'
+	},
+	{
+		type: 'function',
 		name: 'previewDeposit',
 		inputs: [{ name: 'assets', type: 'uint256' }],
 		outputs: [{ type: 'uint256' }],

@@ -49,7 +49,8 @@ const USER_ADDRESS = '0x1234567890abcdef1234567890abcdef12345678' as const;
 const mockPosition = {
 	owner: USER_ADDRESS,
 	sboldBalance: 1000n * 10n ** 18n, // 1000 sBOLD
-	boldValue: 1050n * 10n ** 18n // 1050 BOLD (rate ~1.05)
+	boldValue: 1050n * 10n ** 18n, // 1050 BOLD (rate ~1.05)
+	redeemable: 1000n * 10n ** 18n // all of it
 };
 
 const mockStats = {
@@ -197,6 +198,25 @@ describe('sbold', () => {
 
 			expect(sbold.hasPosition).toBe(false);
 			expect(sbold.positionUnavailable).toBe(false);
+		});
+
+		// It was the value less what the redemption pays, which went under 0 for
+		// a vault that pays nothing out: its `maxWithdraw`, 0, was the value
+		it('values what a redemption leaves, down to 0 and never under it', async () => {
+			wallet.address = USER_ADDRESS;
+			mockGetSboldPosition.mockResolvedValueOnce({ ...mockPosition, redeemable: 0n });
+			const sbold = await importSbold();
+			expect(sbold.valueAfterRedeem(1n)).toBe(null);
+
+			sbold.refresh();
+			await settled();
+
+			expect(sbold.redeemable).toBe(0n);
+			expect(sbold.boldValue).toBe(1050n * 10n ** 18n);
+			// A quarter redeemed leaves three quarters of 1,050 BOLD
+			expect(sbold.valueAfterRedeem(250n * 10n ** 18n)).toBe(7875n * 10n ** 17n);
+			expect(sbold.valueAfterRedeem(1000n * 10n ** 18n)).toBe(0n);
+			expect(sbold.valueAfterRedeem(1001n * 10n ** 18n)).toBe(0n);
 		});
 
 		it('reports a failed read, and shows no balance for it', async () => {

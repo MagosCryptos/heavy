@@ -76,6 +76,9 @@ describe('sBOLD page', () => {
 			refresh: vi.fn(),
 			sboldBalance: 40n * WAD,
 			boldValue: 44n * WAD,
+			// The vault redeems all of it, and values what a redemption leaves
+			redeemable: 40n * WAD,
+			valueAfterRedeem: vi.fn((sboldAmount: bigint) => (44n * (40n * WAD - sboldAmount)) / 40n),
 			hasPosition: true,
 			positionLoading: false,
 			positionUnavailable: false,
@@ -179,6 +182,85 @@ describe('sBOLD page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The value was what the vault would pay right now, so a vault that pays
+	// nothing out showed a holder 0.00 BOLD and offered the redemption
+	it(
+		'shows what the sBOLD is worth while the vault pays nothing out, says so, and redeems none',
+		async () => {
+			Object.assign(sbold, { redeemable: 0n });
+			const target = await mountPage();
+			await tick();
+
+			expect(statValue(target, 'BOLD Value')).toBe('44.00 BOLD');
+			expect(target.textContent).toContain('The vault is not paying out right now');
+
+			button(target, 'Redeem').click();
+			await tick();
+			setAmount(target, '10');
+			await vi.waitFor(() => expect(previewRedeem).toHaveBeenCalled());
+			await tick();
+
+			expect(target.textContent).toContain('More than the vault redeems right now');
+			expect(button(target, 'Redeem sBOLD').disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'redeems no more than the vault pays out right now, and says how much that is',
+		async () => {
+			Object.assign(sbold, { redeemable: 15n * WAD });
+			const target = await mountPage();
+			await tick();
+			expect(target.textContent?.replace(/\s+/g, ' ')).toContain(
+				'redeems at most 15.0000 sBOLD of yours'
+			);
+
+			button(target, 'Redeem').click();
+			await tick();
+			setAmount(target, '16');
+			await vi.waitFor(() => expect(previewRedeem).toHaveBeenCalledWith(16n * WAD));
+			await tick();
+			expect(target.textContent).toContain('More than the vault redeems right now');
+			expect(button(target, 'Redeem sBOLD').disabled).toBe(true);
+
+			setAmount(target, '15');
+			await vi.waitFor(() => expect(button(target, 'Redeem sBOLD').disabled).toBe(false));
+			expect(target.textContent).not.toContain('More than the vault redeems right now');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says nothing of a vault that redeems all the sBOLD held',
+		async () => {
+			const target = await mountPage();
+			await tick();
+
+			expect(target.textContent).not.toContain('The vault is not paying out');
+			expect(target.textContent).not.toContain('pays out only part');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// It was the value less what the redemption pays, worked out on the page
+	it(
+		'shows the value a redemption leaves as the state object values it',
+		async () => {
+			(sbold.valueAfterRedeem as ReturnType<typeof vi.fn>).mockReturnValue(7n * WAD);
+			const target = await mountPage();
+			button(target, 'Redeem').click();
+			await tick();
+			setAmount(target, '10');
+
+			await vi.waitFor(() =>
+				expect(target.textContent).toMatch(/BOLD Value[\s\S]*~\s*7\.00\s*BOLD/)
+			);
+			expect(sbold.valueAfterRedeem).toHaveBeenCalledWith(10n * WAD);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A failed read used to look like an empty vault: an exchange rate of
 	// exactly 1, no APR, and "—" for a holder's sBOLD
 	it(
@@ -207,7 +289,9 @@ describe('sBOLD page', () => {
 				positionUnavailable: true,
 				hasPosition: false,
 				sboldBalance: null,
-				boldValue: null
+				boldValue: null,
+				redeemable: null,
+				valueAfterRedeem: () => null
 			});
 			const target = await mountPage();
 			await tick();

@@ -71,7 +71,18 @@
 			redeemWei > 0n &&
 			sbold.sboldBalance !== null &&
 			redeemWei <= sbold.sboldBalance &&
+			sbold.redeemable !== null &&
+			redeemWei <= sbold.redeemable &&
 			redeemPreview.current?.sboldAmount === redeemWei
+	);
+	// The vault redeems less than the account holds: nothing while it is paused
+	// or holds more unswapped collateral than its limit, and only what its BOLD
+	// covers otherwise. The value shown is the vault's valuation either way.
+	const heldBack = $derived(
+		sbold.hasPosition &&
+			sbold.redeemable !== null &&
+			sbold.sboldBalance !== null &&
+			sbold.redeemable < sbold.sboldBalance
 	);
 
 	// What a failed read left off the page; the figures it would have filled
@@ -137,6 +148,22 @@
 			<Alert variant="error" title={loadError}>
 				<Button variant="secondary" size="sm" onclick={() => sbold.refresh()}>Retry</Button>
 			</Alert>
+		{/if}
+
+		{#if heldBack}
+			{#if sbold.redeemable === 0n}
+				<Alert variant="warning" title="The vault is not paying out right now">
+					It redeems no sBOLD while it is paused, while it holds more collateral from liquidations
+					than its limit, or while it can't price that collateral. The BOLD value below is what your
+					sBOLD is worth by the vault's own figures.
+				</Alert>
+			{:else}
+				<Alert variant="warning" title="The vault pays out only part of your sBOLD right now">
+					It holds less BOLD than your sBOLD is worth, and redeems at most
+					<Amount value={sbold.redeemable} decimals={4} /> sBOLD of yours until it has swapped its collateral
+					back to BOLD.
+				</Alert>
+			{/if}
 		{/if}
 
 		<!-- Position Overview -->
@@ -304,7 +331,9 @@
 							? INVALID_NUMBER_MESSAGE
 							: exceedsBalance(redeemWei, sbold.sboldBalance)
 								? insufficientBalanceMessage('sBOLD')
-								: ''}
+								: exceedsBalance(redeemWei, sbold.redeemable)
+									? 'More than the vault redeems right now'
+									: ''}
 					/>
 
 					{#if redeemPreview.error && redeemWei > 0n}
@@ -342,7 +371,7 @@
 								{/snippet}
 								{#snippet after()}
 									<Amount
-										value={sbold.boldValue === null ? null : sbold.boldValue - preview.boldAmount}
+										value={sbold.valueAfterRedeem(preview.sboldAmount)}
 										decimals={2}
 										prefix="~"
 										suffix=" BOLD"

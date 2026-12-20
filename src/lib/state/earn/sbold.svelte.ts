@@ -89,9 +89,25 @@ class Sbold {
 		return this.stats?.sboldRate ?? null;
 	}
 
-	/** User's BOLD value in vault */
+	/** What the user's sBOLD is worth in BOLD, by the vault's valuation */
 	get boldValue() {
 		return this.position?.boldValue ?? null;
+	}
+
+	/** The sBOLD the vault would redeem for the user right now: less than the balance while it holds back */
+	get redeemable() {
+		return this.position?.redeemable ?? null;
+	}
+
+	/**
+	 * What the user's sBOLD is worth once this much of it is redeemed: the
+	 * valuation of what is left, so it is 0 with none left and never under it
+	 */
+	valueAfterRedeem(sboldAmount: bigint): bigint | null {
+		const position = this.position;
+		if (!position || position.sboldBalance === 0n) return null;
+		const left = position.sboldBalance - sboldAmount;
+		return left <= 0n ? 0n : (position.boldValue * left) / position.sboldBalance;
 	}
 
 	/** User's sBOLD balance */

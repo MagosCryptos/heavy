@@ -23,7 +23,15 @@ const NEGLIGIBLE_FEE_THRESHOLD = 0.0001; // 0.01%
 export interface SboldPosition {
 	owner: Address;
 	sboldBalance: bigint; // sBOLD share balance
-	boldValue: bigint; // Underlying BOLD value (maxWithdraw)
+	/** What the shares are worth in BOLD by the vault's own valuation (`convertToAssets`), which it gives whether or not it pays out */
+	boldValue: bigint;
+	/**
+	 * The shares the vault would redeem for the account right now (`maxRedeem`):
+	 * the balance, fewer while it holds less BOLD than they are worth, and none
+	 * while it is paused, holds more unswapped collateral than its limit, or
+	 * can't price it
+	 */
+	redeemable: bigint;
 }
 
 /**
@@ -59,7 +67,7 @@ export async function getSboldPosition(account: Address): Promise<SboldPosition 
 	}
 
 	const contract = getSboldContract();
-	const [sboldBalance, boldValue] = await Promise.all([
+	const [sboldBalance, redeemable] = await Promise.all([
 		readContract(wagmiConfig, {
 			...contract,
 			functionName: 'balanceOf',
@@ -67,15 +75,26 @@ export async function getSboldPosition(account: Address): Promise<SboldPosition 
 		}),
 		readContract(wagmiConfig, {
 			...contract,
-			functionName: 'maxWithdraw',
+			functionName: 'maxRedeem',
 			args: [account]
 		})
 	]);
+	// The value was `maxWithdraw`, which is what the vault would pay now and no
+	// valuation: 0 while it pays nothing out, so a holder was shown 0.00 BOLD
+	const boldValue =
+		sboldBalance === 0n
+			? 0n
+			: await readContract(wagmiConfig, {
+					...contract,
+					functionName: 'convertToAssets',
+					args: [sboldBalance]
+				});
 
 	return {
 		owner: account,
 		sboldBalance,
-		boldValue
+		boldValue,
+		redeemable
 	};
 }
 

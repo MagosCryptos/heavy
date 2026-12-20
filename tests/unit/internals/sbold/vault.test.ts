@@ -241,13 +241,47 @@ describe('SBOLD vault reads', () => {
 		mockReadContract.mockReset();
 	});
 
-	it("reads the account's shares and their BOLD value", async () => {
-		answer({ balanceOf: 10n * E18, maxWithdraw: 11n * E18 });
+	/** Which functions the vault was asked, and with what */
+	const asked = () =>
+		mockReadContract.mock.calls.map(([, call]) => [call.functionName, call.args] as const);
+
+	it("reads the account's shares, what the vault values them at and how many it would redeem", async () => {
+		answer({
+			balanceOf: 10n * E18,
+			maxRedeem: 10n * E18,
+			convertToAssets: ([shares]: [bigint]) => (shares * 11n) / 10n
+		});
 		expect(await getSboldPosition(ACCOUNT)).toEqual({
 			owner: ACCOUNT,
 			sboldBalance: 10n * E18,
-			boldValue: 11n * E18
+			boldValue: 11n * E18,
+			redeemable: 10n * E18
 		});
+		expect(asked()).toContainEqual(['convertToAssets', [10n * E18]]);
+	});
+
+	// The value was `maxWithdraw`, which a vault that pays nothing out answers
+	// with 0: a holder of sBOLD worth 2.2 BOLD read 0.00 BOLD
+	it('values the shares of a vault that pays nothing out, and says it redeems none', async () => {
+		answer({
+			balanceOf: 2n * E18,
+			maxRedeem: 0n,
+			maxWithdraw: 0n,
+			convertToAssets: ([shares]: [bigint]) => (shares * 11n) / 10n
+		});
+		expect(await getSboldPosition(ACCOUNT)).toEqual({
+			owner: ACCOUNT,
+			sboldBalance: 2n * E18,
+			boldValue: (22n * E18) / 10n,
+			redeemable: 0n
+		});
+		expect(asked().map(([name]) => name)).not.toContain('maxWithdraw');
+	});
+
+	it('asks for no valuation of no shares', async () => {
+		answer({ balanceOf: 0n, maxRedeem: 0n, convertToAssets: 5n });
+		expect(await getSboldPosition(ACCOUNT)).toMatchObject({ boldValue: 0n, redeemable: 0n });
+		expect(asked().map(([name]) => name)).not.toContain('convertToAssets');
 	});
 
 	it("reads the vault's supply, BOLD, rate and pool weights", async () => {
