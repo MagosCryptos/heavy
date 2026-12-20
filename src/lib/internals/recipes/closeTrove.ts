@@ -2,7 +2,7 @@
 
 import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import { getBranch, isWethBranch } from '#lib/internals/web3/env.js';
-import { approvalSteps } from './approvals.js';
+import { approvalSteps, closeApprovalAmount } from './approvals.js';
 import { getLatestTroveData, isZapperTroveReceiver } from '#lib/internals/troves/troveData.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { CloseTroveRequest } from './types.js';
@@ -37,11 +37,11 @@ export async function getCloseTroveSteps(
 	// :743), which needs no allowance. The zapper pulls it with transferFrom
 	// first, so it must be approved for the entire debt *including interest
 	// accrued up to the closing block* (getLatestTroveData.entireDebt), not the
-	// stale recorded Troves.debt. 10% headroom covers the interest that accrues
-	// between now and mining.
+	// stale recorded Troves.debt, with room for what accrues until the close
+	// lands.
 	if (viaZapper) {
 		const { entireDebt } = await getLatestTroveData(request.branchId, troveIdBn);
-		const approveAmount = entireDebt + entireDebt / 10n;
+		const approveAmount = closeApprovalAmount(entireDebt);
 
 		steps.push(
 			...(await approvalSteps({

@@ -19,7 +19,7 @@ import { requireResults } from '#lib/internals/web3/results.js';
 import { LegacyRefusal, legacyCloseBlocker } from '#lib/internals/protocol/rules.js';
 import { readLegacyClose } from '#lib/internals/legacy/positions.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
-import { approvalSteps } from './approvals.js';
+import { approvalSteps, closeApprovalAmount } from './approvals.js';
 import { defineRecipe } from './defineRecipe.js';
 import type {
 	LegacyCloseTroveRequest,
@@ -50,8 +50,8 @@ export async function getLegacyCloseTroveSteps(
 	if (trove.close.kind === 'zapper') {
 		const { zapper } = trove.close;
 		// The zapper pulls the whole debt with transferFrom, interest included
-		// up to the closing block: 10% headroom, as the current close does
-		const approveAmount = trove.debt + trove.debt / 10n;
+		// up to the closing block, as the current close's does
+		const approveAmount = closeApprovalAmount(trove.debt);
 		steps.push(
 			...(await approvalSteps({
 				id: 'approveLegacyBold',

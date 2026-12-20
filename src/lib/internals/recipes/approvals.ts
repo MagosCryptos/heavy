@@ -8,7 +8,8 @@ import type { Address } from '#lib/types/index.js';
 /**
  * The step that approves `spender` for exactly `amount` of `token`, or no
  * step when the allowance already covers it. Every approval in the app is for
- * the exact amount the next step spends, as upstream does, never unlimited.
+ * the exact amount the next step spends, as upstream does, never unlimited;
+ * a close through a zapper can't know that amount (`closeApprovalAmount`).
  *
  * The step submits only — it must not wait for the receipt. The transaction
  * context is the single owner of receipt handling, and it does two things a
@@ -58,4 +59,18 @@ export async function approvalSteps({
 				})
 		}
 	];
+}
+
+/**
+ * What a close through a zapper approves it for, the one approval that is not
+ * the exact amount: the zapper pulls the whole debt as of the block the close
+ * lands in, which nobody knows when the approval is signed, so it is the debt
+ * read plus 10%, as upstream approves. Minutes of interest need far less; the
+ * room is for an account whose transactions are carried out later (a
+ * multisig's), which a debt at 10% a year takes a year to outgrow. What the
+ * close leaves of the allowance only the account itself can have spent: the
+ * zapper pulls from whoever calls it (`docs/decisions.md`).
+ */
+export function closeApprovalAmount(debt: bigint): bigint {
+	return debt + debt / 10n;
 }
