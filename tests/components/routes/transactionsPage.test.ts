@@ -12,6 +12,8 @@ import type { TxRequest } from '#lib/internals/recipes/types.js';
 
 const mocks = vi.hoisted(() => ({
 	waiting: 0,
+	// What a count of the account's transactions waits for before it answers
+	counting: Promise.resolve(),
 	back: () => {}
 }));
 
@@ -21,8 +23,10 @@ vi.mock('viem/actions', async (importOriginal) => ({
 }));
 vi.mock('@wagmi/core', () => ({
 	// What the account has sent, and what of it is mined
-	getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) =>
-		blockTag === 'pending' ? mocks.waiting : 0,
+	getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) => {
+		await mocks.counting;
+		return blockTag === 'pending' ? mocks.waiting : 0;
+	},
 	getTransactionReceipt: vi.fn(),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
@@ -75,6 +79,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 	flowContext.dismiss();
 	mocks.waiting = 0;
+	mocks.counting = Promise.resolve();
 });
 
 describe('/transactions', () => {
@@ -108,6 +113,24 @@ describe('/transactions', () => {
 		expect(flowContext.flow).toBe(null);
 		expect(back).toHaveBeenCalledTimes(1);
 		back.mockRestore();
+	});
+
+	// It said "Confirm in your wallet" while a Retry was still counting the
+	// account's transactions, with no prompt on its way yet
+	it('says the account’s transactions are being checked while a Retry counts them', async () => {
+		start(() => Promise.reject(new Error('Request expired')));
+		const target = render();
+		await vi.waitFor(() => expect(buttons(target)).toContain('Retry'));
+		mocks.counting = new Promise(() => {});
+
+		[...target.querySelectorAll('button')]
+			.find((el) => el.textContent?.trim() === 'Retry')!
+			.click();
+		flushSync();
+
+		expect(target.querySelector('.status')?.textContent?.trim()).toBe(
+			"Checking this account's transactions before your wallet is asked again…"
+		);
 	});
 
 	it('says how many transactions a held flow waits behind', async () => {

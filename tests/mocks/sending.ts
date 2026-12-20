@@ -24,6 +24,7 @@ export async function tellSending(more: Partial<Web3FlowSettings> = {}): Promise
 				accountChanged: '',
 				signerChanged: '',
 				waitingMined: '',
+				minedSince: '',
 				termsMoved: (failure) => failure
 			},
 			...more

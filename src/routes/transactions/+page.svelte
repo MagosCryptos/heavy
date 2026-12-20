@@ -18,6 +18,8 @@
 	const isMining = $derived(flow?.isMining === true);
 	const isReview = $derived(flow?.status === 'review');
 	const isHeld = $derived(flow?.status === 'held');
+	// A Retry counting the account's transactions before it asks the wallet again
+	const isChecking = $derived(flow?.status === 'building');
 
 	// Its terms are spent, so the form builds it again from what it holds
 	function startAgain() {
@@ -46,6 +48,10 @@
 						? 'A transaction from this account is still waiting to be mined.'
 						: `${flow.waiting} transactions from this account are still waiting to be mined.`}
 					Choose in the transaction dialog whether to send this one behind it.
+				</div>
+			{:else if isChecking}
+				<div class="status pending">
+					Checking this account's transactions before your wallet is asked again…
 				</div>
 			{:else if isReview}
 				<div class="status pending">Check the figures in the transaction dialog, then confirm.</div>

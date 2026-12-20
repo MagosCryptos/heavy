@@ -17,6 +17,10 @@
 	const isMining = $derived(flow?.isMining === true);
 	const isReview = $derived(flow?.status === 'review');
 	const isHeld = $derived(flow?.status === 'held');
+	// A flow on screen is built already: it reads again only where a Retry
+	// would ask the wallet for a step it gave no answer for, and counts the
+	// account's transactions first
+	const isChecking = $derived(flow?.status === 'building');
 
 	// Sent from this app or any other: a new transaction takes the next nonce
 	const heldText = $derived(
@@ -67,7 +71,7 @@
 		open={isOpen}
 		title={flow.label}
 		onclose={handleClose}
-		dismissible={isComplete || hasError || isQueued || isReview || isHeld}
+		dismissible={isComplete || hasError || isQueued || isReview || isHeld || isChecking}
 	>
 		<div class="tx-modal-content">
 			{#if isReview && flowContext.review}
@@ -102,6 +106,12 @@
 				{:else if isHeld}
 					<div class="status-message pending">
 						<span class="status-text">{heldText}</span>
+					</div>
+				{:else if isChecking}
+					<div class="status-message pending">
+						<span class="status-text">
+							Checking this account's transactions before your wallet is asked again…
+						</span>
 					</div>
 				{:else if isReview}
 					<div class="status-message pending">
@@ -166,6 +176,8 @@
 					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
 				{:else if isQueued}
 					<Button variant="secondary" onclick={handleClose}>Close</Button>
+				{:else if isChecking}
+					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
 				{:else}
 					<Button variant="secondary" onclick={handleClose} disabled>Cancel</Button>
 				{/if}

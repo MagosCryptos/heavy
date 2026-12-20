@@ -26,6 +26,11 @@ const CHAIN_ID = 1;
 let walletMock: NonNullable<StateMock['wallet']>;
 let notifyContextChange: () => void;
 
+// How many transactions the chain says the account has sent, and how many of
+// them are mined; and what a count of them waits for before it answers
+let chainHas: { sent: number; mined: number };
+let counting: Promise<void>;
+
 const request = { recipeId: 'closeTrove', account: ACCOUNT } as unknown as TxRequest;
 
 async function importContext() {
@@ -49,9 +54,14 @@ describe('flowContext retry', () => {
 			...(await importOriginal<typeof import('viem/actions')>()),
 			waitForTransactionReceipt: mockWaitForTransactionReceipt
 		}));
+		chainHas = { sent: 0, mined: 0 };
+		counting = Promise.resolve();
 		vi.doMock('@wagmi/core', () => ({
-			// None of the account's transactions waits to be mined
-			getTransactionCount: async () => 0,
+			// None of the account's transactions waits to be mined, until a test says one does
+			getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) => {
+				await counting;
+				return blockTag === 'pending' ? chainHas.sent : chainHas.mined;
+			},
 			getTransactionReceipt: mockGetTransactionReceipt,
 			simulateContract: mockSimulateContract,
 			writeContract: mockWriteContract,
@@ -259,6 +269,68 @@ describe('flowContext retry', () => {
 			await flowContext.retry();
 
 			expect(flowContext.flow?.status).toBe('success');
+		});
+	});
+
+	// A wallet's answer can be lost (the request expires on the page's side)
+	// and the transaction sent all the same. A new flow was held behind it; a
+	// Retry asked the wallet again, and both went through (review, 2026-12-20)
+	describe('a step the wallet gave no answer for', () => {
+		async function unanswered() {
+			const flowContext = await importContext();
+			const send = vi
+				.fn()
+				.mockRejectedValueOnce(new Error('Request expired'))
+				.mockResolvedValue(MOCK_TX_HASH);
+			await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Step 1', send }]));
+			expect(flowContext.flow?.status).toBe('error');
+			return { flowContext, send };
+		}
+
+		it('is held behind a transaction of the account’s that waits, until it is sent anyway', async () => {
+			const { flowContext, send } = await unanswered();
+			chainHas = { sent: 1, mined: 0 };
+
+			void flowContext.retry();
+			await vi.waitFor(() => expect(flowContext.flow?.status).toBe('held'));
+			expect(flowContext.flow?.waiting).toBe(1);
+			expect(send).toHaveBeenCalledTimes(1);
+
+			flowContext.confirm();
+			await vi.waitFor(() => expect(flowContext.flow?.status).toBe('success'));
+			expect(send).toHaveBeenCalledTimes(2);
+		});
+
+		// The flow stops itself, since what it counts is the account before's:
+		// left on screen it said "Confirm in your wallet", with nothing to press
+		it('leaves the screen when the wallet changes while its retry counts', async () => {
+			const { flowContext, send } = await unanswered();
+			let counted!: () => void;
+			counting = new Promise((resolve) => (counted = resolve));
+
+			void flowContext.retry();
+			expect(flowContext.flow?.status).toBe('building');
+			walletMock.address = OTHER_ACCOUNT;
+			notifyContextChange();
+			counted();
+			await counting;
+			await new Promise((resolve) => setTimeout(resolve, 0));
+
+			expect(flowContext.flow).toBeNull();
+			expect(flowContext.isOpen).toBe(false);
+			expect(send).toHaveBeenCalledTimes(1);
+		});
+
+		it('ends with the reason, to be started again, when one was mined since the wallet was asked', async () => {
+			const { flowContext, send } = await unanswered();
+			chainHas = { sent: 1, mined: 1 };
+
+			await flowContext.retry();
+
+			expect(flowContext.flow?.status).toBe('error');
+			expect(flowContext.flow?.spent).toBe(true);
+			expect(flowContext.flow?.error).toContain('has been mined since your wallet was asked');
+			expect(send).toHaveBeenCalledTimes(1);
 		});
 	});
 

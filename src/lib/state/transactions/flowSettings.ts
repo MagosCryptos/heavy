@@ -36,6 +36,8 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.',
 		waitingMined:
 			'The transaction this one was waiting behind has been mined. Start again, so this one is built from what it changed.',
+		minedSince:
+			'A transaction from this account has been mined since your wallet was asked for this one. If your wallet sent it after all, it is already done: check what the page shows now, and start again only if it is still needed.',
 		termsMoved: (failure) =>
 			`${failure} This step was built from a quote taken when you started. Start again for a fresh one.`
 	},

@@ -73,6 +73,12 @@ export interface Web3FlowSettings {
 		signerChanged: string;
 		/** The transactions the flow was held behind were mined: it is spent */
 		waitingMined: string;
+		/**
+		 * A step the wallet gave no answer for is not asked for again: one of the
+		 * account's transactions that the flow never saw sent has been mined
+		 * since, which may be that step. The flow is spent
+		 */
+		minedSince: string;
 		/** A step's terms no longer hold, so the flow is spent: `failure` is the step's, as `describe` said it */
 		termsMoved: (failure: string) => string;
 	};
@@ -126,10 +132,11 @@ export class Web3Flow {
 	readonly account: Address;
 
 	/**
-	 * 'building' until its steps are built; then 'held' (the account has
-	 * transactions waiting to be mined), 'review' (waiting for `confirm()`) or
-	 * 'ready'; 'pending' while its steps run; 'stopped' once it is no longer
-	 * followed and had not ended
+	 * 'building' until its steps are built, and while a retry counts the
+	 * account's transactions before it asks the wallet again; then 'held' (the
+	 * account has transactions waiting to be mined), 'review' (waiting for
+	 * `confirm()`) or 'ready'; 'pending' while its steps run; 'stopped' once it
+	 * is no longer followed and had not ended
 	 */
 	status = $state<
 		'idle' | 'building' | 'held' | 'review' | 'ready' | 'pending' | 'success' | 'error' | 'stopped'
@@ -148,8 +155,16 @@ export class Web3Flow {
 	// The account's transactions waiting to be mined: the count every other
 	// `waitingTransactions` of the account's shows
 	readonly #waiting = valueOfWaiting(() => this.account);
-	// Settles once those it may be held behind have landed, from as it began to build
+	// Settles once those it may be held behind have landed, from the count
+	// that decides the hold on (`#countBeforeHold`)
 	#waitedLanded: Promise<void> | null = null;
+
+	// How many of the account's transactions the flow knows sent: those the
+	// counts had shown when it was last cleared to ask the wallet (as it was
+	// built, or sent anyway from a hold), and its own that the wallet has
+	// answered for since. The chain mining more than that has mined one the
+	// flow never saw sent. Null while no count has shown the account's
+	#knownSent: number | null = null;
 
 	// Which run of the steps is the current one: an earlier one touches nothing more
 	#runs = 0;
@@ -218,15 +233,13 @@ export class Web3Flow {
 
 		this.status = 'building';
 		this.#follow();
-		// From before the steps are built, so what lands while they are counts
-		this.#waitedLanded = noncesOf(this.account).landing();
 
 		let built: [Web3FlowStepOptions[], Deferral | undefined, number];
 		try {
 			// What the steps are built from is read now, not answered by what a
 			// page read earlier in the block
 			chainMoved();
-			built = await Promise.all([steps(), deferralFor?.(this.account), this.#countWaiting()]);
+			built = await Promise.all([steps(), deferralFor?.(this.account), this.#countBeforeHold()]);
 		} catch (e) {
 			if (this.status === 'building') {
 				this.status = 'error';
@@ -253,7 +266,9 @@ export class Web3Flow {
 							// Nothing has been sent for this step yet, so this is the
 							// last point at which refusing costs nothing
 							this.#assertSigner();
-							return options.send();
+							const answer = await options.send();
+							if (this.#knownSent !== null) this.#knownSent++;
+							return answer;
 						},
 						invalidates: options.invalidates ?? invalidates,
 						deferral,
@@ -262,7 +277,14 @@ export class Web3Flow {
 				)
 		);
 		this.deferred = deferral !== undefined;
+		this.#clear();
 		this.status = waiting > 0 ? 'held' : review ? 'review' : 'ready';
+	}
+
+	// The flow may ask the wallet from here on, past every transaction of the
+	// account's the counts have shown sent
+	#clear() {
+		this.#knownSent = noncesOf(this.account).shown?.sent ?? null;
 	}
 
 	/**
@@ -276,6 +298,7 @@ export class Web3Flow {
 
 		if (this.status === 'held') {
 			if (!(await this.#holdBehindWaiting()) || this.status !== 'held') return false;
+			this.#clear();
 			this.status = this.#options.review ? 'review' : 'ready';
 		}
 
@@ -292,7 +315,9 @@ export class Web3Flow {
 	/**
 	 * Take a failed flow up from the step that failed. Steps that succeeded
 	 * are not sent again, and one that failed while it was being mined is
-	 * waited for, not sent twice. Nothing for a flow that is spent.
+	 * waited for, not sent twice. A step with nothing known sent is asked of
+	 * the wallet again, which `#clearToAskAgain` decides. Nothing for a flow
+	 * that is spent.
 	 */
 	async retry(): Promise<void> {
 		if (this.status !== 'error' || this.spent) return;
@@ -302,7 +327,54 @@ export class Web3Flow {
 		this.error = undefined;
 		step.error = undefined;
 		this.#follow();
+		const nothingSent = step.hash === undefined && step.requestId === undefined;
+		if (nothingSent && !(await this.#clearToAskAgain())) return;
 		await this.#runFrom(this.currentStepIndex);
+	}
+
+	/**
+	 * Whether the wallet may be asked again for a step it gave no answer for.
+	 * An ask whose answer was lost (the request expired on the page's side, the
+	 * wallet's channel dropped) may have been sent all the same: asked again,
+	 * both went through. So the account's transactions are counted first, and
+	 * the wallet is asked again only when none of them waits and the chain has
+	 * mined no more of them than the flow knew sent: those the counts had shown
+	 * when it was cleared, and its own that the wallet answered for.
+	 *
+	 * - One the flow never saw sent has been mined: it may be this step, and
+	 *   nothing says so. The flow is spent, to be made again from what the page
+	 *   then shows.
+	 * - Some wait: the flow is held behind them until `confirm()`, as a new one
+	 *   is, and spent as they land.
+	 *
+	 * With the wallet on another account the step's own guard speaks, and
+	 * nothing of the flow's account is counted. A count that can't be made
+	 * holds nothing back, as when the flow is built.
+	 */
+	async #clearToAskAgain(): Promise<boolean> {
+		if (flowSettings().signer.account()?.toLowerCase() !== this.account.toLowerCase()) return true;
+
+		// Claim this run, as the loop it leads to does: a stop meanwhile ends it
+		this.#stopRun();
+		const run = this.#runs;
+		this.status = 'building';
+		const waiting = await this.#countBeforeHold();
+		if (run !== this.#runs) return false;
+
+		const shown = noncesOf(this.account).shown;
+		if (shown && this.#knownSent !== null && shown.mined > this.#knownSent) {
+			this.status = 'error';
+			this.spent = true;
+			this.error = flowSettings().messages.minedSince;
+			this.#stopFollowing();
+			return false;
+		}
+		if (waiting === 0) return true;
+
+		this.status = 'held';
+		if (!(await this.#holdBehindWaiting()) || this.status !== 'held') return false;
+		this.#clear();
+		return true;
 	}
 
 	/**
@@ -356,6 +428,13 @@ export class Web3Flow {
 	 */
 	#countWaiting(): Promise<number> {
 		return this.#waiting.freshValue().catch(() => 0);
+	}
+
+	// The count that decides whether the flow is held. What lands from here on
+	// ends that hold: while this count is made and the steps are built, too
+	#countBeforeHold(): Promise<number> {
+		this.#waitedLanded = noncesOf(this.account).landing();
+		return this.#countWaiting();
 	}
 
 	/**

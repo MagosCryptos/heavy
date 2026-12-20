@@ -67,12 +67,14 @@ export class FlowContext {
 
 	constructor(recipes: Readonly<Record<string, Recipe<never> | undefined>> = RECIPES) {
 		this.#recipes = recipes;
-		// A flow held or on its review stops itself when the signer changes:
-		// nothing was sent, and what it shows is the account before's. It
-		// leaves the screen with that
+		// A flow held, on its review, or counting the account's transactions
+		// before a retry stops itself when the signer changes: nothing was
+		// sent, and what it shows is the account before's. It leaves the
+		// screen with that
 		wallet.onContextChange(() => {
 			const status = this.#flow?.status;
-			if (status === 'held' || status === 'review' || status === 'stopped') this.dismiss();
+			if (status === 'building' || status === 'held' || status === 'review' || status === 'stopped')
+				this.dismiss();
 		});
 	}
 

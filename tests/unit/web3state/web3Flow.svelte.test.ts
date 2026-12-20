@@ -113,6 +113,7 @@ function tell(more: Partial<Web3FlowSettings> = {}) {
 				accountChanged: 'Told: another account',
 				signerChanged: 'Told: signer changed',
 				waitingMined: 'Told: waiting mined',
+				minedSince: 'Told: mined since',
 				termsMoved: (failure) => `Told: terms moved (${failure})`
 			},
 			...more
@@ -772,6 +773,286 @@ describe('Web3Flow: held behind the account’s waiting transactions', () => {
 	});
 });
 
+// A wallet's answer can be lost (the request expires on the page's side, its
+// channel drops) and the transaction sent all the same: asked again, both go
+// through. So a retry that would ask again counts the account's first
+describe('Web3Flow: retried after its wallet gave no answer', () => {
+	/** How many transactions the chain says the account has sent, and how many of them are mined */
+	function chainHas(sent: number, minedOfThem: number) {
+		chain.pending = async () => sent;
+		chain.latest = async () => minedOfThem;
+	}
+
+	/** A flow whose wallet was asked for `deposit` and gave no answer; asked again, it answers */
+	async function unanswered(before: Web3FlowStepOptions[] = []) {
+		const deposit = step(
+			'deposit',
+			vi.fn().mockRejectedValueOnce(new Error('Request expired')).mockResolvedValue(OTHER_HASH)
+		);
+		const flow = flowOf([...before, deposit]);
+		expect(await flow.run()).toBe(false);
+		expect(flow.spent).toBe(false);
+		return { flow, deposit };
+	}
+
+	// The one waiting may be this very step
+	it('is held while one of the account’s waits, and asks the wallet again only when sent anyway', async () => {
+		const { flow, deposit } = await unanswered();
+		chainHas(SENT + 1, SENT);
+
+		const retried = flow.retry();
+		await vi.waitFor(() => expect(flow.status).toBe('held'));
+
+		expect(flow.waiting).toBe(1);
+		expect(flow.error).toBeUndefined();
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+
+		flow.confirm();
+		await retried;
+
+		expect(deposit.send).toHaveBeenCalledTimes(2);
+		expect(flow.status).toBe('success');
+	});
+
+	it('ends spent, asking the wallet no more, as those it is held behind land', async () => {
+		const { flow, deposit } = await unanswered();
+		chainHas(SENT + 1, SENT);
+		const retried = flow.retry();
+		await vi.waitFor(() => expect(flow.status).toBe('held'));
+
+		chainHas(SENT + 1, SENT + 1);
+		await aBlockPasses();
+		await retried;
+
+		expect(flow.status).toBe('error');
+		expect(flow.spent).toBe(true);
+		expect(flow.error).toBe('Told: waiting mined');
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(beats.size).toBe(0);
+		expect(watching.size).toBe(0);
+	});
+
+	// Sent by the wallet after all and mined before the retry: nothing waits
+	// any more, and nothing but the count says it was ever sent
+	it('is spent, as it was told to say, when the chain has mined one it never saw sent', async () => {
+		const { flow, deposit } = await unanswered();
+		const reads = readers();
+		chainHas(SENT + 1, SENT + 1);
+
+		await flow.retry();
+
+		expect(flow.status).toBe('error');
+		expect(flow.spent).toBe(true);
+		expect(flow.error).toBe('Told: mined since');
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(watching.size).toBe(0);
+		// It says to check what the page shows: nothing says what that one
+		// changed, so what names a tag was read again too
+		expect(reads.any).toHaveBeenCalledTimes(1);
+		expect(reads.loans).toHaveBeenCalledTimes(1);
+		// Spent: neither a retry nor a confirm asks the wallet
+		flow.confirm();
+		await flow.retry();
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		reads.stop();
+	});
+
+	it('asks again after an earlier step of its own was mined: that one it saw sent', async () => {
+		const approve = step('approve');
+		const { flow, deposit } = await unanswered([approve]);
+		chainHas(SENT + 1, SENT + 1);
+
+		await flow.retry();
+
+		expect(flow.status).toBe('success');
+		expect(deposit.send).toHaveBeenCalledTimes(2);
+		expect(approve.send).toHaveBeenCalledTimes(1);
+	});
+
+	it('is spent when one more than its own earlier step was mined', async () => {
+		const { flow, deposit } = await unanswered([step('approve')]);
+		chainHas(SENT + 2, SENT + 2);
+
+		await flow.retry();
+
+		expect(flow.error).toBe('Told: mined since');
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+	});
+
+	// Sent anyway behind two: those it knew sent, whenever they are mined
+	it('asks again after those it was sent anyway behind have been mined', async () => {
+		chainHas(SENT + 1, SENT);
+		const deposit = step(
+			'deposit',
+			vi.fn().mockRejectedValueOnce(new Error('Request expired')).mockResolvedValue(OTHER_HASH)
+		);
+		const flow = flowOf([deposit]);
+		const run = flow.run();
+		await vi.waitFor(() => expect(flow.status).toBe('held'));
+		// One more is sent while it is held
+		chainHas(SENT + 2, SENT);
+		await aBlockPasses();
+		expect(flow.waiting).toBe(2);
+		flow.confirm();
+		expect(await run).toBe(false);
+		chainHas(SENT + 2, SENT + 2);
+
+		await flow.retry();
+
+		expect(flow.status).toBe('success');
+		expect(deposit.send).toHaveBeenCalledTimes(2);
+	});
+
+	it('asks again after those a retry was sent anyway behind have been mined', async () => {
+		const deposit = step(
+			'deposit',
+			vi
+				.fn()
+				.mockRejectedValueOnce(new Error('Request expired'))
+				.mockRejectedValueOnce(new Error('Request expired'))
+				.mockResolvedValue(OTHER_HASH)
+		);
+		const flow = flowOf([deposit]);
+		expect(await flow.run()).toBe(false);
+		chainHas(SENT + 1, SENT);
+		const retried = flow.retry();
+		await vi.waitFor(() => expect(flow.status).toBe('held'));
+		flow.confirm();
+		await retried;
+		// Asked again, the wallet gave no answer again
+		expect(flow.status).toBe('error');
+		expect(flow.spent).toBe(false);
+		chainHas(SENT + 1, SENT + 1);
+
+		await flow.retry();
+
+		expect(flow.status).toBe('success');
+		expect(deposit.send).toHaveBeenCalledTimes(3);
+	});
+
+	// Its own approval waited and landed before the retry: the hold is behind
+	// what waits now, and that earlier landing does not end it
+	it('stays held behind one that waits, though an earlier step of its own had waited and landed', async () => {
+		const receipt = held<ReturnType<typeof mined>>();
+		vi.mocked(waitForTransactionReceipt).mockReturnValueOnce(receipt.promise as never);
+		const approve = step('approve');
+		const { promise: failed, resolve: fail } = held<void>();
+		const deposit = step(
+			'deposit',
+			vi.fn(async () => {
+				fail();
+				throw new Error('Request expired');
+			})
+		);
+		const flow = flowOf([approve, deposit]);
+		void flow.run();
+		await vi.waitFor(() => expect(approve.send).toHaveBeenCalled());
+		// The approval waits, as another count sees, and lands
+		chainHas(SENT + 1, SENT);
+		await valueOfWaiting(() => ALICE).freshValue();
+		chainHas(SENT + 1, SENT + 1);
+		await valueOfWaiting(() => ALICE).freshValue();
+		receipt.resolve(mined());
+		await failed;
+		await vi.waitFor(() => expect(flow.status).toBe('error'));
+		// One sent elsewhere waits
+		chainHas(SENT + 2, SENT + 1);
+
+		void flow.retry();
+		await vi.waitFor(() => expect(flow.status).toBe('held'));
+		await settled();
+
+		expect(flow.status).toBe('held');
+		expect(flow.waiting).toBe(1);
+	});
+
+	// Nothing was known of the account's transactions as it was built, so
+	// nothing says one was mined since: an unknown count holds nothing back
+	it('asks again when the account’s transactions could not be counted as it was built', async () => {
+		uncounted();
+		const { flow, deposit } = await unanswered();
+		chainHas(SENT + 1, SENT + 1);
+
+		await flow.retry();
+
+		expect(flow.status).toBe('success');
+		expect(deposit.send).toHaveBeenCalledTimes(2);
+	});
+
+	// A step whose transaction is known is waited for, never asked for again:
+	// nothing is counted for it, and its own transaction holds it behind nothing
+	it('waits for a step it knows sent, with no hold, though that one still waits', async () => {
+		vi.mocked(waitForTransactionReceipt).mockRejectedValueOnce(new Error('timeout'));
+		const deposit = step('deposit');
+		const flow = flowOf([deposit]);
+		expect(await flow.run()).toBe(false);
+		chainHas(SENT + 1, SENT);
+
+		void flow.retry();
+
+		await vi.waitFor(() => expect(flow.status).toBe('success'));
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+	});
+
+	it('is refused as any step is, with nothing counted, when the wallet is on another account', async () => {
+		const { flow, deposit } = await unanswered();
+		signer.account = BOB;
+		const counted = vi.fn(async () => SENT + 1);
+		chain.pending = counted;
+
+		void flow.retry();
+
+		await vi.waitFor(() => expect(flow.error).toBe('Told: another account'));
+		expect(flow.spent).toBe(false);
+		expect(counted).not.toHaveBeenCalled();
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+	});
+
+	// The signer changed under an open prompt, the flow was retried, and the
+	// prompt is answered while the retry counts: the run that asked is over, and
+	// must neither say the flow failed nor end the watch the retry began
+	it('is the only run from its count on, though the prompt before it is answered meanwhile', async () => {
+		const answer = held<`0x${string}`>();
+		const deposit = step('deposit', vi.fn().mockReturnValueOnce(answer.promise));
+		const flow = flowOf([deposit]);
+		const run = flow.run();
+		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalledTimes(1));
+		signerChanges();
+		const count = held<number>();
+		chain.pending = () => count.promise;
+
+		const retried = flow.retry();
+		answer.resolve(HASH);
+		expect(await run).toBe(false);
+		await settled();
+
+		expect(flow.status).toBe('building');
+		expect(flow.error).toBeUndefined();
+		expect(watching.size).toBe(1);
+
+		count.resolve(SENT);
+		await retried;
+		// The transaction that prompt sent is waited for, never asked for again
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(flow.status).toBe('success');
+	});
+
+	it('asks the wallet nothing once it is stopped while it counts', async () => {
+		const { flow, deposit } = await unanswered();
+		const count = held<number>();
+		chain.pending = () => count.promise;
+
+		const retried = flow.retry();
+		expect(flow.status).toBe('building');
+		flow.stop();
+		count.resolve(SENT);
+		await retried;
+
+		expect(flow.status).toBe('stopped');
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+	});
+});
+
 describe('Web3Flow: what follows its success', () => {
 	it('runs the callback once, when the flow succeeds through a retry too', async () => {
 		const onSuccess = vi.fn();
@@ -1030,6 +1311,28 @@ describe('Web3Flow: an account whose wallet answers with a request', () => {
 		expect(flow.status).toBe('success');
 		expect(deposit.send).toHaveBeenCalledTimes(1);
 		expect(resolve).toHaveBeenCalledTimes(2);
+	});
+
+	// The request is known handed over: it is resolved again, never asked for
+	// again, so nothing is counted for it
+	it('resolves a request again with no hold, though one of the account’s waits', async () => {
+		const resolve = vi
+			.fn()
+			.mockRejectedValueOnce(new Error('service unreachable'))
+			.mockResolvedValue(HASH);
+		tell({ deferralFor: async () => deferral({ resolve }) });
+		const deposit = step('deposit', vi.fn().mockResolvedValue(REQUEST));
+		const flow = flowOf([deposit]);
+		expect(await flow.run()).toBe(false);
+		// One sent since waits
+		chain.pending = async () => SENT + 1;
+		chain.latest = async () => SENT;
+
+		void flow.retry();
+
+		await vi.waitFor(() => expect(flow.status).toBe('success'));
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(await valueOfWaiting(() => ALICE).freshValue()).toBe(1);
 	});
 
 	it('fails a step whose receipt did not carry the request out, in the words it is given', async () => {

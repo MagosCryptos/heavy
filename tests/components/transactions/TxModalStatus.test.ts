@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
 	safe: false,
 	// The account's transactions still waiting to be mined when a flow starts
 	waiting: 0,
+	// What a count of them waits for before it answers
+	counting: Promise.resolve(),
 	waitForReceipt: () => new Promise<never>(() => {}),
 	simulate: (..._args: unknown[]) => Promise.resolve(),
 	waitForSafe: (_hash: string, _signal?: AbortSignal) => new Promise<never>(() => {})
@@ -31,8 +33,10 @@ vi.mock('viem/actions', async (importOriginal) => ({
 }));
 vi.mock('@wagmi/core', () => ({
 	// What the account has sent, and what of it is mined
-	getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) =>
-		blockTag === 'pending' ? mocks.waiting : 0,
+	getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) => {
+		await mocks.counting;
+		return blockTag === 'pending' ? mocks.waiting : 0;
+	},
 	getTransactionReceipt: vi.fn(),
 	simulateContract: (...args: unknown[]) => mocks.simulate(...args),
 	writeContract: vi.fn(),
@@ -429,6 +433,57 @@ describe('TxModal while the account has transactions waiting to be mined', () =>
 		flushSync();
 		expect(flowContext.isOpen).toBe(false);
 		expect(second.send).not.toHaveBeenCalled();
+	});
+});
+
+// A Retry for a step the wallet gave no answer for counts the account's
+// transactions before it asks again: the modal said "Confirm in your wallet"
+// meanwhile, with no prompt on its way yet
+describe('TxModal while a Retry counts the account’s transactions', () => {
+	afterEach(() => {
+		flowContext.dismiss();
+		if (component) unmount(component);
+		component = null;
+		mocks.counting = Promise.resolve();
+	});
+
+	/** A flow whose wallet gave no answer, retried, with the count still on its way */
+	async function retried() {
+		const target = document.createElement('div');
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
+		const send = vi.fn(() => Promise.reject<`0x${string}`>(new Error('Request expired')));
+		start(send);
+		await vi.waitFor(() => expect(flowContext.flow?.status).toBe('error'));
+		flushSync();
+		let counted!: () => void;
+		mocks.counting = new Promise((resolve) => (counted = resolve));
+		button(target, 'Retry')!.click();
+		flushSync();
+		const lands = async () => {
+			counted();
+			await mocks.counting;
+			await new Promise((resolve) => setTimeout(resolve, 0));
+			flushSync();
+		};
+		return { target, send, lands };
+	}
+
+	it('says so, and asks the wallet nothing on Cancel, or on Escape', async () => {
+		const first = await retried();
+		expect(statusText(first.target)).toBe(
+			"Checking this account's transactions before your wallet is asked again…"
+		);
+		button(first.target, 'Cancel')!.click();
+		await first.lands();
+		expect(flowContext.flow).toBeNull();
+		expect(first.send).toHaveBeenCalledTimes(1);
+		unmount(component!);
+
+		const second = await retried();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		await second.lands();
+		expect(flowContext.isOpen).toBe(false);
+		expect(second.send).toHaveBeenCalledTimes(1);
 	});
 });
 

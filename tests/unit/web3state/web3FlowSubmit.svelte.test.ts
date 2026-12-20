@@ -15,6 +15,7 @@ const flows = {
 		accountChanged: '',
 		signerChanged: '',
 		waitingMined: '',
+		minedSince: '',
 		termsMoved: (failure: string) => failure
 	}
 };

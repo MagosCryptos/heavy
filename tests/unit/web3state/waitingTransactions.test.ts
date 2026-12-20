@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { config, configure } from '#lib/web3state/config.js';
+import { onInvalidate } from '#lib/web3state/invalidation.js';
 import { noteMinedTransaction } from '#lib/web3state/nonces.js';
 import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
 import { tellSending } from '../../mocks/sending.js';
+import { settled } from '../../mocks/settled.js';
 
 /**
  * An account's transactions not yet mined: the nonce a new one would take
@@ -135,6 +137,94 @@ describe('the count of waiting transactions', () => {
 		}
 
 		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
+	});
+
+	// Sent from elsewhere, or by a wallet whose answer never came, and mined
+	// between two counts: no count showed it waiting, so none saw it land, and
+	// what it changed stayed on screen
+	describe('when it finds one mined that no count had shown sent', () => {
+		/** What names a tag, which only a transaction nobody can name has read again */
+		function tagged() {
+			const read = vi.fn();
+			const stop = onInvalidate('loans', read);
+			return { read, stop };
+		}
+
+		it('has everything read again, once', async () => {
+			await countWith({ pending: 5, latest: 5 });
+			const { read, stop } = tagged();
+
+			await countWith({ pending: 6, latest: 6 });
+			await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+
+			// The same standing shows nothing new
+			await countWith({ pending: 6, latest: 6 });
+			await settled();
+			expect(read).toHaveBeenCalledTimes(1);
+			stop();
+		});
+
+		it('reads nothing again at the first count, with nothing shown before it', async () => {
+			const { read, stop } = tagged();
+
+			await countWith({ pending: 6, latest: 6 });
+			await settled();
+
+			expect(read).not.toHaveBeenCalled();
+			stop();
+		});
+
+		it('reads nothing again for one still waiting: its landing will', async () => {
+			await countWith({ pending: 5, latest: 5 });
+			const { read, stop } = tagged();
+
+			await countWith({ pending: 6, latest: 5 });
+			await settled();
+
+			expect(read).not.toHaveBeenCalled();
+			stop();
+		});
+
+		// Its reads followed it as it was mined
+		it('reads nothing again for one of the app’s own', async () => {
+			await countWith({ pending: 5, latest: 5 });
+			const { read, stop } = tagged();
+			getTransaction.mockResolvedValue({ nonce: 5 });
+			noteMinedTransaction(receiptOf(HASH));
+
+			await countWith({ pending: 6, latest: 6 });
+			await settled();
+
+			expect(read).not.toHaveBeenCalled();
+			stop();
+		});
+
+		it('has everything read again when another was mined beside the app’s own', async () => {
+			await countWith({ pending: 5, latest: 5 });
+			const { read, stop } = tagged();
+			getTransaction.mockResolvedValue({ nonce: 6 });
+			noteMinedTransaction(receiptOf(HASH));
+
+			await countWith({ pending: 7, latest: 7 });
+
+			await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+			stop();
+		});
+
+		// One of the app's own had been seen waiting, so the counts had shown it
+		// sent: it accounts for none of those mined past that
+		it('has everything read again when another was mined past the app’s own that was seen waiting', async () => {
+			await countWith({ pending: 6, latest: 5 });
+			const { read, stop } = tagged();
+			getTransaction.mockResolvedValue({ nonce: 5 });
+			noteMinedTransaction(receiptOf(HASH));
+
+			// The app's own is mined, one more with it, and a third waits
+			await countWith({ pending: 8, latest: 7 });
+
+			await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
+			stop();
+		});
 	});
 
 	describe('after a transaction of its own was mined', () => {

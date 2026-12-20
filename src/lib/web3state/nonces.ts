@@ -8,7 +8,9 @@
 // mined count passes them. A transaction dropped from every mempool is then
 // counted until the page reloads, or until another takes its nonce and is
 // mined: a flow held behind it asks before it sends, which is the safe way to
-// be wrong.
+// be wrong. And a transaction can be sent and mined between two counts, never
+// shown waiting: the count that finds the chain past all it had shown sent
+// says so (`unseen`), unless the layer's own account for it.
 
 import type { Address, Hash } from 'viem';
 import { hashKey } from './cache.svelte.js';
@@ -25,6 +27,8 @@ export class Nonces {
 	#landed!: () => void;
 	// Transactions of the account's that were seen mined, whose nonces aren't read yet
 	readonly #unread = new Set<Hash>();
+	// A count has shown its readings
+	#counted = false;
 
 	constructor() {
 		this.#landing = this.#nextLanding();
@@ -40,29 +44,47 @@ export class Nonces {
 	}
 
 	/**
+	 * How many of its transactions the counts have shown mined, and how many
+	 * sent, mined or still waiting. Null until a count has shown either:
+	 * nothing is known of the account then, which is not the same as none sent.
+	 */
+	get shown(): { mined: number; sent: number } | null {
+		return this.#counted ? { mined: this.#mined, sent: this.#queued } : null;
+	}
+
+	/**
 	 * Notes what a count's readings showed, and says how many wait since. All
 	 * of it is changed here, in one go: those that waited have `landed` when
 	 * this takes them from some to none, so each landing is told once, by
-	 * whichever count comes upon it first. `read` is the nonce of each
+	 * whichever count comes upon it first. `unseen` says the chain has mined
+	 * past all the counts had shown sent, by more than the layer's own: sent
+	 * from elsewhere, or by a wallet whose answer never came, and mined between
+	 * two counts, which is told once too. `read` is the nonce of each
 	 * transaction of `unread` that could be read.
 	 */
 	counted(counts: { pending: number; latest: number; read: ReadonlyMap<Hash, number> }): {
 		waiting: number;
 		landed: boolean;
+		unseen: boolean;
 	} {
 		const waited = this.#queued > this.#mined;
+		// The most the counts had shown sent, once one had shown anything
+		const sent = this.#counted ? this.#queued : null;
+		this.#counted = true;
 		for (const hash of counts.read.keys()) this.#unread.delete(hash);
-		const spent = [...counts.read.values()].map((nonce) => nonce + 1);
-		this.#mined = Math.max(this.#mined, counts.latest, ...spent);
+		const own = [...counts.read.values()];
+		this.#mined = Math.max(this.#mined, counts.latest, ...own.map((nonce) => nonce + 1));
 		// A node whose mempool is behind its chain can say fewer are pending than mined
 		this.#queued = Math.max(this.#queued, counts.pending, this.#mined);
 		const waiting = this.#queued - this.#mined;
 		const landed = waited && waiting === 0;
+		const unseen =
+			sent !== null && this.#mined - sent > own.filter((nonce) => nonce >= sent).length;
 		if (landed) {
 			this.#landed();
 			this.#landing = this.#nextLanding();
 		}
-		return { waiting, landed };
+		return { waiting, landed, unseen };
 	}
 
 	/** One of its transactions was mined */

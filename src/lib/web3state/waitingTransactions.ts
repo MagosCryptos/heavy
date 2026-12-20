@@ -18,9 +18,10 @@ import { Web3Value } from './web3Value.svelte.js';
 /**
  * The one reader of the count, on the chain the app reads: what a banner shows
  * and what a flow is held behind are one value of it, so one request. Once
- * those that waited have landed, what they changed is out of date wherever it
- * is shown, and nothing says what that was: everything is read again, this
- * count too. Throws when either reading can't be had.
+ * those that waited have landed, or one is found mined that no count had
+ * shown sent and the layer did not send, what they changed is out of date
+ * wherever it is shown, and nothing says what that was: everything is read
+ * again, this count too. Throws when either reading can't be had.
  */
 async function countWaiting(account: Address): Promise<number> {
 	const { wagmi } = flowSettings();
@@ -46,8 +47,8 @@ async function countWaiting(account: Address): Promise<number> {
 		})
 	]);
 
-	const { waiting, landed } = nonces.counted({ pending, latest, read });
-	if (landed) void invalidate();
+	const { waiting, landed, unseen } = nonces.counted({ pending, latest, read });
+	if (landed || unseen) void invalidate();
 	return waiting;
 }
 
