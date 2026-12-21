@@ -248,6 +248,23 @@ describe('LeverageChangeForm', () => {
 			expect(form.wayBack).toBeNull();
 		});
 
+		// BorrowerOperations stops a repayment at 2,000 BOLD of debt instead of
+		// refusing it, so the change would land elsewhere than the slider says
+		it('takes a lever down to the minimum debt, and refuses one past it, showing where it stops', () => {
+			const form = create();
+			form.setTarget(1.2);
+			quote.current = quoteFor('down', 8_000n * WAD, 4n * WAD);
+			flushSync();
+			expect(form.hitsMinDebtFloor).toBe(false);
+			expect(form.request(ACCOUNT)?.request).toMatchObject({ minBoldAmount: 8_000n * WAD });
+
+			quote.current = quoteFor('down', 8_000n * WAD + 1n, 4n * WAD);
+			flushSync();
+			expect(form.hitsMinDebtFloor).toBe(true);
+			expect(form.projectedDebtValue).toBe(2_000);
+			expect(form.request(ACCOUNT)).toBeNull();
+		});
+
 		it('forgets the acceptance once the change is confirmed', () => {
 			const form = create();
 			form.setTarget(1.5);

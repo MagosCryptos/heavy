@@ -148,7 +148,9 @@ export class LeverageChangeForm extends LoanTab {
 	// so a lever-down past the floor silently lands at 2,000 BOLD. Previewing
 	// the unclamped figure promises a debt-free position the transaction will
 	// not deliver — at 1x it reads as exactly 0 debt and 0% LTV.
-	readonly hitsMinDebtFloor = $derived(this.isDecreasing && !meetsMinDebt(this.#rawProjectedDebt));
+	readonly hitsMinDebtFloor = $derived(
+		this.isDecreasing && !meetsMinDebt(this.#rawProjectedDebtWei)
+	);
 	readonly #projectedDebt = $derived(
 		this.hitsMinDebtFloor ? MIN_DEBT_BOLD : this.#rawProjectedDebt
 	);

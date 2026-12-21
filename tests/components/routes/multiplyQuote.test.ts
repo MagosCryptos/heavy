@@ -1041,6 +1041,38 @@ describe('multiply form: preview and submit from the quote', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// The contract asks 2,000 BOLD of the debt with the fee on it. 1 ETH at 2x
+		// here borrows 1,999 BOLD
+		it(
+			'opens from 2,000 BOLD of debt, the upfront fee counted, and not a wei under',
+			async () => {
+				const small = {
+					flashLoanAmount: E18,
+					boldAmount: 1_999n * E18,
+					totalDeposit: 2n * E18,
+					priceImpact: 0.001
+				};
+				const withFee = async (fee: bigint) => {
+					mockPredictFee.mockResolvedValue(fee);
+					const target = await ready('1');
+					mockCalculateLeverageParams.mockResolvedValue(small);
+					await vi.waitFor(
+						() => expect(summaryValue(target, 'Upfront Fee')).toBe('1.00 BOLD'),
+						QUOTE_WAIT
+					);
+					return target;
+				};
+
+				const target = await withFee(E18 - 1n);
+				await quoteLanded(target);
+				expect(submitButton(target).disabled).toBe(true);
+				cleanup?.();
+
+				await open(await withFee(E18));
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
 		// The branch is judged with the fee the position will be charged
 		it(
 			'counts the upfront fee when it checks the branch’s collateral ratio',

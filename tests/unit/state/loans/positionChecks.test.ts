@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { parseEther } from 'viem';
 import {
 	isValidInterestRate,
 	meetsMinDebt,
@@ -9,33 +10,30 @@ import {
 	requiresRiskAcknowledgment,
 	isPastLiquidation,
 	riskAllowsSubmit,
+	MIN_DEBT,
 	MIN_DEBT_BOLD,
-	MIN_INTEREST_RATE_PCT,
-	MAX_INTEREST_RATE_PCT
+	MIN_INTEREST_RATE,
+	MAX_INTEREST_RATE
 } from '#lib/state/loans/positionChecks.js';
 
 describe('isValidInterestRate', () => {
-	it('accepts the inclusive bounds 0.5% and 250%', () => {
-		expect(isValidInterestRate(MIN_INTEREST_RATE_PCT)).toBe(true);
-		expect(isValidInterestRate(MAX_INTEREST_RATE_PCT)).toBe(true);
-		expect(isValidInterestRate(5.5)).toBe(true);
-	});
-
-	it('rejects below-min, above-max, zero and NaN', () => {
-		expect(isValidInterestRate(0.4)).toBe(false);
-		expect(isValidInterestRate(250.1)).toBe(false);
-		expect(isValidInterestRate(0)).toBe(false);
-		expect(isValidInterestRate(NaN)).toBe(false);
+	it('takes 0.5% to 250%, both included, and not the least bit past either', () => {
+		expect([MIN_INTEREST_RATE, MAX_INTEREST_RATE]).toEqual([
+			parseEther('0.005'),
+			parseEther('2.5')
+		]);
+		expect(isValidInterestRate(MIN_INTEREST_RATE)).toBe(true);
+		expect(isValidInterestRate(MAX_INTEREST_RATE)).toBe(true);
+		expect(isValidInterestRate(MIN_INTEREST_RATE - 1n)).toBe(false);
+		expect(isValidInterestRate(MAX_INTEREST_RATE + 1n)).toBe(false);
 	});
 });
 
 describe('meetsMinDebt', () => {
-	it('requires at least MIN_DEBT (2000 BOLD)', () => {
-		expect(meetsMinDebt(MIN_DEBT_BOLD)).toBe(true);
-		expect(meetsMinDebt(5000)).toBe(true);
-		expect(meetsMinDebt(1999.99)).toBe(false);
-		expect(meetsMinDebt(0)).toBe(false);
-		expect(meetsMinDebt(NaN)).toBe(false);
+	it('takes 2,000 BOLD, and not a wei less', () => {
+		expect(MIN_DEBT).toBe(parseEther(String(MIN_DEBT_BOLD)));
+		expect(meetsMinDebt(MIN_DEBT)).toBe(true);
+		expect(meetsMinDebt(MIN_DEBT - 1n)).toBe(false);
 	});
 });
 

@@ -4,7 +4,7 @@
 // initialises: its $deriveds are then the page's, and a value read through
 // one is shown.
 
-import { formatEther, maxUint256, parseEther } from 'viem';
+import { formatEther, maxUint256 } from 'viem';
 import { prices, wallet } from '#lib/state/index.js';
 import type { Address, CollateralSymbol } from '#lib/types/index.js';
 import type { AdjustTroveRequest } from '#lib/state/transactions/index.js';
@@ -18,6 +18,7 @@ import { exceedsBalance, insufficientBalanceMessage } from '../account/balanceCh
 import { LoanTab } from './loanTab.svelte.js';
 import { assessPosition, ccrRestrictionFor } from './positionAssessment.js';
 import {
+	MIN_DEBT,
 	MIN_DEBT_BOLD,
 	maxCollateralRemoval,
 	meetsMinCollateralRatio,
@@ -25,8 +26,6 @@ import {
 	riskAllowsSubmit
 } from './positionChecks.js';
 import { valueOfPredictedUpfrontFee } from './upfrontFee.svelte.js';
-
-const MIN_DEBT_WEI = parseEther(String(MIN_DEBT_BOLD));
 
 export class AdjustLoanForm extends LoanTab {
 	/** Adding collateral and borrowing, or removing collateral and repaying */
@@ -116,14 +115,15 @@ export class AdjustLoanForm extends LoanTab {
 		const change = this.#collateralWei ?? 0n;
 		return this.mode === 'add' ? trove.deposit + change : trove.deposit - change;
 	});
-	readonly newDebtValueExact = $derived.by(() => {
+	readonly #newDebtWei = $derived.by(() => {
 		const trove = this.trove;
-		if (!trove) return this.newDebt;
+		if (!trove) return null;
 		const change = this.#debtWei ?? 0n;
 		return this.mode === 'add'
 			? trove.debt + change + (this.upfrontFee.current ?? 0n)
 			: trove.debt - change;
 	});
+	readonly newDebtValueExact = $derived(this.#newDebtWei ?? this.newDebt);
 
 	// Borrowing or withdrawing into the at-risk zone asks for the same
 	// acknowledgment as opening there. A change that lowers the LTV isn't held
@@ -175,8 +175,8 @@ export class AdjustLoanForm extends LoanTab {
 	// A full-debt Max left 0 debt, which the form refused without saying why.
 	readonly maxRepay = $derived.by(() => {
 		const trove = this.trove;
-		if (!trove || trove.debt <= MIN_DEBT_WEI) return '';
-		const repayable = trove.debt - MIN_DEBT_WEI;
+		if (!trove || trove.debt <= MIN_DEBT) return '';
+		const repayable = trove.debt - MIN_DEBT;
 		const balance = wallet.boldBalance;
 		return formatEther(balance !== null && balance < repayable ? balance : repayable);
 	});
@@ -216,7 +216,10 @@ export class AdjustLoanForm extends LoanTab {
 	// ways out are borrowing or closing.
 	// Said next to the disabled button rather than left for the user to guess
 	readonly minDebtMessage = $derived(
-		this.hasAnyChange && this.newDebt >= 0 && !meetsMinDebt(this.newDebt)
+		this.hasAnyChange &&
+			this.#newDebtWei !== null &&
+			this.#newDebtWei >= 0n &&
+			!meetsMinDebt(this.#newDebtWei)
 			? this.isZombie
 				? `Borrow enough to bring the debt back to at least ${MIN_DEBT_BOLD.toLocaleString('en-US')} BOLD, or close the loan.`
 				: `A loan keeps at least ${MIN_DEBT_BOLD.toLocaleString('en-US')} BOLD of debt. To repay all of it, close the loan.`
@@ -237,7 +240,7 @@ export class AdjustLoanForm extends LoanTab {
 			)
 	);
 	readonly #isValidResultingPosition = $derived(
-		meetsMinDebt(this.newDebt) && this.#meetsCollateralRatio
+		this.#newDebtWei !== null && meetsMinDebt(this.#newDebtWei) && this.#meetsCollateralRatio
 	);
 	// Above MCR but under the batch's extra margin: the generic risk copy
 	// doesn't explain the block

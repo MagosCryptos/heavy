@@ -232,7 +232,7 @@
 			deposit.error === '' &&
 			!deposit.lacksGasDeposit &&
 			currentQuote !== null &&
-			meetsMinDebt(debtAmount) &&
+			meetsMinDebt(debtWei) &&
 			rate.isValid &&
 			leverageFactor >= limits.min &&
 			leverageFactor <= limits.max &&

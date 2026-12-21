@@ -3,29 +3,31 @@
 // These gate the Submit button before a transaction is sent, so an invalid
 // input fails in the UI instead of reverting on-chain and wasting gas. Bounds
 // mirror the protocol (Constants.sol): MIN_DEBT = 2000 BOLD, annual interest
-// rate in [0.5%, 250%]. All helpers work in human units (BOLD, USD, percent) —
-// the representation the route pages use.
+// rate in [0.5%, 250%]. Those two are judged on the exact amounts, as the
+// chain does: a form can be asked for exactly the limit (Max on a repayment
+// leaves 2,000 BOLD), and a float of that can land a hair to the wrong side.
+// The rest work in human units (BOLD, USD), as the previews do.
 
 import type { LoanStatus } from '#lib/types/index.js';
 import { getMinCollateralRatio } from '#lib/internals/protocol/rules.js';
 
 /** Minimum debt an open trove must carry, in BOLD (Constants.sol MIN_DEBT). */
 export const MIN_DEBT_BOLD = 2000;
+/** The same, in wei */
+export const MIN_DEBT = BigInt(MIN_DEBT_BOLD) * 10n ** 18n;
 
-/** Annual interest rate bounds, in percent (Constants.sol MIN/MAX_ANNUAL_INTEREST_RATE). */
-export const MIN_INTEREST_RATE_PCT = 0.5;
-export const MAX_INTEREST_RATE_PCT = 250;
+/** Annual interest rate bounds, 1e18 fractions (Constants.sol MIN/MAX_ANNUAL_INTEREST_RATE): 0.5% and 250% */
+export const MIN_INTEREST_RATE = 5n * 10n ** 15n;
+export const MAX_INTEREST_RATE = 250n * 10n ** 16n;
 
-/** Annual interest rate (percent) is within the protocol's [0.5%, 250%] range. */
-export function isValidInterestRate(ratePct: number): boolean {
-	return (
-		Number.isFinite(ratePct) && ratePct >= MIN_INTEREST_RATE_PCT && ratePct <= MAX_INTEREST_RATE_PCT
-	);
+/** Whether the protocol takes this annual interest rate (a 1e18 fraction): 0.5% to 250% */
+export function isValidInterestRate(rate: bigint): boolean {
+	return rate >= MIN_INTEREST_RATE && rate <= MAX_INTEREST_RATE;
 }
 
-/** An open trove's debt must be at least MIN_DEBT (2000 BOLD). */
-export function meetsMinDebt(debtBold: number): boolean {
-	return Number.isFinite(debtBold) && debtBold >= MIN_DEBT_BOLD;
+/** An open trove's debt (wei) must be at least MIN_DEBT (2000 BOLD). */
+export function meetsMinDebt(debt: bigint): boolean {
+	return debt >= MIN_DEBT;
 }
 
 /**

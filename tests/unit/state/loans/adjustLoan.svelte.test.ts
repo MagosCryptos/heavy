@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { formatEther, parseEther } from 'viem';
 import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { WAD, makeRethTrove, makeScope } from '../../../mocks/loanFixtures.js';
 
@@ -128,6 +129,31 @@ describe('AdjustLoanForm', () => {
 		flushSync();
 		expect(form.overRepayment).toBe(false);
 	});
+
+	// Judged as floats, what is left of these debts was a hair under 2,000, and
+	// the form refused the amount its own Max had filled in
+	it.each(['50000', '25000', '2500.333333333333333333', '125619.056029774475990473'])(
+		'takes the most it says can be repaid of %s BOLD, and not a wei more',
+		(debt) => {
+			wallet.boldBalance = 200_000n * WAD;
+			Object.assign(
+				scope,
+				makeScope(makeRethTrove({ debt: parseEther(debt), deposit: 1_000n * WAD }))
+			);
+			const form = create();
+			form.mode = 'remove';
+			const most = form.maxRepay;
+			form.debtAmount = most;
+			flushSync();
+			expect(form.minDebtMessage).toBeNull();
+			expect(form.request(ACCOUNT)).toMatchObject({ debtChange: 2_000n * WAD - parseEther(debt) });
+
+			form.debtAmount = formatEther(parseEther(most) + 1n);
+			flushSync();
+			expect(form.minDebtMessage).toMatch(/^A loan keeps at least 2,000 BOLD of debt/);
+			expect(form.request(ACCOUNT)).toBeNull();
+		}
+	);
 
 	it('forgets what was typed once the change is confirmed, and keeps its direction', async () => {
 		const form = create();

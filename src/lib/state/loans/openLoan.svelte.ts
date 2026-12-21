@@ -92,7 +92,7 @@ export class RateChoice {
 	readonly isValid = $derived.by(() =>
 		this.mode === 'delegate'
 			? this.delegate !== null
-			: this.#typed !== null && isValidInterestRate(toFloat(this.#typed, 16))
+			: this.#typed !== null && isValidInterestRate(this.#typed)
 	);
 	/** The batch the trove joins, when delegating to one */
 	readonly batchManager = $derived.by(() =>

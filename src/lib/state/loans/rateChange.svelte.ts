@@ -190,7 +190,7 @@ export class RateChangeForm extends LoanTab {
 	readonly #isValidManualChange = $derived(
 		wallet.isConnected &&
 			this.#manualRateFraction !== null &&
-			isValidInterestRate(this.#manualRate) &&
+			isValidInterestRate(this.#manualRateFraction) &&
 			(!this.keepingRate || this.isInBatch)
 	);
 

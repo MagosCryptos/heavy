@@ -88,7 +88,7 @@
 		// Delegating joins a batch, which the plain predictor doesn't model —
 		// pass the manager so the batch-aware predictor is used instead.
 		const batch = rate.batchManager;
-		if (!meetsMinDebt(borrowValue) || fraction === null || fraction === 0n) return null;
+		if (!meetsMinDebt(debt) || fraction === null || fraction === 0n) return null;
 		return { operation: 'open', branchId: bid, debt, rate: fraction, batchManager: batch };
 	});
 
@@ -144,7 +144,7 @@
 			deposit.error === '' &&
 			!deposit.lacksGasDeposit &&
 			borrowWei !== null &&
-			meetsMinDebt(borrowValue) &&
+			meetsMinDebt(borrowWei) &&
 			// Manual mode validates the typed rate; delegate mode requires a selection.
 			rate.isValid &&
 			// Require an explicit acknowledgment for an at-risk open, and block
