@@ -388,6 +388,70 @@ describe('Safe support', () => {
 			expect(fetchMock).toHaveBeenCalledTimes(1);
 		});
 
+		// The timeout and the stop ended as the headers arrived. A body that went
+		// quiet after them was waited for without limit: the modal said "Queued"
+		// for good, and closing it left the form's submit disabled
+		describe('where an answer stops after its headers', () => {
+			// As the real fetch: the body settles only with the request
+			const stalled = async (_url: string, init: RequestInit) =>
+				({
+					ok: true,
+					status: 200,
+					json: () =>
+						new Promise((_resolve, reject) => {
+							init.signal!.addEventListener('abort', () => reject(init.signal!.reason));
+						})
+				}) as unknown as Response;
+
+			it('gives up on it as on a request never answered, and asks again', async () => {
+				vi.useFakeTimers();
+				fetchMock
+					.mockImplementationOnce(stalled)
+					.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+
+				let resolved: string | null = null;
+				void waitFor(SAFE_TX_HASH).then((hash) => (resolved = hash));
+				await vi.advanceTimersByTimeAsync(NETWORK_TIMEOUT_MS + BLOCK_TIME_MS);
+
+				expect(resolved).toBe(MINED_HASH);
+				expect(fetchMock).toHaveBeenCalledTimes(2);
+			});
+
+			it('ends the wait when the signal aborts', async () => {
+				vi.useFakeTimers();
+				fetchMock.mockImplementation(stalled);
+				const controller = new AbortController();
+				let ended: unknown;
+				void waitFor(SAFE_TX_HASH, controller.signal).catch((e) => (ended = e));
+				await vi.advanceTimersByTimeAsync(0);
+
+				const reason = new Error('dismissed');
+				controller.abort(reason);
+				await vi.advanceTimersByTimeAsync(0);
+
+				expect(ended).toBe(reason);
+			});
+		});
+
+		// What it names is waited for as a transaction, which one that can't be
+		// a hash never becomes
+		it.each([
+			['shorter than a hash', '0x1234'],
+			['longer than one', `${MINED_HASH}00`],
+			['not in hex', `0x${'g'.repeat(64)}`],
+			['no text', 7]
+		])('asks again where the transaction the service names is %s', async (_what, named) => {
+			vi.useFakeTimers();
+			fetchMock
+				.mockResolvedValueOnce(jsonResponse({ transactionHash: named }))
+				.mockResolvedValueOnce(jsonResponse({ transactionHash: MINED_HASH }));
+
+			const promise = waitFor(SAFE_TX_HASH);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+
+			expect(await promise).toBe(MINED_HASH);
+		});
+
 		// Safe{Wallet} answers with the hash of the executing transaction when
 		// the owner executed at once (its provider: `if (txHash) return txHash`).
 		// The service knows no proposal by it, and was asked for one without end

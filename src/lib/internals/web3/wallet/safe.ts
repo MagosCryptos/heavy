@@ -13,6 +13,7 @@ import { call, getTransaction } from '@wagmi/core';
 import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi } from 'viem';
 import { isPlainAccount } from '#lib/web3state/index.js';
 import type { Address } from '#lib/types/index.js';
+import { isJsonObject } from '#lib/utils/fetchJson.js';
 import { BLOCK_TIME_MS, NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { chain, wagmiConfig } from '../config.js';
 import { SAFE_API_URL } from '../env.js';
@@ -121,10 +122,14 @@ function pollDelay(asked: number): number {
 // one, or its quota spent. Asking again changes neither
 const REFUSALS = [401, 403, 429];
 
-// GET `${SAFE_API_URL}/v1${path}` with a per-request timeout, also cancelled
-// by `signal`. The configured URL already includes the service's `/api`
-// prefix (see .env.example).
-async function safeApiCall(path: string, signal?: AbortSignal): Promise<Response> {
+// GET `${SAFE_API_URL}/v1${path}`: the status, and the JSON of an answer that
+// was one (null otherwise). The timeout covers all of it, the body as well as
+// the headers, and so does `signal`: an answer can stop between the two. The
+// configured URL already includes the service's `/api` prefix (.env.example)
+async function safeApiCall(
+	path: string,
+	signal?: AbortSignal
+): Promise<{ status: number; data: unknown }> {
 	if (!SAFE_API_URL) {
 		throw new Error('Safe support is not configured (PUBLIC_SAFE_API_URL unset)');
 	}
@@ -133,11 +138,12 @@ async function safeApiCall(path: string, signal?: AbortSignal): Promise<Response
 	const onAbort = () => controller.abort(signal?.reason);
 	signal?.addEventListener('abort', onAbort, { once: true });
 	try {
-		return await fetch(`${SAFE_API_URL}/v1${path}`, {
+		const response = await fetch(`${SAFE_API_URL}/v1${path}`, {
 			method: 'GET',
 			headers: { Accept: 'application/json' },
 			signal: controller.signal
 		});
+		return { status: response.status, data: response.ok ? await response.json() : null };
 	} finally {
 		clearTimeout(timeout);
 		signal?.removeEventListener('abort', onAbort);
@@ -202,16 +208,13 @@ export async function waitForSafeTransaction(
 		// The status of an answer that was none (0: the request itself failed)
 		let failed: number | null = null;
 		try {
-			const res = await safeApiCall(`/multisig-transactions/${id}`, signal);
-			if (res.ok) {
-				const data = (await res.json()) as { transactionHash?: unknown };
-				if (
-					typeof data.transactionHash === 'string' &&
-					/^0x[0-9a-fA-F]{64}$/.test(data.transactionHash)
-				) {
-					return data.transactionHash as `0x${string}`;
+			const { status, data } = await safeApiCall(`/multisig-transactions/${id}`, signal);
+			if (isJsonObject(data)) {
+				const { transactionHash: executed } = data;
+				if (typeof executed === 'string' && /^0x[0-9a-fA-F]{64}$/.test(executed)) {
+					return executed as `0x${string}`;
 				}
-			} else failed = res.status;
+			} else failed = status;
 		} catch (err) {
 			signal?.throwIfAborted();
 			console.warn('Safe transaction poll failed, retrying:', err);
