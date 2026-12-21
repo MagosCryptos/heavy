@@ -99,23 +99,22 @@ describe('Leverage Math Utilities', () => {
 		});
 	});
 
+	// Where a loan's badge turns, from both sides of each turn: at 54% and 73% of
+	// the most its branch allows, as the reference frontend's does, and past all of it
 	describe('getLiquidationRisk', () => {
-		const maxLtv = 0.9091; // ~90.91% for 110% collateral ratio
-
-		it('returns low for low LTV', () => {
-			expect(getLiquidationRisk(0.3, maxLtv)).toBe('low');
+		it.each([
+			['an ETH loan, liquidated past 90.9%', 1 / 1.1, 0.49, 0.4911, 0.663, 0.664, 0.909, 0.9095],
+			['an LST loan, liquidated past 83.3%', 1 / 1.2, 0.449, 0.4501, 0.608, 0.609, 0.833, 0.8335]
+		])('%s', (_loan, maxLtv, low, medium, stillMedium, high, stillHigh, liquidatable) => {
+			const levels = [low, medium, stillMedium, high, stillHigh, liquidatable].map((ltv) =>
+				getLiquidationRisk(ltv, maxLtv)
+			);
+			expect(levels).toEqual(['low', 'medium', 'medium', 'high', 'high', 'liquidatable']);
 		});
 
-		it('returns medium for medium LTV', () => {
-			expect(getLiquidationRisk(0.55, maxLtv)).toBe('medium');
-		});
-
-		it('returns high for high LTV', () => {
-			expect(getLiquidationRisk(0.75, maxLtv)).toBe('high');
-		});
-
-		it('returns liquidatable when LTV exceeds max', () => {
-			expect(getLiquidationRisk(0.95, maxLtv)).toBe('liquidatable');
+		// TroveManager liquidates a loan under the minimum ratio, not one at it
+		it('calls a loan at the maximum itself high, not liquidatable', () => {
+			expect(getLiquidationRisk(0.8, 0.8)).toBe('high');
 		});
 	});
 

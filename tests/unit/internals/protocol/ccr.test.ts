@@ -183,6 +183,15 @@ describe('ccrRestriction', () => {
 			).toBeNull();
 		});
 
+		it('allows one that leaves the branch exactly on CCR, and not a wei of debt more', () => {
+			// 150 collateral of 1,500 and 100,000 of 1,900,000 BOLD: $2.7M against 1.8M
+			const loan = { collDecrease: 150n * E18, debtDecrease: 100_000n * E18 };
+			expect(ccrRestriction('close', normal, loan)).toBeNull();
+			expect(
+				ccrRestriction('close', normal, { ...loan, debtDecrease: loan.debtDecrease - 1n })?.code
+			).toBe('close');
+		});
+
 		it('skips the check on a shut-down branch', () => {
 			expect(
 				ccrRestriction(

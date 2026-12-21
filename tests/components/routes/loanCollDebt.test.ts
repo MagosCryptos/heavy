@@ -607,6 +607,29 @@ describe('loan update tab', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// The fee is debt too. $2M against 1,333,000 BOLD is 150.04%: borrowing
+		// 100 leaves 150.03%, and with a 500 BOLD fee 149.97%
+		it(
+			'counts the upfront fee when it checks the branch’s collateral ratio',
+			async () => {
+				branchTotals = { ...belowCcr, totalDebt: 1_333_000n * WAD };
+				const free = await mountPage();
+				fill(free, ['', '100']);
+				await vi.waitFor(() => expect(submitButton(free).disabled).toBe(false));
+				cleanup?.();
+
+				mockPredictFee.mockResolvedValue(500n * WAD);
+				const charged = await mountPage();
+				fill(charged, ['', '100']);
+				await vi.waitFor(
+					() => expect(charged.textContent).toContain('Branch collateral ratio too low'),
+					FEE_WAIT
+				);
+				expect(submitButton(charged).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
 		it(
 			'refuses to borrow more, and allows adding collateral alone',
 			async () => {

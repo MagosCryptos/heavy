@@ -15,12 +15,13 @@ const mocks = vi.hoisted(() => ({
 	waiting: 0,
 	// What a count of the account's transactions waits for before it answers
 	counting: Promise.resolve(),
-	back: () => {}
+	// The wait for a transaction sent to be mined
+	waitForReceipt: (): Promise<unknown> => new Promise(() => {})
 }));
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
-	waitForTransactionReceipt: () => new Promise<never>(() => {})
+	waitForTransactionReceipt: () => mocks.waitForReceipt()
 }));
 vi.mock('@wagmi/core', () => ({
 	getClient: () => undefined,
@@ -83,6 +84,7 @@ afterEach(() => {
 	flowContext.dismiss();
 	mocks.waiting = 0;
 	mocks.counting = Promise.resolve();
+	mocks.waitForReceipt = () => new Promise(() => {});
 });
 
 describe('/transactions', () => {
@@ -116,6 +118,16 @@ describe('/transactions', () => {
 		expect(flowContext.flow).toBe(null);
 		expect(back).toHaveBeenCalledTimes(1);
 		back.mockRestore();
+	});
+
+	// The request for its receipt failed: it was sent, and may be mined yet
+	it('doesn’t show a transaction sent and lost sight of as a failure', async () => {
+		mocks.waitForReceipt = () => Promise.reject(new Error('Failed to fetch'));
+		start(() => Promise.resolve(('0x' + '1'.repeat(64)) as `0x${string}`));
+		const target = render();
+
+		await vi.waitFor(() => expect(buttons(target)).toContain('Retry'));
+		expect(target.querySelector('.status')?.className).toContain('unconfirmed');
 	});
 
 	// It said "Confirm in your wallet" while a Retry was still counting the

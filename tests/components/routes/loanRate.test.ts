@@ -442,8 +442,21 @@ describe('loan rate page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
-		// A loan at 116.5% is fine for a plain rate change; only a batch asks for
-		// 120%, so the batch's warning is about the delegate path alone
+		// $12,020 is 120.2% of 10,000 BOLD, and 119.7% once the 42 BOLD fee is on
+		// the debt, which is what a batch is asked for
+		it(
+			'counts the fee it charges when it holds a join to that minimum',
+			async () => {
+				ethPrice = 1202;
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+
+				await vi.waitFor(() => expect(target.textContent).toContain('Loans in a batch need'));
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
 		// wstETH loans start at MCR 120%, so a batch's minimum there is 130%
 		it(
 			'holds a join to the minimum of its own branch',
@@ -462,6 +475,8 @@ describe('loan rate page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// A loan at 116.5% is fine for a plain rate change; only a batch asks for
+		// 120%, so the batch's warning is about the delegate path alone
 		it(
 			'does not call a loan under MCR + BCR short of a batch it is not joining',
 			async () => {
@@ -1094,6 +1109,25 @@ describe('loan rate page', () => {
 				);
 				expect(target.textContent).toContain("isn't allowed until the branch is back at 150%");
 				expect(target.textContent).toContain('The rate can be changed without a fee in 6d');
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// $2M against 1,333,330 BOLD is a hair over 150%, and under it once the
+		// 12 BOLD the change costs are on the debt
+		it(
+			'refuses a change whose fee alone would take the branch under',
+			async () => {
+				const fees = await import('#lib/internals/troves/fees.js');
+				vi.mocked(fees.predictAdjustInterestRateUpfrontFee).mockResolvedValue(12n * WAD);
+				branchTotals = { ...belowCcr, totalDebt: 1_333_330n * WAD };
+				const target = await mountPage(recentlyAdjusted());
+				setRate(target, '7');
+
+				await vi.waitFor(() =>
+					expect(target.textContent).toContain('Branch collateral ratio too low')
+				);
 				expect(submitButton(target).disabled).toBe(true);
 			},
 			MOUNT_TEST_TIMEOUT

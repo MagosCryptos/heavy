@@ -1127,6 +1127,31 @@ describe('loan leverage page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// 2.5 ETH more for 5,025 BOLD leaves $2,005,000 against 1,336,525 BOLD:
+		// 150.02%, and 149.96% with a 500 BOLD fee
+		it(
+			'counts the upfront fee when it checks what a lever up leaves the branch at',
+			async () => {
+				mockQuoteLeverageChange.mockResolvedValue({ boldAmount: 5025n * E18, priceImpact: 0 });
+				branchTotals = { ...belowCcr, totalDebt: 1_331_500n * E18 };
+				const free = await mountPage();
+				setLeverage(free, '2.5');
+				await vi.waitFor(() => expect(adjustButton(free).disabled).toBe(false), QUOTE_WAIT);
+				cleanup?.();
+
+				const fees = await import('#lib/internals/troves/fees.js');
+				vi.mocked(fees.predictAdjustTroveUpfrontFee).mockResolvedValue(500n * E18);
+				const charged = await mountPage();
+				setLeverage(charged, '2.5');
+				await vi.waitFor(
+					() => expect(charged.textContent).toContain('Branch collateral ratio too low'),
+					QUOTE_WAIT
+				);
+				expect(adjustButton(charged).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
 		it(
 			"refuses a lever down whose swap returns less than the collateral's oracle value",
 			async () => {
