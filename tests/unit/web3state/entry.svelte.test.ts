@@ -4,6 +4,7 @@ import { invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.
 import { entries, entryFor, hashKey, valueKey } from '#lib/web3state/cache.svelte.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 import { config } from '#lib/web3state/config.js';
+import { collect } from '../../mocks/collector.js';
 import { settled } from '../../mocks/settled.js';
 
 // The timings the layer was told (tests/setup.ts)
@@ -30,25 +31,6 @@ function keyed<T>(
 		...options
 	});
 	return Object.assign(value, { key: valueKey(1, readWith, []) });
-}
-
-// The collector, run by hand, so a test can say what the cache let go of.
-// Node's own modules, loaded as heads.test.ts loads `ws`: the tests are typed
-// without Node's declarations
-const { createRequire } = (await import('module')) as unknown as {
-	createRequire(url: string): (id: string) => unknown;
-};
-const node = createRequire(import.meta.url);
-(node('node:v8') as { setFlagsFromString(flags: string): void }).setFlagsFromString('--expose-gc');
-const collectNow = (node('node:vm') as { runInNewContext(code: string): unknown }).runInNewContext(
-	'gc'
-) as () => void;
-
-async function collect() {
-	// What a turn read from a weak reference is kept until the turn ends
-	await new Promise((resolve) => setTimeout(resolve, 0));
-	collectNow();
-	await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 // What an ask of a key does, whichever kind of value asks (cache.svelte.ts)

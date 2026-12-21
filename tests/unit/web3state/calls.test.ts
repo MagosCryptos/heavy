@@ -8,6 +8,7 @@ import {
 } from '#lib/web3state/calls.js';
 import { drop, invalidate } from '#lib/web3state/invalidation.js';
 import { config } from '#lib/web3state/config.js';
+import { collect } from '../../mocks/collector.js';
 
 // The timings the layer was told (tests/setup.ts)
 const { blockTimeMs: BLOCK_TIME_MS } = config;
@@ -87,6 +88,60 @@ describe('what the chain answered a call with', () => {
 		await vi.advanceTimersByTimeAsync(1);
 		expect(await ask()).toBe(6n);
 		expect(send).toHaveBeenCalledTimes(2);
+	});
+
+	// A page left open makes its calls again at each block, each time as another
+	// call (its key names the block), and nothing asks the chain anew
+	describe('and what of it is kept', () => {
+		// Each call's answer is an object of its own, held here weakly
+		function weakly() {
+			const answered = new Map<string, WeakRef<object>>();
+			const ask = async (named: string) => {
+				await shareCalls([['call', named]], async () => {
+					const result = { named };
+					answered.set(named, new WeakRef(result));
+					return [landed(result)];
+				})[0];
+			};
+			// Collected by and by, as entry.svelte.test.ts waits for it
+			const keepsOnly = (...named: string[]) =>
+				vi.waitFor(async () => {
+					await collect();
+					const kept = [...answered].filter(([, answer]) => answer.deref());
+					expect(kept.map(([name]) => name).sort()).toEqual(named);
+				});
+			return { ask, keepsOnly };
+		}
+
+		beforeEach(() => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+		});
+
+		it('is the answers of a block, however many have passed', async () => {
+			const { ask, keepsOnly } = weakly();
+			for (let block = 1; block <= 20; block++) {
+				await ask(`the stake at ${block}`);
+				await ask(`the votes at ${block}`);
+				vi.advanceTimersByTime(BLOCK_TIME_MS);
+			}
+			await ask('the stake at 21');
+
+			await keepsOnly('the stake at 21');
+		});
+
+		it('is not what was answered a block ago, though a call asked before it has been asked again', async () => {
+			const { ask, keepsOnly } = weakly();
+			await ask('the stake');
+			await ask('the votes');
+			vi.advanceTimersByTime(BLOCK_TIME_MS / 2);
+			await invalidate(['stake']);
+			await ask('the stake');
+			vi.advanceTimersByTime(BLOCK_TIME_MS / 2);
+
+			await ask('the price');
+
+			await keepsOnly('the price', 'the stake');
+		});
 	});
 
 	it('asks again once the chain has moved', async () => {

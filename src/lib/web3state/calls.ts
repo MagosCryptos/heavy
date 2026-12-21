@@ -5,7 +5,8 @@
 // (`sharedRequest`). An
 // answer is the chain's for one block: after the block time, a block's beat,
 // a transaction, a drop of terms or the start of a flow (`chainMoved`), the
-// call is sent again.
+// call is sent again. One older than the block time is let go of as the next
+// call is asked, so what is kept is what was asked within a block.
 // A reader stays the async function it is, and whoever calls it, a value a
 // page shows or a flow, is answered from here.
 
@@ -28,7 +29,8 @@ interface Answer {
 }
 
 // The answers of calls, each made at a block (its pin's, part of its key),
-// and of the requests that name none (`sharedRequest`)
+// and of the requests that name none (`sharedRequest`), each in the order
+// they were asked for
 const answers = new Map<string, Answer>();
 const requests = new Map<string, Answer>();
 
@@ -62,6 +64,21 @@ function forgetEarlier(kept: Map<string, Answer>) {
 	for (const [hash, answer] of kept) if (!inThisTurn(answer.turn)) kept.delete(hash);
 }
 
+// Asked for a block's time ago, it answers nobody
+function outlived(answer: Answer, now: number): boolean {
+	return now - answer.at >= config.blockTimeMs;
+}
+
+// The oldest come first. At each block a page's calls are other calls (the
+// key names the block), so what no call can ask for again would pile up for
+// as long as the page is open
+function forgetOutlived(kept: Map<string, Answer>, now: number) {
+	for (const [hash, answer] of kept) {
+		if (!outlived(answer, now)) return;
+		kept.delete(hash);
+	}
+}
+
 /** Forgets every answer and request, this turn's too: a test's chain starts over (`emptyCache`) */
 export function forgetAnswers(): void {
 	answers.clear();
@@ -91,11 +108,12 @@ function share<T>(
 	const changes = changeCount();
 	const unanswered: number[] = [];
 	const waiting: { resolve: (value: T) => void; reject: (thrown: unknown) => void }[] = [];
+	forgetOutlived(kept, now);
 
 	const outcomes = calls.map((call, index) => {
 		const hash = hashKey(call);
 		const held = kept.get(hash);
-		if (held && held.changes === changes && now - held.at < config.blockTimeMs) {
+		if (held && held.changes === changes && !outlived(held, now)) {
 			return held.outcome as Promise<T>;
 		}
 		const outcome = new Promise<T>((resolve, reject) => {
@@ -103,6 +121,8 @@ function share<T>(
 			waiting.push({ resolve, reject });
 		});
 		const answer: Answer = { at: now, turn: thisTurn(), changes, outcome };
+		// Asked for again, it is the newest: set over the one held, it would keep that one's place
+		kept.delete(hash);
 		kept.set(hash, answer);
 		outcome.catch(() => {
 			if (kept.get(hash) === answer) kept.delete(hash);
