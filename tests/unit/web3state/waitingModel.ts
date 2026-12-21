@@ -14,7 +14,9 @@
 //
 // An answer shows mined what the chain holds at the block it is asked at,
 // which is the last one the app heard of: one mined after that is not in what
-// the app reads, and is still to come as far as it can show.
+// the app reads, and is still to come as far as it can show. A node a block
+// behind may go by its own head instead, and show less. Of the app's own that
+// was mined its nonce is known, which shows every one before it mined too.
 
 /** What can happen. Every count is made by a node that has everything, unless the event says which */
 export const EVENTS = [
@@ -31,21 +33,24 @@ export const EVENTS = [
 	'the wallet switches'
 ] as const;
 
-/** Those of them the app does itself, whose count is poorly answered */
+/** Those of them the app does itself, their count poorly answered */
 export const POORLY_ANSWERED = [
+	'one of the app’s own is mined, for a node a block behind',
 	'a flow is built, with the node down',
 	'the flow is retried, with the node down'
 ] as const;
 export type Event = (typeof EVENTS)[number] | (typeof POORLY_ANSWERED)[number];
 
-export type Node = 'has everything' | 'no mempool' | 'down';
+export type Node = 'has everything' | 'no mempool' | 'a block behind' | 'down';
 
 export const nodeOf = (event: Event): Node =>
 	event.endsWith('for a node with no mempool')
 		? 'no mempool'
-		: event.endsWith('with the node down')
-			? 'down'
-			: 'has everything';
+		: event.endsWith('for a node a block behind')
+			? 'a block behind'
+			: event.endsWith('with the node down')
+				? 'down'
+				: 'has everything';
 
 /** The account's transactions, as the chain has them */
 export interface Truth {
@@ -53,14 +58,23 @@ export interface Truth {
 	sent: number;
 	/** How many of them are mined */
 	mined: number;
+	/** How many were, a block before the latest */
+	minedBefore: number;
 	/** How many are mined in the blocks the app has heard of */
 	heard: number;
 }
 
-/** The two readings of a count, as `node` answers them */
+/**
+ * The two readings of a count, as `node` answers them: how many are mined at
+ * the block it is asked at, or, for one a block behind, at its own head
+ * whatever block it is asked at
+ */
 export function answers(truth: Truth, node: Node): { pending: number; mined: number } | null {
 	if (node === 'down') return null;
-	return { pending: node === 'no mempool' ? truth.mined : truth.sent, mined: truth.heard };
+	return {
+		pending: node === 'no mempool' ? truth.mined : truth.sent,
+		mined: node === 'a block behind' ? truth.minedBefore : truth.heard
+	};
 }
 
 export interface Standing {
@@ -163,18 +177,20 @@ export function step(before: Standing, event: Event): Made {
 		case 'the oldest is mined, in a block the app has not heard of': {
 			const mined = Math.min(truth.sent, truth.mined + 1);
 			const heard = event === 'the oldest is mined' ? mined : truth.heard;
-			return { after: { ...before, truth: { ...truth, mined, heard } }, ...nothing };
+			const minedBefore = truth.mined;
+			return { after: { ...before, truth: { ...truth, mined, minedBefore, heard } }, ...nothing };
 		}
-		case 'one of the app’s own is mined': {
+		case 'one of the app’s own is mined':
+		case 'one of the app’s own is mined, for a node a block behind': {
 			// The one it sent last, so every one before it is mined too. All that is
 			// shown is read again after it, of whichever account
 			const all = truth.sent + 1;
 			const after: Standing = {
 				...before,
-				truth: { sent: all, mined: all, heard: all },
+				truth: { sent: all, mined: all, minedBefore: truth.mined, heard: all },
 				unread: [...before.unread, all]
 			};
-			return before.connected ? counted(after, 'has everything') : { after, ...nothing, counts: 1 };
+			return before.connected ? counted(after, nodeOf(event)) : { after, ...nothing, counts: 1 };
 		}
 		case 'a flow is built':
 		case 'a flow is built, with the node down': {
@@ -234,7 +250,10 @@ export function step(before: Standing, event: Event): Made {
 		default: {
 			// A block, which the app hears of: those waiting are counted again,
 			// for as long as some are
-			const after = { ...before, truth: { ...truth, heard: truth.mined } };
+			const after = {
+				...before,
+				truth: { ...truth, minedBefore: truth.mined, heard: truth.mined }
+			};
 			return before.connected && waits(before) > 0
 				? counted(after, nodeOf(event))
 				: { after, ...nothing };

@@ -94,6 +94,7 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 	const minedAt = new Map([[chain.head, truth.mined]]);
 	/** A block lands, with what is mined now; the app hears of it, or not yet */
 	const blockLands = (heard: boolean) => {
+		truth.minedBefore = minedAt.get(chain.head)!;
 		minedAt.set(++chain.head, truth.mined);
 		if (!heard) return;
 		truth.heard = truth.mined;
@@ -160,7 +161,10 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 		) {
 			truth.mined = Math.min(truth.sent, truth.mined + 1);
 			blockLands(event === 'the oldest is mined');
-		} else if (event === 'one of the app’s own is mined') {
+		} else if (
+			event === 'one of the app’s own is mined' ||
+			event === 'one of the app’s own is mined, for a node a block behind'
+		) {
 			const hash = `0x${truth.sent.toString(16).padStart(64, '0')}` as const;
 			chain.nonces.set(hash, truth.sent);
 			truth.mined = truth.sent = ownMined = truth.sent + 1;
@@ -256,10 +260,10 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 
 /** Where a walk begins: the chain, and the events that came before those the table goes through */
 const FIRST: Record<string, { truth: Truth; first: readonly Event[] }> = {
-	'With none waiting': { truth: { sent: 5, mined: 5, heard: 5 }, first: [] },
-	'With one waiting': { truth: { sent: 6, mined: 5, heard: 5 }, first: [] },
+	'With none waiting': { truth: { sent: 5, mined: 5, minedBefore: 5, heard: 5 }, first: [] },
+	'With one waiting': { truth: { sent: 6, mined: 5, minedBefore: 5, heard: 5 }, first: [] },
 	'With a flow whose wallet gave no answer': {
-		truth: { sent: 5, mined: 5, heard: 5 },
+		truth: { sent: 5, mined: 5, minedBefore: 5, heard: 5 },
 		first: ['a flow is built', 'the flow’s ask goes unanswered']
 	}
 };
@@ -350,7 +354,7 @@ describe('the table of an account’s waiting transactions', () => {
 					if (
 						here &&
 						real.counts > 0 &&
-						(node === 'has everything' || node === 'no mempool') &&
+						node !== 'down' &&
 						othersMined > othersRead &&
 						real.count === 0 &&
 						real.rounds === 0
