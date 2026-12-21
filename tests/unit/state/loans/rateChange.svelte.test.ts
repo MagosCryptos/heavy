@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
+import { getAddress } from 'viem';
+import type { Delegate } from '#lib/types/index.js';
 import { showModel } from '../../../mocks/show.svelte.js';
 import { makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
@@ -17,8 +19,13 @@ vi.mock('#lib/state/index.js', () => ({
 	delegates: { readDelegate: vi.fn() },
 	safetyMode: { getBranchTotals: () => null }
 }));
+// What the form asks the fee of
+let quoted: () => { operation: string } | null;
 vi.mock('#lib/state/loans/upfrontFee.svelte.js', () => ({
-	valueOfPredictedUpfrontFee: () => ({ current: null })
+	valueOfPredictedUpfrontFee: (of: typeof quoted) => {
+		quoted = of;
+		return { current: null };
+	}
 }));
 
 const { RateChangeForm } = await import('#lib/state/loans/rateChange.svelte.js');
@@ -56,6 +63,59 @@ describe('RateChangeForm', () => {
 			scope.trove = makeTrove({ interestRate: 65_000000000000000n });
 			flushSync();
 			expect(form.interestRate).toBe('7');
+		});
+	});
+
+	// A switch that has landed leaves the form as it was, and the page stays
+	// open: the pick is the loan's own delegate then, and switchBatchManager
+	// refuses that one
+	describe('the delegate picked', () => {
+		const ACCOUNT = '0x1111111111111111111111111111111111111111';
+		const picked: Delegate = {
+			address: '0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed',
+			name: 'Steady',
+			interestRate: 90_000000000000000n,
+			fee: 0.001,
+			boldAmount: 0n,
+			constraints: {
+				minInterestRate: 0n,
+				maxInterestRate: 10n ** 18n,
+				minInterestRateChangePeriod: 0n
+			}
+		};
+		const loanWith = (batchManager: string | null) => {
+			scope.trove = makeTrove({ isInBatch: batchManager !== null, batchManager });
+			scope.loan = { ...scope.loan, batchManager };
+			flushSync();
+		};
+		const offered = (form: ReturnType<typeof create>) => ({
+			sends: form.request(ACCOUNT)?.recipeId ?? null,
+			quotes: quoted()?.operation ?? null,
+			reviewed: form.feeReview !== undefined
+		});
+
+		it('is joined or switched to, until the loan is with it', () => {
+			const form = create();
+			form.rateMode = 'delegate';
+			form.pickDelegate(picked);
+			flushSync();
+			expect(offered(form)).toEqual({
+				sends: 'setBatchManager',
+				quotes: 'joinBatch',
+				reviewed: true
+			});
+
+			loanWith('0x2222222222222222222222222222222222222222');
+			expect(offered(form)).toEqual({
+				sends: 'switchBatchManager',
+				quotes: 'joinBatch',
+				reviewed: true
+			});
+
+			// As the wallet or the subgraph may write it
+			loanWith(getAddress(picked.address));
+			expect(offered(form)).toEqual({ sends: null, quotes: null, reviewed: false });
+			expect(form.isWithPicked).toBe(true);
 		});
 	});
 

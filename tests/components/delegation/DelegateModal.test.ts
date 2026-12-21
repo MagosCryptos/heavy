@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { getAddress } from 'viem';
 import { invalidate } from '#lib/web3state/invalidation.js';
 import type { Address, Delegate } from '#lib/types/index.js';
 import type { StateMock } from '../../mocks/stateMock.js';
@@ -50,12 +51,12 @@ let close = () => {};
 const onSelectDelegate = vi.fn();
 
 /** What the open picker shows, once `text` is typed into its search */
-function open(text = '') {
+function open(text = '', loanDelegate: Address | null = null) {
 	const target = document.createElement('div');
 	document.body.appendChild(target);
 	const modal = mount(DelegateModal, {
 		target,
-		props: { branchId: 0, visible: true, onClose: vi.fn(), onSelectDelegate }
+		props: { branchId: 0, visible: true, loanDelegate, onClose: vi.fn(), onSelectDelegate }
 	});
 	close = () => {
 		unmount(modal);
@@ -97,6 +98,25 @@ describe('DelegateModal', () => {
 
 			await vi.waitFor(() => expect(shown()).toBe("Couldn't check this address. Trying again…"));
 		});
+	});
+
+	// It could be chosen: the page quoted a fee for the switch, and the contract
+	// refused it after the review
+	it('marks the delegate the loan is with, listed or pasted, and offers the others alone', async () => {
+		readDelegate = async () => delegateAt(PASTED);
+		const pasted = open(PASTED, getAddress(PASTED));
+		await vi.waitFor(() => expect(pasted()).toContain('Your delegate'));
+		expect(pasted()).not.toContain('Choose');
+		close();
+
+		const listed = open('', KNOWN);
+		await vi.waitFor(() => expect(listed()).toContain('Your delegate'));
+		expect(listed()).not.toContain('Choose');
+		close();
+
+		const other = open('', PASTED);
+		await vi.waitFor(() => expect(other()).toContain('Choose'));
+		expect(other()).not.toContain('Your delegate');
 	});
 
 	// The figures are read again each block: the list turned into "Loading..."

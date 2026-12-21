@@ -53,6 +53,7 @@
 		branchId={form.loan.branchId}
 		debt={form.debtForField}
 		delegate={form.selectedDelegate}
+		loanDelegate={form.loanDelegate}
 		disabled={submit.isSubmitting}
 		error={form.inputError}
 		onchange={() => form.markEdited()}
@@ -184,7 +185,11 @@
 		</Alert>
 	{/if}
 
-	{#if form.rateMode === 'delegate' && !form.isZombie}
+	{#if form.rateMode === 'delegate' && form.isWithPicked}
+		<Alert variant="info" title="Already your delegate">
+			{form.selectedDelegate?.name} manages this loan's rate now. Choose another delegate to switch.
+		</Alert>
+	{:else if form.rateMode === 'delegate' && !form.isZombie}
 		<Alert variant="warning" title="Delegating is not free">
 			Joining or switching a delegate always charges an upfront fee of about a week's interest on
 			your whole debt, regardless of when you last changed your rate.

@@ -5,12 +5,13 @@
 
 	interface Props {
 		delegate: Delegate;
+		/** The loan is with it already: it is said, and the delegate isn't offered */
+		current?: boolean;
 		onSelect: (delegate: Delegate) => void;
-		selectLabel?: string;
 		url?: string;
 	}
 
-	let { delegate, onSelect, selectLabel = 'Select', url }: Props = $props();
+	let { delegate, current = false, onSelect, url }: Props = $props();
 
 	// The link comes from the external delegates list
 	const link = $derived(httpsUrl(url));
@@ -92,9 +93,11 @@
 		<button type="button" class="copy-button" onclick={handleCopyAddress}>
 			{copied.shown ? 'Copied!' : 'Copy address'}
 		</button>
-		<Button variant="primary" size="sm" onclick={() => onSelect(delegate)}>
-			{selectLabel}
-		</Button>
+		{#if current}
+			<span class="current">Your delegate</span>
+		{:else}
+			<Button variant="primary" size="sm" onclick={() => onSelect(delegate)}>Choose</Button>
+		{/if}
 	</div>
 </div>
 
@@ -195,5 +198,10 @@
 
 	.copy-button:hover {
 		text-decoration: underline;
+	}
+
+	.current {
+		font-size: var(--text-sm);
+		color: var(--color-content-alt);
 	}
 </style>

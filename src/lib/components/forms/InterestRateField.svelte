@@ -5,7 +5,7 @@
 	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { DelegateModal } from '#lib/components/delegation/index.js';
 	import RateDistributionSlider from './RateDistributionSlider.svelte';
-	import type { BranchId, Delegate } from '#lib/types/index.js';
+	import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 
 	interface Props {
 		/** The rate typed, in percent. A picked delegate's rate is its own, and is not written here */
@@ -13,6 +13,8 @@
 		mode?: 'manual' | 'delegate';
 		/** The delegate picked, as the form holds it: its rate is shown from here */
 		delegate?: Delegate | null;
+		/** The delegate the loan is with now, for a loan already open: the picker doesn't offer it */
+		loanDelegate?: Address | null;
 		label?: string;
 		error?: string;
 		disabled?: boolean;
@@ -31,6 +33,7 @@
 		value = $bindable(''),
 		mode = $bindable<'manual' | 'delegate'>('manual'),
 		delegate = null,
+		loanDelegate = null,
 		label = 'Interest Rate',
 		error = '',
 		disabled = false,
@@ -234,6 +237,7 @@
 {#if branchId !== undefined}
 	<DelegateModal
 		{branchId}
+		{loanDelegate}
 		visible={showDelegateModal}
 		onClose={() => (showDelegateModal = false)}
 		onSelectDelegate={handleDelegateSelect}

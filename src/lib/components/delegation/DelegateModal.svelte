@@ -2,7 +2,7 @@
 	import type { Delegate, BranchId, Address } from '#lib/types/index.js';
 	import { Modal, Input } from '#lib/components/ui/index.js';
 	import { delegates } from '#lib/state/index.js';
-	import { isAddress } from 'viem';
+	import { isAddress, isAddressEqual } from 'viem';
 	import { Web3Value } from '#lib/web3state/index.js';
 	import { readDelegateFigures, readDelegatesFigures } from '#lib/state/loans/delegateFigures.js';
 	import DelegateBox from './DelegateBox.svelte';
@@ -10,11 +10,13 @@
 	interface Props {
 		branchId: BranchId;
 		visible: boolean;
+		/** The delegate the loan is with, which is shown as that and not offered */
+		loanDelegate?: Address | null;
 		onClose: () => void;
 		onSelectDelegate: (delegate: Delegate) => void;
 	}
 
-	let { branchId, visible, onClose, onSelectDelegate }: Props = $props();
+	let { branchId, visible, loanDelegate = null, onClose, onSelectDelegate }: Props = $props();
 
 	// Search state
 	let searchValue = $state('');
@@ -84,6 +86,9 @@
 		onClose();
 	}
 
+	const isCurrent = (delegate: Delegate) =>
+		loanDelegate !== null && isAddressEqual(delegate.address, loanDelegate);
+
 	function getDelegateForStrategy(strategyAddress: string): Delegate | undefined {
 		return loadedDelegates.find((d) => d.address.toLowerCase() === strategyAddress.toLowerCase());
 	}
@@ -111,7 +116,11 @@
 			{#if customDelegate}
 				<div class="custom-delegate-section">
 					<span class="section-label">Custom Delegate</span>
-					<DelegateBox delegate={customDelegate} onSelect={handleSelect} selectLabel="Choose" />
+					<DelegateBox
+						delegate={customDelegate}
+						current={isCurrent(customDelegate)}
+						onSelect={handleSelect}
+					/>
 				</div>
 			{:else if customLookup.error}
 				<div class="error-state">Couldn't check this address. Trying again…</div>
@@ -142,8 +151,8 @@
 					{:else if delegate}
 						<DelegateBox
 							delegate={{ ...delegate, name: displayName }}
+							current={isCurrent(delegate)}
 							onSelect={handleSelect}
-							selectLabel="Choose"
 							url={groupUrl}
 						/>
 					{:else}

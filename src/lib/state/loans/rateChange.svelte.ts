@@ -4,6 +4,7 @@
 // markup. Create it while the page initialises, as the effect inside needs:
 // its $deriveds are then the page's, and a value read through one is shown.
 
+import { isAddressEqual } from 'viem';
 import { protocolStats, wallet } from '#lib/state/index.js';
 import { readBlockTime } from '#lib/internals/web3/index.js';
 import type { Address, Delegate } from '#lib/types/index.js';
@@ -64,8 +65,9 @@ export class RateChangeForm extends LoanTab {
 	// A zombie loan can't change its rate: BorrowerOperations.adjustTroveInterestRate
 	// requires an *active* trove, so it reverts until the debt is topped back up.
 
-	readonly #batchManager = $derived(this.loan.batchManager);
-	readonly isInBatch = $derived(Boolean(this.#batchManager));
+	/** The delegate the loan is with now, or null */
+	readonly loanDelegate = $derived(this.loan.batchManager as Address | null);
+	readonly isInBatch = $derived(Boolean(this.loanDelegate));
 
 	// The rate the manual paths submit: whatever the text field holds, parsed
 	// exactly (null when it isn't a number). #manualRate is its percent, for
@@ -80,6 +82,22 @@ export class RateChangeForm extends LoanTab {
 		this.rateMode === 'manual' && isInvalidNumber(this.interestRate, 16)
 			? INVALID_NUMBER_MESSAGE
 			: ''
+	);
+
+	/** The delegate picked is the one the loan is with, as once a switch to it has landed */
+	readonly isWithPicked = $derived.by(() => {
+		const picked = this.selectedDelegate;
+		return (
+			picked !== null &&
+			this.loanDelegate !== null &&
+			isAddressEqual(picked.address, this.loanDelegate)
+		);
+	});
+	// The delegate the loan would go to, in delegate mode: what the change
+	// quotes, is charged for and sends. None for the one it is with, which
+	// switchBatchManager refuses (BatchManagerNotNew)
+	readonly #joining = $derived(
+		this.rateMode === 'delegate' && !this.isWithPicked ? this.selectedDelegate : null
 	);
 
 	// The rate the trove ends up at. In delegate mode that is the delegate's,
@@ -142,9 +160,9 @@ export class RateChangeForm extends LoanTab {
 		label: 'fetch the current delegate',
 		read: readDelegateFigures,
 		of: () => {
-			const manager = this.#batchManager;
+			const manager = this.loanDelegate;
 			const bid = this.branchId;
-			return manager ? [bid, manager as Address] : null;
+			return manager ? [bid, manager] : null;
 		}
 	});
 	readonly currentFee = $derived(this.isInBatch ? (this.#currentDelegate.current?.fee ?? null) : 0);
@@ -194,21 +212,20 @@ export class RateChangeForm extends LoanTab {
 		const current = this.currentRateFraction;
 		// Delegate mode without a pick, or no change worth submitting, has no
 		// fee to quote yet.
-		const quoting =
-			this.rateMode === 'delegate' ? this.selectedDelegate !== null : this.#isValidManualChange;
+		const joining = this.#joining;
+		const quoting = this.rateMode === 'delegate' ? joining !== null : this.#isValidManualChange;
 		if (current === null || this.isZombie || !quoting) return null;
 		const bid = this.branchId;
 		const tid = this.troveId;
-		const delegate = this.selectedDelegate;
 		// Each of the four submit paths has its own predictor — using the
 		// plain one everywhere would misreport the batch cases, which also
 		// carry the manager's accrued management fee.
-		if (this.rateMode === 'delegate' && delegate) {
+		if (joining) {
 			return {
 				operation: 'joinBatch',
 				branchId: bid,
 				troveId: tid,
-				batchManager: delegate.address
+				batchManager: joining.address
 			};
 		}
 		const rate = this.#manualRateFraction;
@@ -230,7 +247,7 @@ export class RateChangeForm extends LoanTab {
 	// judged here; the transaction's simulation still catches it.
 	readonly belowBatchFloor = $derived(
 		isBelowBatchFloor(
-			this.rateMode === 'delegate' && this.selectedDelegate !== null,
+			this.#joining !== null,
 			this.collateralPrice === null ? null : this.loan.collateralAmount * this.collateralPrice,
 			this.loan.debtAmount +
 				(this.upfrontFee.current === null ? 0 : toFloat(this.upfrontFee.current)),
@@ -246,7 +263,7 @@ export class RateChangeForm extends LoanTab {
 	// branch under CCR. An unknown cooldown doesn't block.
 	readonly #chargesFee = $derived(
 		this.rateMode === 'delegate'
-			? this.selectedDelegate !== null
+			? this.#joining !== null
 			: this.#isValidManualChange && this.cooldown.running && !(this.isInBatch && this.keepingRate)
 	);
 	readonly ccrBlock = $derived(
@@ -272,11 +289,8 @@ export class RateChangeForm extends LoanTab {
 		const effectiveRate = this.#effectiveRate;
 		if (!this.#chargesFee || effectiveRate === null) return undefined;
 		const fee = this.upfrontFee.current;
-		const delegate = this.selectedDelegate;
 		return [
-			...(this.rateMode === 'delegate' && delegate
-				? [{ label: 'Delegate', value: delegate.name }]
-				: []),
+			...(this.#joining ? [{ label: 'Delegate', value: this.#joining.name }] : []),
 			{
 				label: 'Interest rate',
 				value: `${formatNumber(this.loan.interestRate, 2)}% → ${formatNumber(effectiveRate, 2)}%`
@@ -292,7 +306,7 @@ export class RateChangeForm extends LoanTab {
 	});
 
 	readonly #isValidDelegateChange = $derived(
-		wallet.isConnected && this.selectedDelegate !== null && !this.belowBatchFloor
+		wallet.isConnected && this.#joining !== null && !this.belowBatchFloor
 	);
 	/** Whether the choice may be sent */
 	readonly isValid = $derived(
@@ -351,13 +365,13 @@ export class RateChangeForm extends LoanTab {
 		| AdjustInterestRateRequest
 		| null {
 		const trove = this.trove;
-		const delegate = this.selectedDelegate;
+		const joining = this.#joining;
 		const typed = this.#manualRateFraction;
 		if (!this.isValid || !trove) return null;
 		const branchId = this.loan.branchId;
 		const troveId = this.loan.troveId;
 
-		if (this.rateMode === 'delegate' && delegate && this.isInBatch) {
+		if (joining && this.isInBatch) {
 			// Already delegated: setInterestBatchManager reverts for troves
 			// in a batch — switching delegates goes through switchBatchManager
 			return {
@@ -365,23 +379,23 @@ export class RateChangeForm extends LoanTab {
 				account,
 				branchId,
 				troveId,
-				newBatchManager: delegate.address,
+				newBatchManager: joining.address,
 				currentInterestRate: trove.interestRate,
-				newInterestRate: delegate.interestRate
+				newInterestRate: joining.interestRate
 			};
 		}
-		if (this.rateMode === 'delegate' && delegate) {
+		if (joining) {
 			// Join batch delegation
 			return {
 				recipeId: 'setBatchManager',
 				account,
 				branchId,
 				troveId,
-				batchManager: delegate.address
+				batchManager: joining.address
 			};
 		}
 		if (typed === null) return null;
-		if (this.rateMode === 'manual' && this.isInBatch) {
+		if (this.isInBatch) {
 			// Remove from batch, at a new rate or the batch's current one
 			return {
 				recipeId: 'removeFromBatch',

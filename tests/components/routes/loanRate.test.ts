@@ -383,6 +383,22 @@ describe('loan rate page', () => {
 		);
 
 		it(
+			'does not offer the delegate the loan is with',
+			async () => {
+				const target = await mountPage(
+					makeTrove({ isInBatch: true, batchManager: DELEGATE_ADDRESS })
+				);
+				clickButton(target, 'Delegate');
+				await tick();
+				clickButton(target, 'Choose a delegate');
+
+				await vi.waitFor(() => expect(document.body.textContent).toContain('Your delegate'));
+				expect(() => clickButton(document.body, 'Choose')).toThrow('no button "Choose"');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
 			'switches to the picked delegate when already in a batch',
 			async () => {
 				const target = await mountPage(
