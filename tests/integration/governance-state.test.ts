@@ -498,7 +498,7 @@ describe('governance', () => {
 			subgraph.USER_ALLOCATION_HISTORY.mockResolvedValue({
 				governanceAllocations: [
 					{
-						epoch: 1,
+						epoch: '1',
 						initiative: { id: INITIATIVE_2.toLowerCase() },
 						voteLQTY: '100',
 						vetoLQTY: '0',

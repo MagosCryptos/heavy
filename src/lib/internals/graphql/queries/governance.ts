@@ -94,9 +94,10 @@ export interface GovernanceGlobalDataResponse {
 	} | null;
 }
 
+// The subgraph answers a BigInt, an epoch too, as text
 export interface UserAllocationHistoryResponse {
 	governanceAllocations: Array<{
-		epoch: number;
+		epoch: string;
 		initiative: { id: string };
 		voteLQTY: string;
 		vetoLQTY: string;
@@ -107,7 +108,7 @@ export interface UserAllocationHistoryResponse {
 
 export interface TotalAllocationHistoryResponse {
 	governanceAllocations: Array<{
-		epoch: number;
+		epoch: string;
 		voteLQTY: string;
 		vetoLQTY: string;
 		voteOffset: string;

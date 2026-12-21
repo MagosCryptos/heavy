@@ -353,7 +353,7 @@ describe('governance readers', () => {
 			mockGraphqlRequest.mockResolvedValueOnce({
 				governanceAllocations: [
 					{
-						epoch: 5,
+						epoch: '5',
 						initiative: { id: INITIATIVE_1 },
 						voteLQTY: '1000',
 						vetoLQTY: '0',
@@ -367,6 +367,9 @@ describe('governance readers', () => {
 
 			expect(result).toHaveLength(1);
 			expect(result[0]!.initiative).toBe(INITIATIVE_1);
+			// The subgraph sends an epoch as text. Left so, the bribe scan never
+			// found the row it was to leave out, and asked the chain without end
+			expect(result[0]!.epoch).toBe(5);
 		});
 
 		// An empty history means "never voted": the bribes panel said "No bribes
@@ -441,7 +444,7 @@ describe('governance readers', () => {
 			mockGraphqlRequest.mockResolvedValueOnce({
 				governanceAllocations: [
 					{
-						epoch: 5,
+						epoch: '5',
 						voteLQTY: '10000',
 						vetoLQTY: '500',
 						voteOffset: '5000',
@@ -453,6 +456,7 @@ describe('governance readers', () => {
 			const result = await readers.fetchTotalAllocationHistory(INITIATIVE_1);
 
 			expect(result).toHaveLength(1);
+			expect(result[0]!.epoch).toBe(5);
 		});
 	});
 	describe('fetchKnownInitiatives keys', () => {

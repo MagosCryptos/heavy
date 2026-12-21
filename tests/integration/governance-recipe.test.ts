@@ -47,7 +47,7 @@ function mockSubgraph({
 		if (q.includes('UserAllocationHistory')) {
 			return {
 				governanceAllocations: historyInitiatives.map((id) => ({
-					epoch: 1,
+					epoch: '1',
 					initiative: { id },
 					voteLQTY: '0',
 					vetoLQTY: '0',

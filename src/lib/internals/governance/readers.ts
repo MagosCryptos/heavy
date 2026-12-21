@@ -423,7 +423,7 @@ export async function fetchUserAllocationHistory(account: Address): Promise<User
 		});
 
 		return data.governanceAllocations.map((a) => ({
-			epoch: a.epoch,
+			epoch: Number(a.epoch),
 			initiative: a.initiative.id as Address,
 			voteLQTY: BigInt(a.voteLQTY),
 			vetoLQTY: BigInt(a.vetoLQTY),
@@ -470,7 +470,7 @@ export async function fetchTotalAllocationHistory(
 		});
 
 		return data.governanceAllocations.map((a) => ({
-			epoch: a.epoch,
+			epoch: Number(a.epoch),
 			voteLQTY: BigInt(a.voteLQTY),
 			vetoLQTY: BigInt(a.vetoLQTY),
 			voteOffset: BigInt(a.voteOffset),
