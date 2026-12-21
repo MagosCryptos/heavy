@@ -10,7 +10,7 @@
 import { getTransaction, getTransactionCount } from '@wagmi/core';
 import type { Address, Hash } from 'viem';
 import { minedCount } from './chain.js';
-import { config, flowSettings } from './config.js';
+import { flowSettings } from './config.js';
 import { invalidate } from './invalidation.js';
 import { noncesOf } from './nonces.js';
 import { chainId, landedBy } from './position.js';
@@ -82,8 +82,10 @@ export function valueOfWaiting(
 }
 
 class WaitingTransactions {
-	// The connected account, as the app says it (`configure({ flows })`)
-	#account = () => config.flows?.signer.account();
+	// The connected account, as the app says it. Shown before the layer is told
+	// (`configure({ flows })`) the count fails, as a send does: no effect
+	// follows the settings, so it would say 0 for as long as it is shown
+	#account = () => flowSettings().signer.account();
 	// With no period, being two requests that no multicall carries: read as it
 	// comes to be shown, after a transaction, and by whoever asks
 	#count = valueOfWaiting(this.#account, Infinity);

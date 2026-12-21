@@ -39,7 +39,9 @@ export const config = {
 /** What every flow of the app shares, once it has said */
 export function flowSettings(): Web3FlowSettings {
 	if (!config.flows) {
-		throw new Error('Nothing can be sent before the layer is told who signs: configure({ flows })');
+		throw new Error(
+			'Nothing can be sent, or counted as waiting, before the layer is told who signs: configure({ flows })'
+		);
 	}
 	return config.flows;
 }

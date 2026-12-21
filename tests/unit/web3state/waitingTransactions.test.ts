@@ -3,7 +3,8 @@ import { config, configure } from '#lib/web3state/config.js';
 import { onInvalidate } from '#lib/web3state/invalidation.js';
 import { noteMinedTransaction } from '#lib/web3state/nonces.js';
 import { minedFloor } from '#lib/web3state/position.js';
-import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
+import { show } from '#lib/web3state/testing.svelte.js';
+import { valueOfWaiting, waitingTransactions } from '#lib/web3state/waitingTransactions.js';
 import { tellSending } from '../../mocks/sending.js';
 import { settled } from '../../mocks/settled.js';
 
@@ -73,6 +74,14 @@ describe('the count of waiting transactions', () => {
 
 	it('is 0 when everything sent is mined', async () => {
 		expect(await countWith({ pending: 5, mined: 5 })).toBe(0);
+	});
+
+	// The settings are nothing an effect follows: shown before them, the count
+	// said 0 for as long as it was shown, whatever waited
+	it('refuses to be shown before the layer is told whose it is', () => {
+		configure({ flows: null });
+
+		expect(() => show(() => waitingTransactions.count)).toThrow('configure({ flows })');
 	});
 
 	// A node whose mempool lags its chain
