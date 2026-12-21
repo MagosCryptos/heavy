@@ -193,7 +193,8 @@ export const SBoldAbi = [
 		inputs: [{ name: 'index', type: 'uint256' }],
 		outputs: [
 			{ name: 'sp', type: 'address' },
-			{ name: 'weight', type: 'uint256' }
+			{ name: 'weight', type: 'uint256' },
+			{ name: 'coll', type: 'address' }
 		],
 		stateMutability: 'view'
 	},

@@ -1,7 +1,7 @@
 // Tests for SBOLD utilities
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { maxUint256 } from 'viem';
+import { decodeFunctionResult, maxUint256 } from 'viem';
 
 // Mock environment. Mainnet pins K3 Capital's vault (config/sbold.ts), so
 // sBOLD is on only for that address
@@ -31,6 +31,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 }));
 
 // Import after mocks
+import { SBoldAbi } from '#lib/internals/abi/SBold.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import {
 	calculateSboldApr,
@@ -242,6 +243,13 @@ describe('SBOLD vault reads', () => {
 		mockReadContract.mockReset();
 	});
 
+	/** What `sps` answers for a slot of the vault's own list: a pool, its weight and its collateral */
+	const slotOf = (pool: string | undefined, weight: bigint | undefined) => [
+		pool,
+		weight,
+		'0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2'
+	];
+
 	/** Which functions the vault was asked, and with what */
 	const asked = () =>
 		mockReadContract.mock.calls.map(([, call]) => [call.functionName, call.args] as const);
@@ -285,12 +293,26 @@ describe('SBOLD vault reads', () => {
 		expect(asked().map(([name]) => name)).not.toContain('convertToAssets');
 	});
 
+	// What the deployed vault answered sps(0) with, asked 2026-12-21. An ABI
+	// that declares fewer outputs than come decodes the first ones, silently
+	it('declares each output the deployed vault answers a slot with', () => {
+		const answered = `0x${[
+			'0000000000000000000000005721cbbd64fc7ae3ef44a0a3f9a790a9264cf9bf',
+			'0000000000000000000000000000000000000000000000000000000000000bb8',
+			'000000000000000000000000c02aaa39b223fe8d0a0e5c4f27ead9083c756cc2'
+		].join('')}` as const;
+
+		expect(
+			decodeFunctionResult({ abi: SBoldAbi, functionName: 'sps', args: [0n], data: answered })
+		).toEqual(slotOf('0x5721cbbd64fc7Ae3Ef44A0A3F9a790A9264Cf9BF', 3000n));
+	});
+
 	it("reads the vault's supply, BOLD, rate and pool weights", async () => {
 		answer({
 			totalSupply: 2n * E18,
 			calcFragments: [3n * E18, 1n, 1n, 1n],
 			maxDeposit: maxUint256,
-			sps: ([slot]: [bigint]) => [POOLS[Number(slot)], [5000n, 3000n, 2000n][Number(slot)]]
+			sps: ([slot]: [bigint]) => slotOf(POOLS[Number(slot)], [5000n, 3000n, 2000n][Number(slot)])
 		});
 		expect(await getSboldStats()).toEqual({
 			totalSupply: 2n * E18,
@@ -312,7 +334,7 @@ describe('SBOLD vault reads', () => {
 			totalSupply: E18,
 			calcFragments: [E18, 1n, 1n, 1n],
 			maxDeposit: 0n,
-			sps: ([slot]: [bigint]) => [POOLS[Number(slot)], 1000n]
+			sps: ([slot]: [bigint]) => slotOf(POOLS[Number(slot)], 1000n)
 		});
 
 		expect(await getSboldStats()).toMatchObject({ closed: true, totalSupply: E18 });
@@ -326,7 +348,7 @@ describe('SBOLD vault reads', () => {
 		answer({
 			totalSupply: E18,
 			calcFragments: [E18, 1n, 1n, 1n],
-			sps: ([slot]: [bigint]) => [slots[Number(slot)], [1000n, 3000n, 6000n][Number(slot)]]
+			sps: ([slot]: [bigint]) => slotOf(slots[Number(slot)], [1000n, 3000n, 6000n][Number(slot)])
 		});
 
 		expect((await getSboldStats())?.weights).toEqual([
@@ -354,7 +376,7 @@ describe('SBOLD vault reads', () => {
 			answer({
 				totalSupply: E18,
 				calcFragments: [E18, 1n, 1n, 1n],
-				sps: ([slot]: [bigint]) => [answers[Number(slot)], 1000n]
+				sps: ([slot]: [bigint]) => slotOf(answers[Number(slot)], 1000n)
 			});
 
 			expect((await getSboldStats())?.weights.map((entry) => entry.branchId)).toEqual([0, 1, 2]);
@@ -371,7 +393,7 @@ describe('SBOLD vault reads', () => {
 		answer({
 			totalSupply: E18,
 			calcFragments: [E18, 1n, 1n, 1n],
-			sps: ([slot]: [bigint]) => [slot === 1n ? stranger : POOLS[Number(slot)], 1000n]
+			sps: ([slot]: [bigint]) => slotOf(slot === 1n ? stranger : POOLS[Number(slot)], 1000n)
 		});
 
 		await expect(getSboldStats()).rejects.toThrow(`sBOLD allocates to ${stranger}`);
