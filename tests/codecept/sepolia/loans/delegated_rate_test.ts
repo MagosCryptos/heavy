@@ -25,6 +25,7 @@ const PREFIX = process.env.E2E_PREFIX ?? '';
 const ETHEREUM_ROW = locate('tr').withText('Ethereum');
 const DEPOSIT_FIELD = 'Deposit Collateral';
 const BORROW_FIELD = 'Borrow BOLD';
+const RATE_FIELD = 'Interest Rate';
 const OPEN_BUTTON = 'Open Borrow Position';
 const DIALOG = { role: 'dialog' };
 // Seconds the app may take for its live reads
@@ -66,6 +67,16 @@ Scenario(
 		I.dontSeeElement(DIALOG);
 		I.see(DELEGATE_NAME, 'main');
 		I.see('Rate:', 'main');
+
+		// The loan would open at the delegate's own rate, which the page still
+		// says after a look at what another would do, typed in
+		const delegateRate = await I.grabFigure(RATE_FIELD, 'Loan Summary');
+		expect(delegateRate).toMatch(/^\d+\.\d\d\s*%$/);
+		I.click('Manual', 'main');
+		I.fillField(RATE_FIELD, '33');
+		expect(await I.grabFigure(RATE_FIELD, 'Loan Summary')).toMatch(/^33\.00/);
+		I.click('Delegate', 'main');
+		expect(await I.grabFigure(RATE_FIELD, 'Loan Summary')).toBe(delegateRate);
 
 		// A debt the collateral covers 1.15 times over: a manual rate would let it
 		// open (MCR is 110%), but a batch asks 120%

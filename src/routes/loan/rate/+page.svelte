@@ -52,11 +52,11 @@
 		label="New Interest Rate"
 		branchId={form.loan.branchId}
 		debt={form.debtForField}
-		delegateAddress={form.selectedDelegate?.address ?? ''}
+		delegate={form.selectedDelegate}
 		disabled={submit.isSubmitting}
 		error={form.inputError}
 		onchange={() => form.markEdited()}
-		onDelegateChange={(delegate) => (form.selectedDelegate = delegate)}
+		onDelegateChange={(delegate) => form.pickDelegate(delegate)}
 	/>
 
 	<!-- Rate Preview -->

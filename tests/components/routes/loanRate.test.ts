@@ -142,8 +142,11 @@ function submitButton(target: HTMLElement) {
 	return target.querySelector('button[type="submit"]') as HTMLButtonElement;
 }
 
+const rateInput = (target: HTMLElement) =>
+	target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+
 function setRate(target: HTMLElement, value: string) {
-	const input = target.querySelector('input[inputmode="decimal"]') as HTMLInputElement;
+	const input = rateInput(target);
 	input.value = value;
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 }
@@ -158,6 +161,9 @@ async function pickDelegate(target: HTMLElement) {
 	await settle();
 }
 
+// What the chain says the delegate's rate is, once it is read again after the pick
+let delegateRateNow: bigint;
+
 describe('loan rate page', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
@@ -165,6 +171,7 @@ describe('loan rate page', () => {
 
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
+		delegateRateNow = delegate.interestRate;
 		ethPrice = 2000;
 		branchTotals = null;
 		totalsBranch = 0;
@@ -209,7 +216,7 @@ describe('loan rate page', () => {
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
-						readDelegate: vi.fn().mockResolvedValue(delegate)
+						readDelegate: vi.fn(async () => ({ ...delegate, interestRate: delegateRateNow }))
 					}
 				}) satisfies StateMock
 		);
@@ -233,16 +240,54 @@ describe('loan rate page', () => {
 			async () => {
 				const target = await mountPage(makeTrove());
 				await pickDelegate(target);
+				expect(previewValue(target, 'Interest Rate (delegate)')).toBe('9.00%');
 
-				// The text field still holds the seeded 5.5%; the trove will end up
-				// at the delegate's 9%.
+				// The pick leaves the text field alone, which holds the seeded 5.5%;
+				// another rate typed there since doesn't become the delegate's
+				clickButton(target, 'Manual');
+				await tick();
+				expect(rateInput(target).value).toBe('5.5');
+				setRate(target, '7');
+				await tick();
+				expect(previewValue(target, 'Interest Rate')).toBe('7.00%');
+				clickButton(target, 'Delegate');
+				await tick();
+
+				// The trove will end up at the delegate's 9%
 				expect(previewValue(target, 'Interest Rate (delegate)', 'before')).toBe('5.50%');
 				expect(previewValue(target, 'Interest Rate (delegate)')).toBe('9.00%');
+				expect(target.querySelector('.delegate-rate')!.textContent).toContain('9.00');
 				expect(previewValue(target, 'Yearly Interest', 'before')).toBe('~550.00BOLD');
 				expect(previewValue(target, 'Yearly Interest')).toBe('~900.00BOLD');
 				// Not in a batch yet: no fee before
 				expect(previewValue(target, 'Management Fee', 'before')).toBe('0.00%/year');
 				expect(previewValue(target, 'Management Fee')).toBe('0.10%/year');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// The loan takes the batch's rate as it is when the change lands, and the
+		// batch's manager may move it while the page is open: the figures were
+		// those of the pick
+		it(
+			'follows the delegate’s rate when its manager moves it after the pick, in the review too',
+			async () => {
+				delegateRateNow = 80_000000000000000n;
+				const target = await mountPage(makeTrove());
+				await pickDelegate(target);
+
+				await vi.waitFor(() =>
+					expect(previewValue(target, 'Interest Rate (delegate)')).toBe('8.00%')
+				);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				target
+					.querySelector('form')!
+					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+				await settle();
+				expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
+					label: 'Interest rate',
+					value: '5.50% → 8.00%'
+				});
 			},
 			MOUNT_TEST_TIMEOUT
 		);

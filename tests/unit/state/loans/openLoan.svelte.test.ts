@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
-import type { Address, BranchId } from '#lib/types/index.js';
+import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
 import { GAS_DEPOSIT_MESSAGE } from '#lib/state/account/balanceChecks.js';
 
@@ -23,7 +23,10 @@ const wallet = vi.hoisted(() => ({
 	collateralBalance: (branchId: number) => held.collateral[branchId] ?? null
 }));
 
-vi.mock('#lib/state/index.js', () => ({ wallet }));
+// The picked delegate's figures, as the chain has them now
+const readDelegate = vi.hoisted(() => vi.fn());
+
+vi.mock('#lib/state/index.js', () => ({ wallet, delegates: { readDelegate } }));
 
 const { CollateralDeposit, RateChoice } = await import('#lib/state/loans/openLoan.svelte.js');
 
@@ -221,9 +224,37 @@ describe('CollateralDeposit', () => {
 });
 
 describe('RateChoice', () => {
+	const PERCENT = 10n ** 16n;
+
 	function create() {
-		return showModel(() => new RateChoice());
+		return showModel(
+			() => new RateChoice(() => 1),
+			(rate) => rate.fraction
+		);
 	}
+
+	const delegateAt = (interestRate: bigint): Delegate => ({
+		id: `1:${DELEGATE}`,
+		address: DELEGATE,
+		name: 'Steady',
+		interestRate,
+		fee: 0.001,
+		boldAmount: 0n,
+		constraints: {
+			minInterestRate: PERCENT,
+			maxInterestRate: 15n * PERCENT,
+			minInterestRateChangePeriod: 3600n
+		}
+	});
+
+	const switchTo = (rate: InstanceType<typeof RateChoice>, mode: 'manual' | 'delegate') => {
+		rate.mode = mode;
+		flushSync();
+	};
+
+	beforeEach(() => {
+		readDelegate.mockReset().mockReturnValue(new Promise(() => {}));
+	});
 
 	const set = (rate: InstanceType<typeof RateChoice>, text: string) => {
 		rate.text = text;
@@ -236,7 +267,6 @@ describe('RateChoice', () => {
 		expect(rate.text).toBe('5.5');
 		expect(rate.mode).toBe('manual');
 		expect(rate.fraction).toBe(55n * 10n ** 15n);
-		expect(rate.percent).toBe(5.5);
 		expect(rate.isValid).toBe(true);
 		expect(rate.error).toBe('');
 		expect(rate.batchManager).toBe(null);
@@ -247,7 +277,6 @@ describe('RateChoice', () => {
 
 		set(rate, '7,25');
 		expect(rate.fraction).toBe(725n * 10n ** 14n);
-		expect(rate.percent).toBe(7.25);
 	});
 
 	it('is nothing, and an error, when the text is not a number', () => {
@@ -255,7 +284,6 @@ describe('RateChoice', () => {
 		set(rate, '5.x');
 
 		expect(rate.fraction).toBe(null);
-		expect(rate.percent).toBe(null);
 		expect(rate.isValid).toBe(false);
 		expect(rate.error).toBe(INVALID_NUMBER_MESSAGE);
 	});
@@ -289,22 +317,73 @@ describe('RateChoice', () => {
 	describe('delegating', () => {
 		it('needs a delegate, whatever the typed rate is', () => {
 			const rate = create();
-			rate.mode = 'delegate';
-			flushSync();
+			switchTo(rate, 'delegate');
 			expect(rate.isValid).toBe(false);
 			expect(rate.batchManager).toBe(null);
+			// Nobody's rate yet: not the typed one
+			expect(rate.fraction).toBe(null);
 
-			rate.delegate = DELEGATE;
+			rate.pickDelegate(delegateAt(5n * PERCENT));
 			flushSync();
 			expect(rate.isValid).toBe(true);
+			expect(rate.batchManager).toBe(DELEGATE);
+		});
+
+		// The pick wrote the delegate's rate into the typed text, which the form
+		// showed as the delegate's: typing another rate after it, to look at
+		// that one's risk, put it under the delegate's name, and the loan opened
+		// at the delegate's own
+		it('is at the delegate’s own rate, whatever is typed before the pick or after it', () => {
+			const rate = create();
+			set(rate, '7');
+			switchTo(rate, 'delegate');
+			rate.pickDelegate(delegateAt(5n * PERCENT));
+			flushSync();
+			expect(rate.fraction).toBe(5n * PERCENT);
+
+			switchTo(rate, 'manual');
+			// What was typed still stands
+			expect(rate.fraction).toBe(7n * PERCENT);
+			set(rate, '10');
+			expect(rate.fraction).toBe(10n * PERCENT);
+
+			switchTo(rate, 'delegate');
+			expect(rate.fraction).toBe(5n * PERCENT);
+			expect(rate.batchManager).toBe(DELEGATE);
+		});
+
+		// The loan takes the batch's rate as it is when the open lands
+		it('follows the delegate’s rate when its manager moves it while the page is open', async () => {
+			readDelegate.mockResolvedValue(delegateAt(6n * PERCENT));
+			const rate = create();
+			switchTo(rate, 'delegate');
+			rate.pickDelegate(delegateAt(5n * PERCENT));
+			flushSync();
+			// As it was picked, until it has been read again
+			expect(rate.fraction).toBe(5n * PERCENT);
+
+			await vi.waitFor(() => expect(rate.fraction).toBe(6n * PERCENT));
+			expect(readDelegate).toHaveBeenCalledWith(1, DELEGATE);
+		});
+
+		it('stays as picked when the batch can’t be read', async () => {
+			readDelegate.mockResolvedValue(null);
+			const rate = create();
+			switchTo(rate, 'delegate');
+			rate.pickDelegate(delegateAt(5n * PERCENT));
+			flushSync();
+			await vi.waitFor(() => expect(readDelegate).toHaveBeenCalled());
+			await settle();
+
+			expect(rate.fraction).toBe(5n * PERCENT);
 			expect(rate.batchManager).toBe(DELEGATE);
 		});
 
 		it('does not judge the typed rate, which is not the one used', () => {
 			const rate = create();
 			set(rate, '5.x');
-			rate.mode = 'delegate';
-			rate.delegate = DELEGATE;
+			switchTo(rate, 'delegate');
+			rate.pickDelegate(delegateAt(5n * PERCENT));
 			flushSync();
 
 			expect(rate.isValid).toBe(true);
@@ -313,11 +392,9 @@ describe('RateChoice', () => {
 
 		it('does not join the batch of a delegate picked before going back to a typed rate', () => {
 			const rate = create();
-			rate.mode = 'delegate';
-			rate.delegate = DELEGATE;
-			flushSync();
-			rate.mode = 'manual';
-			flushSync();
+			switchTo(rate, 'delegate');
+			rate.pickDelegate(delegateAt(5n * PERCENT));
+			switchTo(rate, 'manual');
 
 			expect(rate.batchManager).toBe(null);
 			expect(rate.isValid).toBe(true);

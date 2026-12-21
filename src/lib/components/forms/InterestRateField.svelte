@@ -2,15 +2,17 @@
 	import { protocolStats } from '#lib/state/index.js';
 	import { redemptionRisk as redemptionRiskOf } from '#lib/state/loans/redemptionRisk.js';
 	import { parseRatePercent, toFloat } from '#lib/utils/decimal.js';
-	import { RiskBadge } from '#lib/components/display/index.js';
+	import { Amount, RiskBadge } from '#lib/components/display/index.js';
 	import { DelegateModal } from '#lib/components/delegation/index.js';
 	import RateDistributionSlider from './RateDistributionSlider.svelte';
 	import type { BranchId, Delegate } from '#lib/types/index.js';
 
 	interface Props {
+		/** The rate typed, in percent. A picked delegate's rate is its own, and is not written here */
 		value?: string;
 		mode?: 'manual' | 'delegate';
-		delegateAddress?: string;
+		/** The delegate picked, as the form holds it: its rate is shown from here */
+		delegate?: Delegate | null;
 		label?: string;
 		error?: string;
 		disabled?: boolean;
@@ -28,7 +30,7 @@
 	let {
 		value = $bindable(''),
 		mode = $bindable<'manual' | 'delegate'>('manual'),
-		delegateAddress = '',
+		delegate = null,
 		label = 'Interest Rate',
 		error = '',
 		disabled = false,
@@ -39,14 +41,9 @@
 	}: Props = $props();
 
 	let showDelegateModal = $state(false);
-	let selectedDelegateName = $state<string | null>(null);
 
-	function handleDelegateSelect(delegate: Delegate) {
-		selectedDelegateName = delegate.name;
-		// interestRate is an 18-decimal fraction; /1e16 => percent (0.055e18 -> 5.5).
-		value = String(Number(delegate.interestRate) / 1e16);
-		onchange?.(value);
-		onDelegateChange?.(delegate);
+	function handleDelegateSelect(picked: Delegate) {
+		onDelegateChange?.(picked);
 		showDelegateModal = false;
 	}
 
@@ -198,16 +195,14 @@
 		{/if}
 	{:else}
 		<div class="delegate-info">
-			{#if selectedDelegateName || delegateAddress}
+			{#if delegate}
 				<div class="delegate-selected">
 					<div class="delegate-detail">
-						<span class="delegate-name">{selectedDelegateName ?? 'Delegate'}</span>
-						{#if delegateAddress}
-							<span class="delegate-address">{delegateAddress}</span>
-						{/if}
-						{#if value}
-							<span class="delegate-rate">Rate: {value}%</span>
-						{/if}
+						<span class="delegate-name">{delegate.name}</span>
+						<span class="delegate-address">{delegate.address}</span>
+						<span class="delegate-rate">
+							Rate: <Amount value={delegate.interestRate} units={16} decimals={2} suffix="%" />
+						</span>
 					</div>
 					<button
 						type="button"

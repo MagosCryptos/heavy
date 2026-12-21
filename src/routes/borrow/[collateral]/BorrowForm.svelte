@@ -56,7 +56,7 @@
 	// Form state
 	const deposit = new CollateralDeposit({ branchId: () => branchId, symbol: () => collateral });
 	let borrowAmount = $state('');
-	const rate = new RateChoice();
+	const rate = new RateChoice(() => branchId);
 	const submit = new Web3FlowSubmit();
 
 	// Real price from the price feed — without it the risk preview would be
@@ -250,10 +250,11 @@
 		<InterestRateField
 			bind:value={rate.text}
 			bind:mode={rate.mode}
+			delegate={rate.delegate}
 			{branchId}
 			debt={borrowDebtWei}
 			error={rate.error}
-			onDelegateChange={(delegate) => (rate.delegate = delegate.address)}
+			onDelegateChange={(delegate) => rate.pickDelegate(delegate)}
 		/>
 
 		<RedemptionInfo />

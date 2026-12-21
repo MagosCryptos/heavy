@@ -167,7 +167,7 @@ describe('borrow form: typed amounts to calldata', () => {
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
-						readDelegate: vi.fn()
+						readDelegate: vi.fn().mockResolvedValue(delegate)
 					},
 					liquityStats: { getAvgInterestRate: () => null }
 				}) satisfies StateMock
@@ -687,6 +687,56 @@ describe('borrow form: typed amounts to calldata', () => {
 					submitForm(delegated);
 					await tick();
 					expect(mockStartFlow.mock.calls[1]![0].batchManager).toBe(DELEGATE_ADDRESS);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			// The pick wrote the delegate's rate into the typed field, and the page
+			// showed that field as the delegate's rate. Its manual rate's risk is
+			// shown only in Manual, so a borrower goes back to look, types another
+			// rate, and returns: the page then said 10% for a loan that opened at 5%
+			it(
+				'shows the picked delegate’s own rate, whatever is typed before the pick or after it',
+				async () => {
+					const typed = (target: HTMLElement) =>
+						target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')[2]!;
+					const target = await mountPage();
+					fill(target, ['1', '2000', '7']);
+					await tick();
+					clickButton(target, 'Delegate');
+					await tick();
+					// Nobody's rate yet
+					expect(summaryValue(target, 'Interest Rate')).toBe('—');
+					clickButton(target, 'Manual');
+					await tick();
+
+					await pickDelegate(target);
+					expect(summaryValue(target, 'Interest Rate')).toBe('5.00%');
+
+					clickButton(target, 'Manual');
+					await tick();
+					// What was typed still stands
+					expect(typed(target).value).toBe('7');
+					fill(target, ['1', '2000', '10']);
+					await tick();
+					expect(summaryValue(target, 'Interest Rate')).toBe('10.00%');
+
+					clickButton(target, 'Delegate');
+					await tick();
+					expect(summaryValue(target, 'Interest Rate')).toBe('5.00%');
+					expect(
+						target.querySelector('.delegate-detail')!.textContent!.replace(/\s+/g, ' ').trim()
+					).toBe(`Steady ${DELEGATE_ADDRESS} Rate: 5.00 %`);
+
+					await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+					target
+						.querySelector('form')!
+						.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+					await tick();
+					expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
+						batchManager: DELEGATE_ADDRESS,
+						interestRate: 5n * 10n ** 16n
+					});
 				},
 				MOUNT_TEST_TIMEOUT
 			);

@@ -189,7 +189,7 @@ describe('multiply form: preview and submit from the quote', () => {
 							{ groupName: 'Steady', strategy: { address: DELEGATE_ADDRESS, name: '' } }
 						],
 						readDelegates: vi.fn().mockResolvedValue([delegate]),
-						readDelegate: vi.fn()
+						readDelegate: vi.fn().mockResolvedValue(delegate)
 					},
 					liquityStats: { getAvgInterestRate: () => null }
 				}) satisfies StateMock
@@ -835,6 +835,31 @@ describe('multiply form: preview and submit from the quote', () => {
 					submit(delegated);
 					await tick();
 					expect(mockStartFlow.mock.calls[1]![0].batchManager).toBe(DELEGATE_ADDRESS);
+				},
+				MOUNT_TEST_TIMEOUT
+			);
+
+			// The page showed the typed field as the delegate's rate
+			it(
+				'shows the picked delegate’s own rate, whatever is typed after the pick',
+				async () => {
+					const target = await ready();
+					await open(target);
+					await pickDelegate(target);
+					expect(summaryValue(target, 'Interest Rate')).toBe('5.00 %');
+
+					clickButton(target, 'Manual');
+					await tick();
+					setInput(
+						[...target.querySelectorAll<HTMLInputElement>('input[inputmode="decimal"]')].at(-1)!,
+						'10'
+					);
+					await tick();
+					expect(summaryValue(target, 'Interest Rate')).toBe('10.00 %');
+
+					clickButton(target, 'Delegate');
+					await tick();
+					expect(summaryValue(target, 'Interest Rate')).toBe('5.00 %');
 				},
 				MOUNT_TEST_TIMEOUT
 			);

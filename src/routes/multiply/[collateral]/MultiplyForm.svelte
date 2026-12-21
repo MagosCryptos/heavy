@@ -70,7 +70,7 @@
 	// Form state
 	const deposit = new CollateralDeposit({ branchId: () => branchId, symbol: () => branch.symbol });
 	let leverageFactor = $state(2.0);
-	const rate = new RateChoice();
+	const rate = new RateChoice(() => branchId);
 	const submit = new Web3FlowSubmit();
 
 	// Get real price from state object (number — bigint would crash the float math
@@ -360,11 +360,12 @@
 		<InterestRateField
 			bind:value={rate.text}
 			bind:mode={rate.mode}
+			delegate={rate.delegate}
 			{branchId}
 			debt={debtWei}
 			disabled={submit.isSubmitting}
 			error={rate.error}
-			onDelegateChange={(delegate) => (rate.delegate = delegate.address)}
+			onDelegateChange={(delegate) => rate.pickDelegate(delegate)}
 		/>
 
 		<RedemptionInfo />

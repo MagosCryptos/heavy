@@ -25,6 +25,7 @@ import { Web3Value } from '#lib/web3state/index.js';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
 import { readDelegateFigures } from './delegateFigures.js';
+import { PickedDelegate } from './pickedDelegate.svelte.js';
 import { ccrRestrictionFor } from './positionAssessment.js';
 import { isBelowBatchFloor, isValidInterestRate } from './positionChecks.js';
 import { redemptionRisk } from './redemptionRisk.js';
@@ -56,8 +57,7 @@ export class RateChangeForm extends LoanTab {
 	interestRate = $state('5.5');
 	/** Setting the rate by hand, or handing it to a delegate */
 	rateMode = $state<'manual' | 'delegate'>('manual');
-	/** The delegate picked, in delegate mode */
-	selectedDelegate = $state<Delegate | null>(null);
+	readonly #picked = new PickedDelegate(() => this.branchId);
 
 	#userEdited = $state(false);
 	// A zombie loan can't change its rate: BorrowerOperations.adjustTroveInterestRate
@@ -82,8 +82,8 @@ export class RateChangeForm extends LoanTab {
 	);
 
 	// The rate the trove ends up at. In delegate mode that is the delegate's,
-	// not the text field — which still holds the seeded current rate, or a
-	// manual edit made before switching modes. Summarising from the field showed
+	// not the text field — which holds the seeded current rate, or what was
+	// typed before or after the pick. Summarising from the field showed
 	// a 9% delegate's join fee under a "New Rate" of 5.5%. null until a delegate
 	// is picked, so the summary shows nothing rather than a rate nobody chose.
 	readonly #effectiveRate = $derived(
@@ -306,6 +306,15 @@ export class RateChangeForm extends LoanTab {
 				this.interestRate = formatRatePercent(rate, 2);
 			}
 		});
+	}
+
+	/** The delegate picked, with its figures as last read; it stays picked while the rate is typed */
+	get selectedDelegate(): Delegate | null {
+		return this.#picked.current;
+	}
+
+	pickDelegate(delegate: Delegate) {
+		this.#picked.pick(delegate);
 	}
 
 	/** The user touched the rate field: it is no longer seeded from the loan */
