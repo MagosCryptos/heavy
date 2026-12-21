@@ -18,6 +18,7 @@ export type Kind =
 	| 'a batch of two calls'
 	| 'a batch of two calls that names who makes them'
 	| 'a balance'
+	| 'a count of an account’s mined transactions'
 	| 'a simulation';
 
 /** The block the read names itself */
@@ -30,6 +31,8 @@ export type By =
 	| "wagmi's simulateContract"
 	| "wagmi's getBalance"
 	| "viem's getBalance"
+	| "wagmi's getTransactionCount"
+	| "viem's getTransactionCount"
 	| "viem's multicall";
 
 export interface Sent {
@@ -58,6 +61,7 @@ export const KINDS: readonly Kind[] = [
 	'a batch of two calls',
 	'a batch of two calls that names who makes them',
 	'a balance',
+	'a count of an account’s mined transactions',
 	'a simulation'
 ];
 export const NAMED: readonly Named[] = [
@@ -74,6 +78,7 @@ const OWN: Record<Kind, By> = {
 	'a batch of two calls': "wagmi's readContracts",
 	'a batch of two calls that names who makes them': "wagmi's readContracts",
 	'a balance': "wagmi's getBalance",
+	'a count of an account’s mined transactions': "wagmi's getTransactionCount",
 	'a simulation': "wagmi's simulateContract"
 };
 
@@ -99,15 +104,19 @@ export function route(client: Client, kind: Kind, named: Named) {
 			return client === 'has no Multicall3' ? 'each alone' : 'alone';
 		case 'a balance':
 			return merges ? 'merged' : client === 'none' ? 'at the number' : 'alone';
+		// No contract can say it, so nothing carries it but a request of its own
+		case 'a count of an account’s mined transactions':
+			return client === 'none' ? 'at the number' : 'alone';
 		case 'a call that names who makes it':
 		case 'a simulation':
 			return 'alone';
 	}
 }
 
-/** What is sent for the read; null where there is no such read (a balance names no hash) */
+/** What is sent for the read; null where there is no such read (a balance names no hash, a count no block) */
 export function expected(client: Client, kind: Kind, named: Named): Sent | null {
 	if (kind === 'a balance' && named === 'its own hash') return null;
+	if (kind === 'a count of an account’s mined transactions' && named !== 'no block') return null;
 	const hash = "the pin's hash, and to refuse a block that left the chain" as const;
 	const taken = route(client, kind, named);
 	switch (taken) {
@@ -140,7 +149,7 @@ export function expected(client: Client, kind: Kind, named: Named): Sent | null 
 			};
 		case 'at the number':
 			return {
-				by: "wagmi's getBalance",
+				by: OWN[kind],
 				times: 1,
 				names: "the pin's number",
 				confirmed: false,
@@ -148,8 +157,13 @@ export function expected(client: Client, kind: Kind, named: Named): Sent | null 
 			};
 		case 'alone':
 			return {
-				// A balance is read by viem's own function, which takes a hash
-				by: kind === 'a balance' ? "viem's getBalance" : OWN[kind],
+				// By viem's own function where wagmi's takes no hash
+				by:
+					kind === 'a balance'
+						? "viem's getBalance"
+						: kind === 'a count of an account’s mined transactions'
+							? "viem's getTransactionCount"
+							: OWN[kind],
 				times: 1,
 				names: hash,
 				confirmed: false,

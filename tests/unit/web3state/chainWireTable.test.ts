@@ -12,7 +12,13 @@ import {
 	type Hex
 } from 'viem';
 import { chainHeadSeen } from '#lib/web3state/blockClock.js';
-import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
+import {
+	getBalance,
+	minedCount,
+	readContract,
+	readContracts,
+	simulateRead
+} from '#lib/web3state/chain.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import {
 	CLIENTS,
@@ -103,8 +109,8 @@ function answer(call: string, block: bigint): Hex {
 	return encodeFunctionResult({ abi: erc20Abi, functionName: 'balanceOf', result: block });
 }
 
-// The node: its chain, its head, a balance, and the calls of the token and
-// of Multicall3, one by one or in an aggregate3
+// The node: its chain, its head, a balance, a count of transactions, and the
+// calls of the token and of Multicall3, one by one or in an aggregate3
 const node = {
 	async request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
 		const list = (params as unknown[] | undefined) ?? [];
@@ -125,6 +131,9 @@ const node = {
 				};
 			case 'eth_getBalance':
 				carries.push('getEthBalance');
+				return hex(5n);
+			case 'eth_getTransactionCount':
+				carries.push('the transactions mined');
 				return hex(5n);
 			case 'eth_call': {
 				const { to, data } = list[0] as { to: Address; data: Hex };
@@ -200,6 +209,8 @@ function make(config: Config, kind: Kind, block: object): Promise<unknown> {
 			} as never);
 		case 'a balance':
 			return getBalance(config, { address: ALICE, ...block } as never);
+		case 'a count of an account’s mined transactions':
+			return minedCount(config, { address: ALICE, chainId: 1 });
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
 			return simulateRead(config, {
@@ -270,7 +281,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 
 	it('has a cell for every client wagmi can hold, kind of read and block named', () => {
 		expect(CLIENTS.length - 1).toBe(Object.keys(CONFIG).length);
-		expect(cells.length).toBe(69);
+		expect(cells.length).toBe(72);
 	});
 
 	it.each(cells)(

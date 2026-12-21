@@ -141,7 +141,7 @@ const BEHIND_WAIT_MS = 1_000;
  *
  * A call is made at the block a transaction of the app's was mined in, or a
  * later one. A source that is no node of the chain can't be made to: it is
- * told that block (`floor`, null with no transaction yet), for `send` to
+ * told that block (`floor`: `minedFloor`, null with none yet), for `send` to
  * name in what it asks (The Graph: `block: { number_gte }`), so that an
  * answer from before the transaction is refused where it is made. `behind`
  * says of what `send` threw whether the source has not reached the floor

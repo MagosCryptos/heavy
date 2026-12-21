@@ -1,8 +1,9 @@
 // What the counts have shown of each account's nonces: how many of its
 // transactions the chain has mined, and how many it will have once those seen
 // waiting are. A count is two readings, often answered by different nodes
-// behind one RPC. A node a block behind still holds a just-mined transaction
-// as pending, and a node that never heard of a stuck one says nothing is
+// behind one RPC: how many it has sent, by the node's mempool, and how many
+// are mined, at the block the reads are made at. A block may hold one mined
+// after that one, and a node that never heard of a stuck one says nothing is
 // waiting. So what they have shown is kept, per account and chain: the count
 // mined only goes up, and the transactions seen waiting are waiting until the
 // mined count passes them. A transaction dropped from every mempool is then
@@ -62,7 +63,7 @@ export class Nonces {
 	 * two counts, which is told once too. `read` is the nonce of each
 	 * transaction of `unread` that could be read.
 	 */
-	counted(counts: { pending: number; latest: number; read: ReadonlyMap<Hash, number> }): {
+	counted(counts: { pending: number; mined: number; read: ReadonlyMap<Hash, number> }): {
 		waiting: number;
 		landed: boolean;
 		unseen: boolean;
@@ -73,7 +74,7 @@ export class Nonces {
 		this.#counted = true;
 		for (const hash of counts.read.keys()) this.#unread.delete(hash);
 		const own = [...counts.read.values()];
-		this.#mined = Math.max(this.#mined, counts.latest, ...own.map((nonce) => nonce + 1));
+		this.#mined = Math.max(this.#mined, counts.mined, ...own.map((nonce) => nonce + 1));
 		// A node whose mempool is behind its chain can say fewer are pending than mined
 		this.#queued = Math.max(this.#queued, counts.pending, this.#mined);
 		const waiting = this.#queued - this.#mined;

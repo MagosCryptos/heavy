@@ -9,35 +9,42 @@
 
 import { getTransaction, getTransactionCount } from '@wagmi/core';
 import type { Address, Hash } from 'viem';
+import { minedCount } from './chain.js';
 import { config, flowSettings } from './config.js';
 import { invalidate } from './invalidation.js';
 import { noncesOf } from './nonces.js';
-import { chainId } from './position.js';
+import { chainId, landedBy } from './position.js';
 import { Web3Value } from './web3Value.svelte.js';
 
 /**
  * The one reader of the count, on the chain the app reads: what a banner shows
- * and what a flow is held behind are one value of it, so one request. Once
- * those that waited have landed, or one is found mined that no count had
+ * and what a flow is held behind are one value of it, so one request. One of
+ * the account's waits for as long as what is read of the chain is from before
+ * it: those mined are counted at the block the reads are made at (chain.ts),
+ * not at whichever block the node that answers calls the latest.
+ *
+ * Once those that waited have landed, or one is found mined that no count had
  * shown sent and the layer did not send, what they changed is out of date
  * wherever it is shown, and nothing says what that was: everything is read
- * again, this count too. Throws when either reading can't be had.
+ * again, this count too, and nothing from before the block the count was made
+ * at, which holds them. Throws when either reading can't be had.
  */
 async function countWaiting(account: Address): Promise<number> {
 	const { wagmi } = flowSettings();
 	const chain = chainId();
 	const nonces = noncesOf(account);
 	const { unread } = nonces;
-	// The pending count first: a transaction that is mined between the two
-	// reads then counts in both, rather than looking like one still waiting
+	// The pending count first: where the head has to be asked for, a
+	// transaction mined between the two reads then counts in both, rather than
+	// looking like one still waiting
 	const pending = await getTransactionCount(wagmi, {
 		address: account,
 		blockTag: 'pending',
 		chainId: chain
 	});
 	const read = new Map<Hash, number>();
-	const [latest] = await Promise.all([
-		getTransactionCount(wagmi, { address: account, blockTag: 'latest', chainId: chain }),
+	const [{ count: mined, block }] = await Promise.all([
+		minedCount(wagmi, { address: account, chainId: chain }),
 		...unread.map(async (hash) => {
 			try {
 				read.set(hash, (await getTransaction(wagmi, { hash, chainId: chain })).nonce);
@@ -47,8 +54,11 @@ async function countWaiting(account: Address): Promise<number> {
 		})
 	]);
 
-	const { waiting, landed, unseen } = nonces.counted({ pending, latest, read });
-	if (landed || unseen) void invalidate();
+	const { waiting, landed, unseen } = nonces.counted({ pending, mined, read });
+	if (landed || unseen) {
+		landedBy(chain, block);
+		void invalidate();
+	}
 	return waiting;
 }
 

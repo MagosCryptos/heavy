@@ -2,15 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { config, configure } from '#lib/web3state/config.js';
 import { onInvalidate } from '#lib/web3state/invalidation.js';
 import { noteMinedTransaction } from '#lib/web3state/nonces.js';
+import { minedFloor } from '#lib/web3state/position.js';
 import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
 import { tellSending } from '../../mocks/sending.js';
 import { settled } from '../../mocks/settled.js';
 
 /**
  * An account's transactions not yet mined: the nonce a new one would take
- * (`pending`) less the one the chain has reached (`latest`), kept across
- * counts, since each reading can come from another node behind the RPC. When
- * it is counted, and what follows a landing, is waitingTable.svelte.test.ts's
+ * (`pending`) less the one the chain has reached at the block the reads are
+ * made at, kept across counts, since each reading can come from another node
+ * behind the RPC. When it is counted, and what follows a landing, is
+ * waitingTable.svelte.test.ts's
  */
 
 const ACCOUNT = '0x5555555555555555555555555555555555555555' as const;
@@ -37,21 +39,21 @@ const receiptOf = (hash: `0x${string}`, from: `0x${string}` = ACCOUNT) => ({
 	transactionHash: hash
 });
 
-/** Answer each block tag with its count, recording the order they were asked in */
-function counts(byTag: { pending: number; latest: number }) {
-	const asked: string[] = [];
+/** Answer each reading with its count, recording what each was asked as of: a tag, or a block's number */
+function counts(answers: { pending: number; mined: number }) {
+	const asked: (string | bigint | undefined)[] = [];
 	getTransactionCount.mockImplementation(
-		async (_config, { blockTag }: { blockTag: 'pending' | 'latest' }) => {
-			asked.push(blockTag);
-			return byTag[blockTag];
+		async (_config, { blockTag, blockNumber }: { blockTag?: string; blockNumber?: bigint }) => {
+			asked.push(blockTag ?? blockNumber);
+			return blockTag === 'pending' ? answers.pending : answers.mined;
 		}
 	);
 	return asked;
 }
 
 /** Count once, with the node answering these */
-function countWith(byTag: { pending: number; latest: number }) {
-	counts(byTag);
+function countWith(answers: { pending: number; mined: number }) {
+	counts(answers);
 	return ask();
 }
 
@@ -63,29 +65,29 @@ beforeEach(async () => {
 
 describe('the count of waiting transactions', () => {
 	it('counts the transactions the mempool holds beyond what is mined', async () => {
-		expect(await countWith({ pending: 7, latest: 5 })).toBe(2);
+		expect(await countWith({ pending: 7, mined: 5 })).toBe(2);
 		for (const call of getTransactionCount.mock.calls) {
 			expect(call[1]).toMatchObject({ address: ACCOUNT });
 		}
 	});
 
 	it('is 0 when everything sent is mined', async () => {
-		expect(await countWith({ pending: 5, latest: 5 })).toBe(0);
+		expect(await countWith({ pending: 5, mined: 5 })).toBe(0);
 	});
 
 	// A node whose mempool lags its chain
 	it('is never below 0', async () => {
-		expect(await countWith({ pending: 4, latest: 5 })).toBe(0);
+		expect(await countWith({ pending: 4, mined: 5 })).toBe(0);
 	});
 
 	// Read the other way round, a transaction mined between the two reads
 	// would be counted as still waiting
-	it('reads the pending count before the mined one', async () => {
-		const asked = counts({ pending: 5, latest: 5 });
+	it('reads the pending count before the mined one, which it reads at the block the reads are made at', async () => {
+		const asked = counts({ pending: 5, mined: 5 });
 
 		await ask();
 
-		expect(asked).toEqual(['pending', 'latest']);
+		expect(asked).toEqual(['pending', 1n]);
 	});
 
 	it('throws when a count cannot be read', async () => {
@@ -97,46 +99,65 @@ describe('the count of waiting transactions', () => {
 
 	// A node a block behind still holds a just-mined transaction as pending
 	it('does not count again a transaction a node behind still holds, once one was seen mined', async () => {
-		expect(await countWith({ pending: 6, latest: 6 })).toBe(0);
+		expect(await countWith({ pending: 6, mined: 6 })).toBe(0);
 
-		expect(await countWith({ pending: 6, latest: 5 })).toBe(0);
+		expect(await countWith({ pending: 6, mined: 5 })).toBe(0);
 	});
 
 	// A stuck transaction is often missing from some nodes' mempools: one that
 	// never heard of it says nothing is waiting, and the hold ended on that
 	it('keeps counting a transaction seen waiting until the chain has mined it', async () => {
-		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
+		expect(await countWith({ pending: 7, mined: 6 })).toBe(1);
 
-		expect(await countWith({ pending: 6, latest: 6 })).toBe(1);
-		expect(await countWith({ pending: 8, latest: 6 })).toBe(2);
-		expect(await countWith({ pending: 8, latest: 7 })).toBe(1);
-		expect(await countWith({ pending: 8, latest: 8 })).toBe(0);
+		expect(await countWith({ pending: 6, mined: 6 })).toBe(1);
+		expect(await countWith({ pending: 8, mined: 6 })).toBe(2);
+		expect(await countWith({ pending: 8, mined: 7 })).toBe(1);
+		expect(await countWith({ pending: 8, mined: 8 })).toBe(0);
 	});
 
 	it('keeps what it has seen for each account apart', async () => {
-		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
-		counts({ pending: 3, latest: 3 });
+		expect(await countWith({ pending: 7, mined: 6 })).toBe(1);
+		counts({ pending: 3, mined: 3 });
 
 		expect(await ask('0x6666666666666666666666666666666666666666')).toBe(0);
 	});
 
 	// A nonce is of one chain: the same account has others on another
 	it('keeps what it has seen on each chain apart, and asks the chain the app reads', async () => {
-		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
+		expect(await countWith({ pending: 7, mined: 6 })).toBe(1);
 		const { chain } = config;
 		configure({ chain: { id: () => 10 } });
 		try {
 			getTransactionCount.mockClear();
 			getTransaction.mockResolvedValue({ nonce: 2 });
 			noteMinedTransaction(receiptOf(HASH));
-			expect(await countWith({ pending: 3, latest: 3 })).toBe(0);
+			expect(await countWith({ pending: 3, mined: 3 })).toBe(0);
 			const asked = [...getTransactionCount.mock.calls, ...getTransaction.mock.calls];
 			expect(asked.map(([, request]) => request.chainId)).toEqual([10, 10, 10]);
 		} finally {
 			configure({ chain });
 		}
 
-		expect(await countWith({ pending: 7, latest: 6 })).toBe(1);
+		expect(await countWith({ pending: 7, mined: 6 })).toBe(1);
+	});
+
+	// The block it was made at is that chain's, and says nothing of the other
+	it('has what follows a landing read from its block on the chain it counted, though the app reads another by then', async () => {
+		expect(await countWith({ pending: 6, mined: 5 })).toBe(1);
+		const { chain } = config;
+		counts({ pending: 6, mined: 6 });
+
+		const counting = ask();
+		configure({ chain: { id: () => 10 } });
+		try {
+			await counting.catch(() => {});
+			await settled();
+
+			expect(minedFloor(1)?.number).toBe(1n);
+			expect(minedFloor(10)).toBeNull();
+		} finally {
+			configure({ chain });
+		}
 	});
 
 	// Sent from elsewhere, or by a wallet whose answer never came, and mined
@@ -151,14 +172,14 @@ describe('the count of waiting transactions', () => {
 		}
 
 		it('has everything read again, once', async () => {
-			await countWith({ pending: 5, latest: 5 });
+			await countWith({ pending: 5, mined: 5 });
 			const { read, stop } = tagged();
 
-			await countWith({ pending: 6, latest: 6 });
+			await countWith({ pending: 6, mined: 6 });
 			await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
 
 			// The same standing shows nothing new
-			await countWith({ pending: 6, latest: 6 });
+			await countWith({ pending: 6, mined: 6 });
 			await settled();
 			expect(read).toHaveBeenCalledTimes(1);
 			stop();
@@ -167,7 +188,7 @@ describe('the count of waiting transactions', () => {
 		it('reads nothing again at the first count, with nothing shown before it', async () => {
 			const { read, stop } = tagged();
 
-			await countWith({ pending: 6, latest: 6 });
+			await countWith({ pending: 6, mined: 6 });
 			await settled();
 
 			expect(read).not.toHaveBeenCalled();
@@ -175,10 +196,10 @@ describe('the count of waiting transactions', () => {
 		});
 
 		it('reads nothing again for one still waiting: its landing will', async () => {
-			await countWith({ pending: 5, latest: 5 });
+			await countWith({ pending: 5, mined: 5 });
 			const { read, stop } = tagged();
 
-			await countWith({ pending: 6, latest: 5 });
+			await countWith({ pending: 6, mined: 5 });
 			await settled();
 
 			expect(read).not.toHaveBeenCalled();
@@ -187,12 +208,12 @@ describe('the count of waiting transactions', () => {
 
 		// Its reads followed it as it was mined
 		it('reads nothing again for one of the app’s own', async () => {
-			await countWith({ pending: 5, latest: 5 });
+			await countWith({ pending: 5, mined: 5 });
 			const { read, stop } = tagged();
 			getTransaction.mockResolvedValue({ nonce: 5 });
 			noteMinedTransaction(receiptOf(HASH));
 
-			await countWith({ pending: 6, latest: 6 });
+			await countWith({ pending: 6, mined: 6 });
 			await settled();
 
 			expect(read).not.toHaveBeenCalled();
@@ -200,12 +221,12 @@ describe('the count of waiting transactions', () => {
 		});
 
 		it('has everything read again when another was mined beside the app’s own', async () => {
-			await countWith({ pending: 5, latest: 5 });
+			await countWith({ pending: 5, mined: 5 });
 			const { read, stop } = tagged();
 			getTransaction.mockResolvedValue({ nonce: 6 });
 			noteMinedTransaction(receiptOf(HASH));
 
-			await countWith({ pending: 7, latest: 7 });
+			await countWith({ pending: 7, mined: 7 });
 
 			await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
 			stop();
@@ -214,13 +235,13 @@ describe('the count of waiting transactions', () => {
 		// One of the app's own had been seen waiting, so the counts had shown it
 		// sent: it accounts for none of those mined past that
 		it('has everything read again when another was mined past the app’s own that was seen waiting', async () => {
-			await countWith({ pending: 6, latest: 5 });
+			await countWith({ pending: 6, mined: 5 });
 			const { read, stop } = tagged();
 			getTransaction.mockResolvedValue({ nonce: 5 });
 			noteMinedTransaction(receiptOf(HASH));
 
 			// The app's own is mined, one more with it, and a third waits
-			await countWith({ pending: 8, latest: 7 });
+			await countWith({ pending: 8, mined: 7 });
 
 			await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
 			stop();
@@ -234,7 +255,7 @@ describe('the count of waiting transactions', () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
 			noteMinedTransaction(receiptOf(HASH));
 
-			expect(await countWith({ pending: 6, latest: 5 })).toBe(0);
+			expect(await countWith({ pending: 6, mined: 5 })).toBe(0);
 			expect(getTransaction).toHaveBeenCalledWith(
 				expect.anything(),
 				expect.objectContaining({ hash: HASH })
@@ -246,7 +267,7 @@ describe('the count of waiting transactions', () => {
 		it('takes the account in either letter case as the same one', async () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
 			noteMinedTransaction(receiptOf(HASH, '0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD'));
-			counts({ pending: 6, latest: 5 });
+			counts({ pending: 6, mined: 5 });
 
 			expect(await ask('0xabcdefabcdefabcdefabcdefabcdefabcdefabcd')).toBe(0);
 		});
@@ -255,8 +276,8 @@ describe('the count of waiting transactions', () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
 			noteMinedTransaction(receiptOf(HASH));
 
-			await countWith({ pending: 6, latest: 6 });
-			await countWith({ pending: 6, latest: 6 });
+			await countWith({ pending: 6, mined: 6 });
+			await countWith({ pending: 6, mined: 6 });
 
 			expect(getTransaction).toHaveBeenCalledTimes(1);
 		});
@@ -265,9 +286,9 @@ describe('the count of waiting transactions', () => {
 			getTransaction.mockRejectedValueOnce(new Error('not found'));
 			noteMinedTransaction(receiptOf(HASH));
 
-			expect(await countWith({ pending: 6, latest: 5 })).toBe(1);
+			expect(await countWith({ pending: 6, mined: 5 })).toBe(1);
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			expect(await countWith({ pending: 6, latest: 5 })).toBe(0);
+			expect(await countWith({ pending: 6, mined: 5 })).toBe(0);
 		});
 	});
 });

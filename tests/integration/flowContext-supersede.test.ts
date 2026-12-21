@@ -3,6 +3,7 @@ import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
+import { blockAt } from '../mocks/blocks.js';
 
 /**
  * A run superseded at an await (the modal dismissed, the wallet changed) must
@@ -68,6 +69,8 @@ describe('flowContext: a superseded run', () => {
 			waitForTransactionReceipt: mockWaitForReceipt
 		}));
 		vi.doMock('@wagmi/core', () => ({
+			getClient: () => undefined,
+			getBlock: async () => blockAt(1n),
 			// None of the account's transactions waits to be mined
 			getTransactionCount: async () => 0,
 			getTransactionReceipt: mockGetReceipt,

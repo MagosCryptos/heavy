@@ -5,6 +5,7 @@ import AppShell from '#lib/components/layout/AppShell.svelte';
 import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
 import { holdPrices, holdSafetyMode, holdShellState, holdShutdown } from '../../mocks/heldState.js';
 import { tellFlowSettings } from '../../mocks/flowContext.js';
+import { blockAt } from '../../mocks/blocks.js';
 
 // The flow context AppShell makes and sets, for the test that starts a flow in
 // it: the app's own class, with a recipe of the test's
@@ -36,6 +37,8 @@ vi.mock('#lib/state/transactions/flowContext.svelte.js', async (importOriginal) 
 // None of the account's transactions waits to be mined
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
+	getClient: () => undefined,
+	getBlock: async () => blockAt(1n),
 	getTransactionCount: async () => 0
 }));
 

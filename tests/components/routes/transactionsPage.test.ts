@@ -3,6 +3,7 @@ import { makeFlowContext } from '../../mocks/flowContext.js';
 import FlowContextHost from '../../mocks/FlowContextHost.svelte';
 import { mount, unmount, flushSync } from 'svelte';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
+import { blockAt } from '../../mocks/blocks.js';
 
 /**
  * /transactions shows the flow the modal shows. A flow whose terms are spent
@@ -22,6 +23,8 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	waitForTransactionReceipt: () => new Promise<never>(() => {})
 }));
 vi.mock('@wagmi/core', () => ({
+	getClient: () => undefined,
+	getBlock: async () => blockAt(1n),
 	// What the account has sent, and what of it is mined
 	getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) => {
 		await mocks.counting;

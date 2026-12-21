@@ -333,8 +333,8 @@ export async function overrideState(
 				if (call.method !== 'eth_getTransactionCount') return 0;
 				const account = String(call.params[0]).toLowerCase();
 				const landed = mined[account] ?? 0;
-				if (call.params[1] === 'pending') return landed + (waiting[account] ?? 0);
-				return call.params[1] === 'latest' ? landed : 0;
+				// The app counts those mined at the block its reads are made at
+				return call.params[1] === 'pending' ? landed + (waiting[account] ?? 0) : landed;
 			};
 			const bumps = new Map(
 				calls.flatMap((call) => {
@@ -373,22 +373,25 @@ export async function overrideState(
 				await route.fulfill({ json: Array.isArray(body) ? answered : answered[0] });
 				return;
 			}
-			const add = (call: Call) =>
-				bumps.has(call.id) && call.params[1] === 'pending'
-					? { ...call, params: [call.params[0], 'latest'] }
-					: call.method === 'eth_call'
-						? {
-								...call,
-								params: [
-									call.params[0],
-									// Whichever block it names: the app names the head it
-									// last learnt (src/lib/web3state/position.ts), which
-									// moves on while the chain here holds still
-									pinned,
-									{ ...((call.params[2] as object) ?? {}), ...overrides }
-								]
-							}
-						: call;
+			// Whichever block it names: the app names the head it last learnt
+			// (src/lib/web3state/position.ts), which moves on while the chain
+			// here holds still
+			const add = (call: Call) => {
+				if (call.method === 'eth_call')
+					return {
+						...call,
+						params: [
+							call.params[0],
+							pinned,
+							{ ...((call.params[2] as object) ?? {}), ...overrides }
+						]
+					};
+				// What an account really has waiting is the mempool's to say
+				const counts =
+					call.method === 'eth_getTransactionCount' &&
+					(call.params[1] !== 'pending' || bumps.has(call.id));
+				return counts ? { ...call, params: [call.params[0], pinned] } : call;
+			};
 			const response = await route.fetch({
 				postData: JSON.stringify(Array.isArray(body) ? forwarded.map(add) : add(body))
 			});

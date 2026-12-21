@@ -108,8 +108,8 @@ export async function invalidate(tags?: readonly Tag[]): Promise<void> {
 	lastInvalidation = ++changes;
 	if (tags) for (const tag of tags) lastNamed.set(tag, changes);
 	else lastUnknown = changes;
-	// What the refreshes read is read at the head as it is now: a transaction
-	// sent from elsewhere landed in a block the layer was not told of
+	// What the refreshes read is read at the head as it is now: whoever calls
+	// this may know of a transaction whose block the layer was not told of
 	askHeadAnew();
 	const named = tags ?? [...afterTagged.keys()];
 	// One hook registered under two of the tags runs once

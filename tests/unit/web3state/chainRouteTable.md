@@ -23,6 +23,7 @@ For every kind of read the layer makes, through every kind of client wagmi can h
 - a balance that names no block: merged. viem's multicall; naming the pin's hash, and to refuse a block that left the chain; the block confirmed; the head asked for
 - a balance that names its own number: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
 - a balance that names its own tag: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
+- a count of an account’s mined transactions that names no block: alone. viem's getTransactionCount; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a simulation that names no block: alone. wagmi's simulateContract; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a simulation that names its own number: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for
 - a simulation that names its own tag: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for
@@ -49,6 +50,7 @@ For every kind of read the layer makes, through every kind of client wagmi can h
 - a balance that names no block: alone. viem's getBalance; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a balance that names its own number: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
 - a balance that names its own tag: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
+- a count of an account’s mined transactions that names no block: alone. viem's getTransactionCount; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a simulation that names no block: alone. wagmi's simulateContract; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a simulation that names its own number: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for
 - a simulation that names its own tag: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for
@@ -75,6 +77,7 @@ For every kind of read the layer makes, through every kind of client wagmi can h
 - a balance that names no block: alone. viem's getBalance; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a balance that names its own number: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
 - a balance that names its own tag: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
+- a count of an account’s mined transactions that names no block: alone. viem's getTransactionCount; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a simulation that names no block: alone. wagmi's simulateContract; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a simulation that names its own number: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for
 - a simulation that names its own tag: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for
@@ -101,6 +104,7 @@ For every kind of read the layer makes, through every kind of client wagmi can h
 - a balance that names no block: at the number. wagmi's getBalance; naming the pin's number; the block not confirmed; the head asked for
 - a balance that names its own number: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
 - a balance that names its own tag: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
+- a count of an account’s mined transactions that names no block: at the number. wagmi's getTransactionCount; naming the pin's number; the block not confirmed; the head asked for
 - a simulation that names no block: alone. wagmi's simulateContract; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for
 - a simulation that names its own number: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for
 - a simulation that names its own tag: as asked. wagmi's simulateContract; naming the block it named; the block not confirmed; no head asked for

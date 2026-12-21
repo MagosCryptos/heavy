@@ -12,15 +12,27 @@ const { sent, PIN } = vi.hoisted(() => ({
 		readContracts: vi.fn(),
 		getBalance: vi.fn(),
 		simulateContract: vi.fn(),
+		getTransactionCount: vi.fn(),
 		balanceOf: vi.fn(),
+		transactionCountOf: vi.fn(),
 		multicall: vi.fn()
 	}
 }));
 
 vi.mock('@wagmi/core', () => sent);
-vi.mock('viem/actions', () => ({ getBalance: sent.balanceOf, multicall: sent.multicall }));
+vi.mock('viem/actions', () => ({
+	getBalance: sent.balanceOf,
+	getTransactionCount: sent.transactionCountOf,
+	multicall: sent.multicall
+}));
 
-import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
+import {
+	getBalance,
+	minedCount,
+	readContract,
+	readContracts,
+	simulateRead
+} from '#lib/web3state/chain.js';
 import { config as settings, configure } from '#lib/web3state/config.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import {
@@ -141,6 +153,14 @@ function answer() {
 		record("viem's getBalance", parameters);
 		return 5n;
 	});
+	sent.getTransactionCount.mockImplementation(async (_config, parameters) => {
+		record("wagmi's getTransactionCount", parameters);
+		return 5;
+	});
+	sent.transactionCountOf.mockImplementation(async (_client, parameters) => {
+		record("viem's getTransactionCount", parameters);
+		return 5;
+	});
 	sent.simulateContract.mockImplementation(async (_config, parameters) => {
 		record("wagmi's simulateContract", parameters);
 		return { result: 5n };
@@ -167,6 +187,8 @@ function make(kind: Kind, block: Record<string, unknown> = {}): Promise<unknown>
 			} as never);
 		case 'a balance':
 			return getBalance(config, { address: ALICE, ...block } as never);
+		case 'a count of an account’s mined transactions':
+			return minedCount(config, { address: ALICE, chainId: 1 });
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
 			return simulateRead(config, {
@@ -229,10 +251,10 @@ describe('the table of how a read of the chain goes out', () => {
 	);
 
 	it('has a cell for every client, kind of read and block named', () => {
-		expect(cells.length).toBe(96);
+		expect(cells.length).toBe(112);
 		expect(
 			cells.filter((cell) => expected(cell.client, cell.kind, cell.named) === null).length
-		).toBe(4);
+		).toBe(16);
 	});
 
 	it.each(cells.filter((cell) => expected(cell.client, cell.kind, cell.named) !== null))(

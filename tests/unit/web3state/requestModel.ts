@@ -21,9 +21,10 @@ export type Source =
 export type Meanwhile =
 	| 'nothing'
 	| 'a later transaction is mined'
+	| 'one sent from elsewhere is found to have landed'
 	| 'the chain is changed'
 	| 'the chain is asked anew'
-	| 'a transaction lands that names no block';
+	| 'everything is read again, with no block named';
 
 /** Who asks: one reader, two in the same turn, or a second one half a second later */
 export type Askers = 'one' | 'two at once' | 'a second half a second later';
@@ -65,9 +66,10 @@ export const SOURCES: readonly Source[] = [
 export const MEANWHILE: readonly Meanwhile[] = [
 	'nothing',
 	'a later transaction is mined',
+	'one sent from elsewhere is found to have landed',
 	'the chain is changed',
 	'the chain is asked anew',
-	'a transaction lands that names no block'
+	'everything is read again, with no block named'
 ];
 export const ASKERS: readonly Askers[] = ['one', 'two at once', 'a second half a second later'];
 
@@ -81,7 +83,7 @@ export function everyFacts(): Facts[] {
 	return all;
 }
 
-/** The block the first transaction was mined in, and the one a later one is */
+/** The block the first transaction was mined in, and the one a later one is, or is found by */
 export const MINED = 100;
 export const MINED_LATER = 101;
 /** When the second reader asks, and what happens meanwhile happens just before */
@@ -147,7 +149,8 @@ export class RequestModel {
 			const floor =
 				chain === 2
 					? null
-					: meanwhile === 'a later transaction is mined'
+					: meanwhile === 'a later transaction is mined' ||
+						  meanwhile === 'one sent from elsewhere is found to have landed'
 						? MINED_LATER
 						: facts.floor
 							? MINED
@@ -159,7 +162,7 @@ export class RequestModel {
 				chain === 1 &&
 				floor === (facts.floor ? MINED : null) &&
 				meanwhile !== 'the chain is asked anew' &&
-				meanwhile !== 'a transaction lands that names no block';
+				meanwhile !== 'everything is read again, with no block named';
 			const failedBy = 'failed' in first.ended && first.ended.at < LATER;
 			if (same && !failedBy) asked.push({ ...first, since: LATER });
 			else {

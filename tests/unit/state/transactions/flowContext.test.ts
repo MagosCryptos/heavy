@@ -4,6 +4,7 @@ import { getBlockNumber } from '@wagmi/core';
 import { waitForTransactionReceipt } from 'viem/actions';
 import { makeFlowContext } from '../../../mocks/flowContext.js';
 import { readSentTransaction } from '#lib/internals/web3/index.js';
+import { blockAt } from '../../../mocks/blocks.js';
 
 const flowContext = await makeFlowContext();
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -15,6 +16,8 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 }));
 vi.mock('@wagmi/core', () => ({
+	getClient: () => undefined,
+	getBlock: async () => blockAt(1n),
 	// None of the account's transactions waits to be mined
 	getTransactionCount: async () => 0,
 	getTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt not found')),

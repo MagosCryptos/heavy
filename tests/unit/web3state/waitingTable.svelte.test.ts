@@ -2,8 +2,11 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { flushSync } from 'svelte';
 import { waitingTransactions, Web3Flow } from '#lib/web3state/index.js';
 import { invalidate, onInvalidate } from '#lib/web3state/invalidation.js';
+import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { noteMinedTransaction } from '#lib/web3state/nonces.js';
+import { headPushed, minedFloor } from '#lib/web3state/position.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
+import { blockAt } from '../../mocks/blocks.js';
 import { tellSending } from '../../mocks/sending.js';
 import {
 	answers,
@@ -29,6 +32,9 @@ import {
  * read again as often, and ask the wallet as often. What the sentences of the
  * rule say is checked of every walk as well, against the chain itself and
  * whatever the model says.
+ *
+ * The app hears of a block as its head is pushed. Where it is asked for,
+ * whoever acts asks anew, so it is heard of sooner (positionTable.test.ts).
  */
 
 const beats = vi.hoisted(() => new Set<() => void>());
@@ -42,17 +48,21 @@ vi.mock('#lib/web3state/blockClock.js', () => ({
 const ACCOUNT = '0x00000000000000000000000000000000000a11ce' as const;
 const ANOTHER = '0x0000000000000000000000000000000000000b0b' as const;
 
-// The chain, the node that answers for it, and how many counts it was asked for
+// The node that answers for the chain, a count of an account's transactions
+// sent, or of those mined at a block
 const chain = vi.hoisted(() => ({
-	ask: (_address: string, _blockTag: string): number => 0,
+	head: 0n,
+	ask: (_address: string, _at: 'pending' | bigint | undefined): number => 0,
 	nonces: new Map<string, number>()
 }));
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
+	getClient: () => undefined,
+	getBlockNumber: async () => chain.head,
 	getTransactionCount: async (
 		_config: unknown,
-		{ address, blockTag }: { address: string; blockTag: string }
-	) => chain.ask(address, blockTag),
+		asked: { address: string; blockTag?: 'pending'; blockNumber?: bigint }
+	) => chain.ask(asked.address, asked.blockTag ?? asked.blockNumber),
 	getTransaction: async (_config: unknown, { hash }: { hash: string }) => ({
 		nonce: chain.nonces.get(hash)!
 	})
@@ -60,7 +70,8 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 
 let connected = $state<`0x${string}`>(ACCOUNT);
 let signerChanged: () => void = () => {};
-let rounds = 0;
+// Called as everything is read again
+let round: () => void = () => {};
 
 /** Lets everything asked for land: every answer comes in microtasks */
 async function lands() {
@@ -73,7 +84,25 @@ async function lands() {
 async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 	const truth = { ...truthAtFirst };
 	let node: Node = 'has everything';
+	// How many of the account's are mined at each block of the chain
+	chain.head = 100n;
+	const minedAt = new Map([[chain.head, truth.mined]]);
+	/** A block lands, with what is mined now; the app hears of it, or not yet */
+	const blockLands = (heard: boolean) => {
+		minedAt.set(++chain.head, truth.mined);
+		if (!heard) return;
+		truth.heard = truth.mined;
+		headPushed(blockAt(chain.head));
+	};
 	let counts = 0;
+	let rounds = 0;
+	let from: number | null = null;
+	round = () => {
+		rounds++;
+		// How many are mined at the block that nothing read from now on, an
+		// indexer's answer neither, may be from before
+		from = minedAt.get(minedFloor(1)?.number ?? 0n) ?? null;
+	};
 	// How many times the flow asked the wallet, which never answers
 	let asks = 0;
 	// How many the account had sent when the flow was built, all of which its
@@ -85,15 +114,18 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 	// the latest of the app's own makes sure of
 	let mostShown = 0;
 	let ownMined = 0;
-	chain.ask = (address, blockTag) => {
-		if (blockTag === 'pending') counts++;
+	chain.ask = (address, at) => {
+		if (at === 'pending') counts++;
 		if (address !== ACCOUNT) return 3;
-		const answer = answers(truth, node);
+		// At a block named, what the chain holds there; at none, at its head
+		const heard = at === 'pending' || at === undefined ? truth.mined : minedAt.get(at)!;
+		const answer = answers({ ...truth, heard }, node);
 		if (!answer) throw new Error('The node is down');
-		mostShown = Math.max(mostShown, blockTag === 'pending' ? answer.pending : 0);
-		return blockTag === 'pending' ? answer.pending : answer.latest;
+		mostShown = Math.max(mostShown, at === 'pending' ? answer.pending : 0);
+		return at === 'pending' ? answer.pending : answer.mined;
 	};
 	connected = ACCOUNT;
+	headPushed(blockAt(chain.head));
 	let flow: Web3Flow | null = null;
 	const stop = show(() => waitingTransactions.count);
 	await lands();
@@ -112,16 +144,24 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 	for (const event of events) {
 		counts = 0;
 		rounds = 0;
+		from = null;
 		asks = 0;
 		node = nodeOf(event);
 		if (event === 'one is sent elsewhere') truth.sent++;
-		else if (event === 'the oldest is mined') truth.mined = Math.min(truth.sent, truth.mined + 1);
-		else if (event === 'one of the app’s own is mined') {
+		else if (
+			event === 'the oldest is mined' ||
+			event === 'the oldest is mined, in a block the app has not heard of'
+		) {
+			truth.mined = Math.min(truth.sent, truth.mined + 1);
+			blockLands(event === 'the oldest is mined');
+		} else if (event === 'one of the app’s own is mined') {
 			const hash = `0x${truth.sent.toString(16).padStart(64, '0')}` as const;
 			chain.nonces.set(hash, truth.sent);
 			truth.mined = truth.sent = ownMined = truth.sent + 1;
 			owns++;
+			blockLands(true);
 			// As the layer's transaction does once it is mined
+			noteMinedBlock({ blockNumber: chain.head, blockHash: blockAt(chain.head).hash });
 			noteMinedTransaction({ from: ACCOUNT, transactionHash: hash });
 			void invalidate([]);
 		} else if (event === 'a flow is built') {
@@ -161,7 +201,10 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 			connected = connected === ACCOUNT ? ANOTHER : ACCOUNT;
 			flushSync();
 			signerChanged();
-		} else for (const beat of [...beats]) beat();
+		} else {
+			blockLands(true);
+			for (const beat of [...beats]) beat();
+		}
 		await lands();
 		const status = flow?.status;
 		seen.push({
@@ -180,6 +223,7 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 				heldBehind: flow?.waiting ?? null,
 				counts,
 				rounds,
+				from,
 				asks
 			},
 			truth: { ...truth },
@@ -198,10 +242,10 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 
 /** Where a walk begins: the chain, and the events that came before those the table goes through */
 const FIRST: Record<string, { truth: Truth; first: readonly Event[] }> = {
-	'With none waiting': { truth: { sent: 5, mined: 5 }, first: [] },
-	'With one waiting': { truth: { sent: 6, mined: 5 }, first: [] },
+	'With none waiting': { truth: { sent: 5, mined: 5, heard: 5 }, first: [] },
+	'With one waiting': { truth: { sent: 6, mined: 5, heard: 5 }, first: [] },
 	'With a flow whose wallet gave no answer': {
-		truth: { sent: 5, mined: 5 },
+		truth: { sent: 5, mined: 5, heard: 5 },
 		first: ['a flow is built', 'the flow’s ask goes unanswered']
 	}
 };
@@ -231,7 +275,7 @@ describe('the table of an account’s waiting transactions', () => {
 		vi.useFakeTimers();
 		vi.spyOn(console, 'error').mockImplementation(() => {});
 		// A read that names a tag is read again only when nothing says what changed
-		unhook = onInvalidate('legacy', () => void rounds++);
+		unhook = onInvalidate('legacy', () => round());
 	});
 	afterEach(() => {
 		unhook();
@@ -265,16 +309,17 @@ describe('the table of an account’s waiting transactions', () => {
 					const breaks = (sentence: string) => broken.push(`${sentence}: ${at}\n    ${is}`);
 					const node = nodeOf(event);
 					const here = standing.connected;
-					const { sent, mined } = then.truth;
-					if (here && real.count === 0 && mined < then.mostShown)
-						breaks('says none wait while one it was shown is not mined');
+					const { sent, mined, heard } = then.truth;
+					if (here && real.count === 0 && heard < then.mostShown)
+						breaks('says none wait while what is read is from before one it was shown');
 					if (here && real.count > sent - then.ownMined)
 						breaks('says one waits that the app saw mined');
 
 					// Everything is read again when a count shows transactions of
 					// others mined since it last was and none of the account's
-					// waiting any more, and at no other time
-					const othersMined = mined - then.owns;
+					// waiting any more, and at no other time; and then from a block
+					// that holds them
+					const othersMined = heard - then.owns;
 					if (real.rounds > 1) breaks('everything is read again twice for one event');
 					if (real.rounds > 0 && othersMined <= othersRead)
 						breaks('everything is read again though no transaction of others was mined since');
@@ -289,6 +334,8 @@ describe('the table of an account’s waiting transactions', () => {
 						real.rounds === 0
 					)
 						breaks('a count shows one of others mined and none waiting, and nothing is read again');
+					if (real.rounds > 0 && (real.from ?? 0) < heard)
+						breaks('what is read again may be from before those that landed');
 					if (real.rounds > 0) othersRead = othersMined;
 
 					if (real.counts > 1 + real.rounds) breaks('counts more than once for one event');
@@ -300,11 +347,11 @@ describe('the table of an account’s waiting transactions', () => {
 					// A flow whose wallet gave no answer asks it again only when none
 					// waits and none was mined that the flow did not know sent
 					if (event === 'the flow is retried' && failed) {
-						if (real.asks > 0 && sent > mined)
+						if (real.asks > 0 && sent > heard)
 							breaks('the wallet is asked again while one of the account’s waits');
 						if (real.asks > 0 && mined > then.clearedBy)
 							breaks('the wallet is asked again though one the flow never saw sent was mined');
-						if (here && real.asks === 0 && sent === mined && mined <= then.builtAt)
+						if (here && real.asks === 0 && sent === heard && mined <= then.builtAt)
 							breaks('a retry holds back though none waits and none was mined since');
 					} else if (event !== 'the flow’s ask goes unanswered' && real.asks > 0)
 						breaks('the wallet is asked by an event that is no ask');

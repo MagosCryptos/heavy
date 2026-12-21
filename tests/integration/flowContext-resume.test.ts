@@ -3,6 +3,7 @@ import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
+import { blockAt } from '../mocks/blocks.js';
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
@@ -62,6 +63,8 @@ beforeEach(() => {
 		waitForTransactionReceipt: mockWaitForReceipt
 	}));
 	vi.doMock('@wagmi/core', () => ({
+		getClient: () => undefined,
+		getBlock: async () => blockAt(1n),
 		// None of the account's transactions waits to be mined
 		getTransactionCount: async () => 0,
 		getTransactionReceipt: mockGetReceipt,

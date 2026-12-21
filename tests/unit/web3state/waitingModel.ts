@@ -6,15 +6,20 @@
 // leaves none of them. One can also be sent and mined between two counts: an
 // answer then shows the chain past all that had been shown sent, by more than
 // the app's own. Either way nothing says what changed, so everything is read
-// again, once. And a flow whose wallet gave no answer asks it again only when
-// none waits and the chain has mined no more than the flow knew sent.
+// again, once, and from a block that holds all that were shown mined. And a
+// flow whose wallet gave no answer asks it again only when none waits and the
+// chain has mined no more than the flow knew sent.
+//
+// An answer shows mined what the chain holds at the block it is asked at,
+// which is the last one the app heard of: one mined after that is not in what
+// the app reads, and is still to come as far as it can show.
 
 /** What can happen. Every count is made by a node that has everything, unless the event says which */
 export const EVENTS = [
 	'one is sent elsewhere',
 	'the oldest is mined',
+	'the oldest is mined, in a block the app has not heard of',
 	'a block passes',
-	'a block passes, for a node a block behind',
 	'a block passes, for a node with no mempool',
 	'a block passes, with the node down',
 	'one of the app’s own is mined',
@@ -25,30 +30,29 @@ export const EVENTS = [
 ] as const;
 export type Event = (typeof EVENTS)[number];
 
-export type Node = 'has everything' | 'a block behind' | 'no mempool' | 'down';
+export type Node = 'has everything' | 'no mempool' | 'down';
 
 export const nodeOf = (event: Event): Node =>
-	event === 'a block passes, for a node a block behind'
-		? 'a block behind'
-		: event === 'a block passes, for a node with no mempool'
-			? 'no mempool'
-			: event === 'a block passes, with the node down'
-				? 'down'
-				: 'has everything';
+	event === 'a block passes, for a node with no mempool'
+		? 'no mempool'
+		: event === 'a block passes, with the node down'
+			? 'down'
+			: 'has everything';
 
-/** The account's transactions, as the chain has them: how many it has sent, and how many of them are mined */
+/** The account's transactions, as the chain has them */
 export interface Truth {
+	/** How many it has sent */
 	sent: number;
+	/** How many of them are mined */
 	mined: number;
+	/** How many are mined in the blocks the app has heard of */
+	heard: number;
 }
 
 /** The two readings of a count, as `node` answers them */
-export function answers(truth: Truth, node: Node): { pending: number; latest: number } | null {
+export function answers(truth: Truth, node: Node): { pending: number; mined: number } | null {
 	if (node === 'down') return null;
-	return {
-		pending: node === 'no mempool' ? truth.mined : truth.sent,
-		latest: node === 'a block behind' ? truth.mined - 1 : truth.mined
-	};
+	return { pending: node === 'no mempool' ? truth.mined : truth.sent, mined: truth.heard };
 }
 
 export interface Standing {
@@ -77,6 +81,8 @@ export interface Seen {
 	counts: number;
 	/** How many times everything was read again, since nothing says what changed */
 	rounds: number;
+	/** Where it was: how many of the account's are mined at the block nothing read then may be from before */
+	from: number | null;
 	/** How many times the flow asked the wallet */
 	asks: number;
 }
@@ -92,11 +98,11 @@ export const waits = (shown: Shown) => sentShown(shown) - minedShown(shown);
 
 /** The chain as it stands, and nothing shown of it yet but by the first count */
 export function begins(truth: Truth): Standing {
-	const { pending, latest } = answers(truth, 'has everything')!;
+	const { pending, mined } = answers(truth, 'has everything')!;
 	return {
 		truth,
 		shownSent: [pending],
-		shownMined: [latest],
+		shownMined: [mined],
 		unread: [],
 		connected: true,
 		flow: 'none',
@@ -116,7 +122,7 @@ function counted(before: Standing, node: Node): Made {
 	const after: Standing = {
 		...before,
 		shownSent: [...before.shownSent, answer.pending],
-		shownMined: [...before.shownMined, answer.latest, ...before.unread],
+		shownMined: [...before.shownMined, answer.mined, ...before.unread],
 		unread: []
 	};
 	const landed = waits(before) > 0 && waits(after) === 0;
@@ -141,17 +147,18 @@ export function step(before: Standing, event: Event): Made {
 		case 'one is sent elsewhere':
 			return { after: { ...before, truth: { ...truth, sent: truth.sent + 1 } }, ...nothing };
 		case 'the oldest is mined':
-			return {
-				after: { ...before, truth: { ...truth, mined: Math.min(truth.sent, truth.mined + 1) } },
-				...nothing
-			};
+		case 'the oldest is mined, in a block the app has not heard of': {
+			const mined = Math.min(truth.sent, truth.mined + 1);
+			const heard = event === 'the oldest is mined' ? mined : truth.heard;
+			return { after: { ...before, truth: { ...truth, mined, heard } }, ...nothing };
+		}
 		case 'one of the app’s own is mined': {
 			// The one it sent last, so every one before it is mined too. All that is
 			// shown is read again after it, of whichever account
 			const all = truth.sent + 1;
 			const after: Standing = {
 				...before,
-				truth: { sent: all, mined: all },
+				truth: { sent: all, mined: all, heard: all },
 				unread: [...before.unread, all]
 			};
 			return before.connected ? counted(after, 'has everything') : { after, ...nothing, counts: 1 };
@@ -206,11 +213,14 @@ export function step(before: Standing, event: Event): Made {
 			const after = { ...before, connected: !before.connected, flow } as const;
 			return after.connected ? counted(after, 'has everything') : { after, ...nothing, counts: 1 };
 		}
-		default:
-			// A block: those waiting are counted again, for as long as some are
+		default: {
+			// A block, which the app hears of: those waiting are counted again,
+			// for as long as some are
+			const after = { ...before, truth: { ...truth, heard: truth.mined } };
 			return before.connected && waits(before) > 0
-				? counted(before, nodeOf(event))
-				: { after: before, ...nothing };
+				? counted(after, nodeOf(event))
+				: { after, ...nothing };
+		}
 	}
 }
 
@@ -221,17 +231,22 @@ export const found = ({ after, counts, rounds, asks }: Made): Seen => ({
 	heldBehind: after.flow === 'held' ? waits(after) : null,
 	counts,
 	rounds,
+	from: rounds > 0 ? minedShown(after) : null,
 	asks
 });
 
 /** What is found in a line, for the printed table and a failing cell */
-export const says = ({ count, flow, heldBehind, counts, rounds, asks }: Seen): string =>
+export const says = ({ count, flow, heldBehind, counts, rounds, from, asks }: Seen): string =>
 	[
 		`shows ${count}`,
 		...(flow === 'none'
 			? []
 			: [`the flow ${flow}${heldBehind === null ? '' : ` behind ${heldBehind}`}`]),
 		`counted ${['never', 'once', 'twice'][counts] ?? `${counts} times`}`,
-		...(rounds === 0 ? [] : [`everything read again${rounds === 1 ? '' : ` ${rounds} times`}`]),
+		...(rounds === 0
+			? []
+			: [
+					`everything read again${rounds === 1 ? '' : ` ${rounds} times`}, from a block that holds ${from} of them`
+				]),
 		...(asks === 0 ? [] : [`the wallet asked${asks === 1 ? '' : ` ${asks} times`}`])
 	].join(', ');

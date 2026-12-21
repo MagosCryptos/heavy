@@ -5,6 +5,7 @@ import type { StateMock } from '../mocks/stateMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DataTag } from '#lib/types/index.js';
+import { blockAt } from '../mocks/blocks.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -57,6 +58,8 @@ describe('flowContext retry', () => {
 		chainHas = { sent: 0, mined: 0 };
 		counting = Promise.resolve();
 		vi.doMock('@wagmi/core', () => ({
+			getClient: () => undefined,
+			getBlock: async () => blockAt(1n),
 			// None of the account's transactions waits to be mined, until a test says one does
 			getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) => {
 				await counting;

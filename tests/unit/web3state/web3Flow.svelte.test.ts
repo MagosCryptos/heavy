@@ -14,6 +14,7 @@ import {
 import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
 import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
 import { settled } from '../../mocks/settled.js';
+import { blockAt } from '../../mocks/blocks.js';
 
 // One flow with nothing of the app behind it: a signer the test holds, a
 // chain, a describer, and the block clock's beat by hand. What the layer is
@@ -32,8 +33,10 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	waitForTransactionReceipt: vi.fn()
 }));
 vi.mock('@wagmi/core', () => ({
+	getClient: () => undefined,
+	getBlock: async () => blockAt(1n),
 	getTransactionReceipt: vi.fn(),
-	getBlockNumber: vi.fn().mockResolvedValue(0n),
+	getBlockNumber: vi.fn().mockResolvedValue(1n),
 	simulateContract: vi.fn(),
 	writeContract: vi.fn(),
 	getBytecode: vi.fn(),

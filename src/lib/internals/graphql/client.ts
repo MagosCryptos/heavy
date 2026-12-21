@@ -49,8 +49,9 @@ export function subgraphBehind(error: unknown): boolean {
  * The query and its variables are the request: two readers that ask the same
  * within the block (the loans state object and the account page, for one
  * borrower) are answered by one. It names the block the app's last
- * transaction was mined in (the layer's floor, 0 with none), so an answer
- * from before that transaction is refused; an indexer that has not reached
+ * transaction was mined in, or that one it did not see mined was found to
+ * have landed by (the layer's floor, 0 with neither), so an answer from
+ * before that transaction is refused; an indexer that has not reached
  * the block is asked again by the layer for up to a block's time, which is
  * no outage: the subgraph is reported down only when it still has not by then.
  */

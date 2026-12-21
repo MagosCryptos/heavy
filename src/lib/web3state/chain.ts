@@ -29,6 +29,7 @@ import {
 	getBalance as sendGetBalance,
 	getBlock as sendGetBlock,
 	getClient,
+	getTransactionCount as sendGetTransactionCount,
 	readContract as sendReadContract,
 	readContracts as sendReadContracts,
 	simulateContract as sendSimulateContract,
@@ -48,7 +49,11 @@ import type {
 	ContractFunctionParameters,
 	Hex
 } from 'viem';
-import { getBalance as getBalanceOf, multicall } from 'viem/actions';
+import {
+	getBalance as getBalanceOf,
+	getTransactionCount as getTransactionCountOf,
+	multicall
+} from 'viem/actions';
 import { shareCalls, type CallOutcome } from './calls.js';
 import { config as settings } from './config.js';
 import { blockLeft, chainId as chainNow, pinFor, type Block, type Pin } from './position.js';
@@ -87,13 +92,13 @@ function onChain<Scope extends { chainId?: number }>(scope: Scope): Scope & { ch
 
 // The pin a call is made at; none for one that names its own block
 function pinOf(config: Config, scope: CallScope & { chainId: number }): Pin | null {
-	if (
-		scope.blockNumber !== undefined ||
-		scope.blockTag !== undefined ||
-		scope.blockHash !== undefined
-	)
-		return null;
-	const { chainId } = scope;
+	const { blockNumber, blockTag, blockHash, chainId } = scope;
+	const named = blockNumber !== undefined || blockTag !== undefined || blockHash !== undefined;
+	return named ? null : pinAt(config, chainId);
+}
+
+// The pin of the chain, its head asked for through `config` where it has to be
+function pinAt(config: Config, chainId: number): Pin {
 	return pinFor(chainId, async () => {
 		const head = await sendGetBlock(config, { chainId, blockTag: 'latest' } as Parameters<
 			typeof sendGetBlock
@@ -158,8 +163,9 @@ function multicallOf(config: Config, chainId: number) {
 // - `each alone`: a batch on a chain with no Multicall3, each of its calls a
 //   request of its own that names the hash (wagmi sends such a batch one
 //   call at a time itself, and drops the hash as it does);
-// - `at the number`: a balance with no client to read through, by wagmi's
-//   own read, which names a block by its number or a tag and drops a hash.
+// - `at the number`: a balance, or an account's count of transactions, with
+//   no client to read through, by wagmi's own read, which names a block by
+//   its number or a tag and drops a hash.
 type Route = 'merged' | 'alone' | 'each alone' | 'at the number';
 
 const GET_BLOCK_NUMBER = [
@@ -268,7 +274,7 @@ async function sendMerged(
 	throw elsewhere;
 }
 
-// A read, as one of the layer's four functions was asked for it
+// A read, as one of the layer's functions was asked for it
 type Read =
 	| { kind: 'call' | 'simulation'; chainId: number; call: ContractFunctionParameters & CallScope }
 	| {
@@ -278,7 +284,7 @@ type Read =
 			scope: CallScope;
 			contracts: readonly ContractFunctionParameters[];
 	  }
-	| { kind: 'balance'; chainId: number; address: Address };
+	| { kind: 'balance' | 'nonce'; chainId: number; address: Address };
 
 // What a read may name and still go out through Multicall3 with the tick's
 // other reads: its calls and its chain. Multicall3 is who makes the calls it
@@ -420,6 +426,18 @@ function routed(
 					)
 			};
 		}
+		case 'nonce': {
+			// No contract can say it, so no other call carries it
+			const { address } = read;
+			if (!client) {
+				return {
+					route: 'at the number',
+					send: (_at, block) =>
+						sendGetTransactionCount(config, { address, chainId, blockNumber: block.number })
+				};
+			}
+			return { route: 'alone', send: (at) => getTransactionCountOf(client, { address, ...at }) };
+		}
 		case 'simulation':
 			return {
 				route: 'alone',
@@ -431,28 +449,35 @@ function routed(
 	}
 }
 
-/**
- * Sends `read` at `pin`'s block by the route it takes there (`asAsked`, with
- * no pin: it names a block of its own), and again while the node that
- * answers does not hold that block yet, or does not count it part of the
- * chain yet. `failures` are what the calls of a batch failed with, which
- * fail one by one. A node that still says the block is not part of the chain
- * when the waits are over is believed: the block left the chain, the head is
- * asked for anew, and the read has failed with what the node said. A read
- * whose request was answered at another block is asked again as well, and has
- * failed when it still is. One whose request failed for a reason that is no
- * block (the RPC down, a rate limit) is not: it has failed, as it would have
- * on its own.
- */
+// Sends `read` at `pin`'s block, or `asAsked` with no pin: it names a block of its own
 async function sendAt<T>(
 	config: Config,
 	pin: Pin | null,
 	read: Read,
 	asAsked: () => Promise<T>,
+	failures?: (ended: T) => unknown[]
+): Promise<T> {
+	return pin ? sendAtBlock(config, await pin.block, read, failures) : asAsked();
+}
+
+/**
+ * Sends `read` at `block` by the route it takes there, and again while the
+ * node that answers does not hold that block yet, or does not count it part
+ * of the chain yet. `failures` are what the calls of a batch failed with,
+ * which fail one by one. A node that still says the block is not part of the
+ * chain when the waits are over is believed: the block left the chain, the
+ * head is asked for anew, and the read has failed with what the node said. A
+ * read whose request was answered at another block is asked again as well,
+ * and has failed when it still is. One whose request failed for a reason that
+ * is no block (the RPC down, a rate limit) is not: it has failed, as it would
+ * have on its own.
+ */
+async function sendAtBlock<T>(
+	config: Config,
+	block: Block,
+	read: Read,
 	failures: (ended: T) => unknown[] = () => []
 ): Promise<T> {
-	if (!pin) return asAsked();
-	const block = await pin.block;
 	const at: AtBlock = { blockHash: block.hash, requireCanonical: true };
 	const { send } = routed(config, read);
 	for (let waits = 0; ; waits++) {
@@ -619,6 +644,23 @@ export function getBalance<config extends Config>(
 		]
 	);
 	return answer!;
+}
+
+/**
+ * How many of `address`'s transactions the chain has mined, at the block the
+ * reads are made at, and that block: what the count of those still waiting
+ * goes by (waitingTransactions.ts), so that one is counted as mined once the
+ * reads hold what it did, and not before.
+ */
+export async function minedCount(
+	config: Config,
+	{ address, chainId }: { address: Address; chainId: number }
+): Promise<{ count: number; block: Block }> {
+	const block = await pinAt(config, chainId).block;
+	return {
+		count: await sendAtBlock<number>(config, block, { kind: 'nonce', chainId, address }),
+		block
+	};
 }
 
 /**

@@ -6,6 +6,7 @@ import { closeTroveRecipe } from '#lib/internals/recipes/closeTrove.js';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
 import { makeFlowContext } from '../../mocks/flowContext.js';
 import FlowContextHost from '../../mocks/FlowContextHost.svelte';
+import { blockAt } from '../../mocks/blocks.js';
 
 // The real flow context, which the host sets for what is mounted
 const flowContext = await makeFlowContext();
@@ -20,6 +21,8 @@ vi.mock('#lib/internals/web3/index.js', async (importOriginal) => ({
 // None of the account's transactions waits to be mined
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
+	getClient: () => undefined,
+	getBlock: async () => blockAt(1n),
 	getTransactionCount: async () => 0
 }));
 

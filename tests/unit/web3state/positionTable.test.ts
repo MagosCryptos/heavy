@@ -37,8 +37,17 @@ import {
 // position walked is loaded anew, over the mocked turn
 vi.resetModules();
 const { config, configure } = await import('#lib/web3state/config.js');
-const { askHeadAnew, blockLeft, floorOf, forgetPosition, headPushed, minedAt, minedFloor, pinFor } =
-	await import('#lib/web3state/position.js');
+const {
+	askHeadAnew,
+	blockLeft,
+	floorOf,
+	forgetPosition,
+	headPushed,
+	landedBy,
+	minedAt,
+	minedFloor,
+	pinFor
+} = await import('#lib/web3state/position.js');
 
 const BLOCK_TIME = config.blockTimeMs;
 const model = new PositionModel(BLOCK_TIME);
@@ -392,6 +401,24 @@ describe('the table of the block position', () => {
 			blockLeft(1, block('1a'));
 
 			expect(minedFloor(1)).toEqual(block('1a'));
+		});
+
+		// The count that finds them landed was made at a block learnt before it
+		// answered, which may have left the chain since
+		it('is moved by ones found landed as well, which move nothing the calls are made at', () => {
+			headPushed(block('2a'));
+			headPushed(block('2b'));
+
+			landedBy(1, block('2a'));
+
+			expect(minedFloor(1)).toEqual(block('2a'));
+			expect(floorOf(1)).toEqual(block('2b'));
+			expect(pinFor(1, () => Promise.reject(new Error('No head is asked for'))).known).toEqual(
+				block('2b')
+			);
+
+			landedBy(1, block('1a'));
+			expect(minedFloor(1)).toEqual(block('2a'));
 		});
 	});
 

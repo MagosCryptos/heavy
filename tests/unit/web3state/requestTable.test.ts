@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { chainMoved, sharedRequest } from '#lib/web3state/calls.js';
 import { config, configure } from '#lib/web3state/config.js';
 import { invalidate } from '#lib/web3state/invalidation.js';
-import { forgetPosition, minedAt } from '#lib/web3state/position.js';
+import { forgetPosition, landedBy, minedAt } from '#lib/web3state/position.js';
 import { blockAt } from '../../mocks/blocks.js';
 import {
 	ASKERS,
@@ -85,9 +85,15 @@ async function walk(
 	if (facts.askers === 'two at once') ask();
 	await vi.advanceTimersByTimeAsync(LATER);
 	if (facts.meanwhile === 'a later transaction is mined') mine(MINED_LATER);
+	if (facts.meanwhile === 'one sent from elsewhere is found to have landed') {
+		// As the count that finds it does
+		landedBy(1, blockAt(BigInt(MINED_LATER)));
+		mined = MINED_LATER;
+		void invalidate();
+	}
 	if (facts.meanwhile === 'the chain is changed') reading = 2;
 	if (facts.meanwhile === 'the chain is asked anew') chainMoved();
-	if (facts.meanwhile === 'a transaction lands that names no block') void invalidate();
+	if (facts.meanwhile === 'everything is read again, with no block named') void invalidate();
 	if (facts.askers === 'a second half a second later') ask();
 	// Two block times on: every request has ended, or is asked no more
 	await vi.advanceTimersByTimeAsync(2 * BLOCK_TIME + AGAIN);
