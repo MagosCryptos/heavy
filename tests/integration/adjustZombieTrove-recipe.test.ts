@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { zeroAddress } from 'viem';
 import { tellSending } from '../mocks/sending.js';
 import type { AdjustTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { succeeded } from '../mocks/wagmiAnswers.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH =
@@ -69,6 +71,9 @@ describe('AdjustTrove flow — zombie troves', () => {
 		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
+			// The add manager and the remove manager, who say whether the zapper
+			// may pay in: the trove names neither
+			readContracts: async () => succeeded([zeroAddress, [zeroAddress, zeroAddress]]),
 			writeContract: encodingWrite(mockWriteContract),
 			// The layer simulates every write first; these pass it through
 			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),

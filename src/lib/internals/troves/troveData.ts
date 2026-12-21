@@ -1,7 +1,7 @@
 // Trove data utilities
 // Fetch latest trove data including accrued interest from TroveManager
 
-import { readContract } from '#lib/web3state/index.js';
+import { readContract, readContracts } from '#lib/web3state/index.js';
 import { zeroAddress } from 'viem';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
@@ -174,14 +174,17 @@ export async function assertTroveOwner(
 	}
 }
 
+const isAddress = (one: Address, other: Address) => one.toLowerCase() === other.toLowerCase();
+
 /**
  * Whether a zapper may act as the payout side of a trove.
  *
  * Zapper calls that pay anything out (withdrawing collateral, borrowing,
  * closing, levering) require the zapper to be the trove's BorrowerOperations
- * receiver (BaseZapper._requireZapperIsReceiver). A zapper sets itself as
- * receiver on the troves it opens; a trove opened directly on
- * BorrowerOperations, by a Safe or a script for instance, has none.
+ * remove manager (AddRemoveManagers) and its receiver
+ * (BaseZapper._requireZapperIsReceiver). A zapper sets itself as both on the
+ * troves it opens; a trove opened directly on BorrowerOperations, by a Safe or
+ * a script for instance, has neither.
  */
 export async function isZapperTroveReceiver(
 	branchId: BranchId,
@@ -189,12 +192,40 @@ export async function isZapperTroveReceiver(
 	zapper: Address
 ): Promise<boolean> {
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	const [, receiver] = (await readContract(wagmiConfig, {
+	const [manager, receiver] = (await readContract(wagmiConfig, {
 		...borrowerOps,
 		functionName: 'removeManagerReceiverOf',
 		args: [troveId]
 	})) as readonly [Address, Address];
-	return receiver.toLowerCase() === zapper.toLowerCase();
+	return isAddress(manager, zapper) && isAddress(receiver, zapper);
+}
+
+/**
+ * Whether a zapper may add collateral to a trove, or repay it.
+ *
+ * BorrowerOperations takes that from anyone while the trove names no add
+ * manager. Once it names one, only that manager, the remove manager and the
+ * owner may (AddRemoveManagers._requireSenderIsOwnerOrAddManager), and a zapper
+ * is not the owner, whoever called it.
+ */
+export async function mayZapperPayIn(
+	branchId: BranchId,
+	troveId: bigint,
+	zapper: Address
+): Promise<boolean> {
+	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
+	const [addManager, [removeManager]] = await readContracts(wagmiConfig, {
+		allowFailure: false,
+		contracts: [
+			{ ...borrowerOps, functionName: 'addManagerOf', args: [troveId] },
+			{ ...borrowerOps, functionName: 'removeManagerReceiverOf', args: [troveId] }
+		]
+	});
+	return (
+		isAddress(addManager, zeroAddress) ||
+		isAddress(addManager, zapper) ||
+		isAddress(removeManager, zapper)
+	);
 }
 
 export const NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE =
@@ -205,3 +236,6 @@ export const NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE =
 
 export const NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE =
 	"this loan wasn't opened through the app's ETH zapper, so adding ETH and borrowing can't happen in one transaction. Add the ETH first, then borrow in a second change";
+
+export const ZAPPER_MAY_NOT_PAY_IN_MESSAGE =
+	'this loan takes collateral only from its owner and the add manager it names, and the app adds ETH through its zapper, which is neither. Repaying BOLD on its own still works. To add ETH here, take that manager off the loan first';

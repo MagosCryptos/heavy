@@ -28,9 +28,10 @@ export function getLeverageZapper(branchId: BranchId) {
 
 /**
  * Whether the branch's leverage zapper can lever, or close from collateral,
- * this trove. All three pay out through the zapper, which the contract only
- * allows when the zapper is the trove's receiver: true for every trove a
- * zapper opened, whether or not the subgraph flags it mightBeLeveraged.
+ * this trove. All three pay out through the zapper, which the contracts only
+ * allow when the zapper is the trove's remove manager and receiver: true for
+ * every trove a zapper opened, whether or not the subgraph flags it
+ * mightBeLeveraged.
  */
 export async function isLeverageZapperReceiver(
 	branchId: BranchId,

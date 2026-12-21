@@ -1,28 +1,38 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi, afterEach, type Mock } from 'vitest';
 import { aBlockLater } from '#lib/web3state/testing.svelte.js';
+import { succeeded } from '../../../mocks/wagmiAnswers.js';
 
 const OWNER = '0x1111111111111111111111111111111111111111' as const;
 const ZERO = '0x0000000000000000000000000000000000000000' as const;
+const OTHER = '0x2222222222222222222222222222222222222222' as const;
+const ZAPPER = '0xLeverageWETHZapper0' as const;
 const TROVE_ID = '12345';
 const SYMBOLS = ['ETH', 'WSTETH', 'RETH'];
 
-let mockReadContract: ReturnType<typeof vi.fn>;
-
-// The trove's BorrowerOperations-level (manager, receiver)
-function stubReads(receiver: string) {
-	mockReadContract.mockImplementation(
-		(_config: unknown, { functionName }: { functionName: string }) => {
-			switch (functionName) {
-				case 'ownerOf':
-					return Promise.resolve(OWNER);
-				case 'removeManagerReceiverOf':
-					return Promise.resolve([receiver, receiver]);
-				default:
-					return Promise.resolve(0n);
-			}
-		}
-	);
+interface Call {
+	functionName: string;
 }
+
+let mockReadContract: Mock<(config: unknown, call: Call) => Promise<unknown>>;
+
+// The managers and the receiver a trove names on BorrowerOperations
+function stubManagers({ add = ZERO, remove = ZERO, receiver = ZERO }: Record<string, string>) {
+	mockReadContract.mockImplementation(async (_config: unknown, { functionName }: Call) => {
+		switch (functionName) {
+			case 'ownerOf':
+				return OWNER;
+			case 'addManagerOf':
+				return add;
+			case 'removeManagerReceiverOf':
+				return [remove, receiver];
+			default:
+				return 0n;
+		}
+	});
+}
+
+// A trove whose zapper, or whoever `receiver` is, named itself as all three
+const stubReads = (receiver: string) => stubManagers({ add: receiver, remove: receiver, receiver });
 
 describe('zapper receiver checks', () => {
 	beforeEach(() => {
@@ -31,6 +41,8 @@ describe('zapper receiver checks', () => {
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
+			readContracts: async (config: unknown, { contracts }: { contracts: Call[] }) =>
+				succeeded(await Promise.all(contracts.map((call) => mockReadContract(config, call)))),
 			writeContract: vi.fn(),
 			simulateContract: vi.fn(),
 			getBlockNumber: vi.fn(),
@@ -105,6 +117,50 @@ describe('zapper receiver checks', () => {
 			const { isZapperTroveReceiver } = await import('#lib/internals/troves/troveData.js');
 
 			await expect(isZapperTroveReceiver(0, 1n, '0xLeverageWETHZapper0')).resolves.toBe(false);
+		});
+
+		// BorrowerOperations pays out to its remove manager's call alone, so a
+		// zapper that is only the receiver is refused (NotOwnerNorRemoveManager)
+		it.each([
+			[OTHER, ZAPPER],
+			[ZAPPER, OTHER]
+		])('is false with %s as remove manager and %s as receiver', async (remove, receiver) => {
+			stubManagers({ remove, receiver });
+			const { isZapperTroveReceiver } = await import('#lib/internals/troves/troveData.js');
+
+			await expect(isZapperTroveReceiver(0, 1n, ZAPPER)).resolves.toBe(false);
+		});
+	});
+
+	// AddRemoveManagers._requireSenderIsOwnerOrAddManager, asked of mainnet for
+	// each pair (a zapper's deposit simulated by the owner, 2026-12-21)
+	describe('mayZapperPayIn', () => {
+		it.each([
+			['nobody', 'nobody', true],
+			['nobody', 'the zapper', true],
+			['nobody', 'another', true],
+			['the zapper', 'nobody', true],
+			['the zapper', 'the zapper', true],
+			['the zapper', 'another', true],
+			['another', 'nobody', false],
+			['another', 'the zapper', true],
+			['another', 'another', false]
+		] as const)('with %s to add and %s to remove: %s', async (add, remove, may) => {
+			const named = { nobody: ZERO, 'the zapper': ZAPPER.toUpperCase(), another: OTHER };
+			// Whoever is paid what comes out has no say in what goes in
+			const receiver = remove === 'the zapper' ? OTHER : ZAPPER;
+			stubManagers({ add: named[add], remove: named[remove], receiver });
+			const { mayZapperPayIn } = await import('#lib/internals/troves/troveData.js');
+
+			await expect(mayZapperPayIn(0, 12345n, ZAPPER)).resolves.toBe(may);
+			expect(mockReadContract).toHaveBeenCalledWith(
+				{},
+				expect.objectContaining({
+					address: '0xBorrowerOperations0',
+					functionName: 'addManagerOf',
+					args: [12345n]
+				})
+			);
 		});
 	});
 

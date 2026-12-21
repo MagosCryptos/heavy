@@ -7,7 +7,9 @@ import {
 	getLatestTroveData,
 	getTroveIsZombie,
 	isZapperTroveReceiver,
-	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
+	mayZapperPayIn,
+	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE,
+	ZAPPER_MAY_NOT_PAY_IN_MESSAGE
 } from '#lib/internals/troves/troveData.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { defineRecipe } from './defineRecipe.js';
@@ -29,8 +31,10 @@ import { loanLink } from './links.js';
  * is for troves it opened. A trove opened directly on BorrowerOperations gets
  * such a change from BorrowerOperations instead, and its collateral comes
  * back as WETH. Adding ETH while borrowing can't be done that way: the
- * contract would pull WETH, not ETH. A repayment with no collateral moved goes
- * to BorrowerOperations for every trove.
+ * contract would pull WETH, not ETH. Neither can adding ETH alone, or beside a
+ * repayment, where the trove names an add manager that is not the zapper. A
+ * repayment with no collateral moved goes to BorrowerOperations for every
+ * trove.
  */
 async function routesThroughZapper(request: AdjustTroveRequest): Promise<boolean> {
 	if (!isWethBranch(request.branchId)) return false;
@@ -41,13 +45,15 @@ async function routesThroughZapper(request: AdjustTroveRequest): Promise<boolean
 	// Through the zapper it took an approval first, one transaction more.
 	if (request.collateralChange === 0n && request.debtChange < 0n) return false;
 
+	const troveId = BigInt(request.troveId);
+	const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper').address;
 	const paysOut = request.collateralChange < 0n || request.debtChange > 0n;
-	if (!paysOut) return true;
-
-	const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
-	if (await isZapperTroveReceiver(request.branchId, BigInt(request.troveId), zapper.address)) {
-		return true;
+	if (!paysOut) {
+		if (await mayZapperPayIn(request.branchId, troveId, zapper)) return true;
+		throw new Error(ZAPPER_MAY_NOT_PAY_IN_MESSAGE);
 	}
+
+	if (await isZapperTroveReceiver(request.branchId, troveId, zapper)) return true;
 	if (request.collateralChange > 0n) {
 		throw new Error(NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE);
 	}

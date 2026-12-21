@@ -14,6 +14,7 @@ const MOCK_TROVE_ID = '12345';
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockIsZapperTroveReceiver: ReturnType<typeof vi.fn>;
+let mockMayZapperPayIn: ReturnType<typeof vi.fn>;
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 
 describe('AdjustTrove Flow Integration', () => {
@@ -25,13 +26,15 @@ describe('AdjustTrove Flow Integration', () => {
 		mockReadContract = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 		mockIsZapperTroveReceiver = vi.fn().mockResolvedValue(true);
+		mockMayZapperPayIn = vi.fn().mockResolvedValue(true);
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
 		vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
-			// The ETH zapper is the receiver of the troves it opened
-			isZapperTroveReceiver: mockIsZapperTroveReceiver
+			// The ETH zapper is the managers and the receiver of the troves it opened
+			isZapperTroveReceiver: mockIsZapperTroveReceiver,
+			mayZapperPayIn: mockMayZapperPayIn
 		}));
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
@@ -610,9 +613,54 @@ describe('AdjustTrove Flow Integration', () => {
 				await steps[steps.length - 1]!.send();
 
 				expect(mockIsZapperTroveReceiver).not.toHaveBeenCalled();
+				expect(mockMayZapperPayIn).toHaveBeenCalledWith(
+					0,
+					BigInt(MOCK_TROVE_ID),
+					contractAddress('LeverageWETHZapper', 0)
+				);
 				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe(
 					contractAddress('LeverageWETHZapper', 0)
 				);
+			});
+
+			// Once a trove names an add manager, BorrowerOperations takes a deposit
+			// from it, the remove manager and the owner alone. The deposit was built
+			// all the same: with a repayment beside it the approval was mined and paid
+			// for first, and then the owner was told only the owner can do this
+			it.each([
+				['a deposit', 0n],
+				['a deposit beside a repayment', -(500n * 10n ** 18n)]
+			])(
+				'refuses %s the zapper may not make, before anything is sent',
+				async (_label, debtChange) => {
+					mockMayZapperPayIn.mockResolvedValue(false);
+					const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
+					const { describeFlowStartError } = await import('#lib/internals/recipes/startError.js');
+
+					const refused = await getAdjustTroveSteps({
+						...base,
+						collateralChange: 10n ** 18n,
+						debtChange
+					}).then(
+						() => null,
+						(error: unknown) => error
+					);
+
+					expect(describeFlowStartError(refused)).toMatch(
+						/^This loan takes collateral only from its owner and the add manager it names.*take that manager off the loan first\.$/
+					);
+					expect(mockWriteContract).not.toHaveBeenCalled();
+				}
+			);
+
+			it('repays without asking who may pay in: the owner calls BorrowerOperations', async () => {
+				mockMayZapperPayIn.mockResolvedValue(false);
+				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
+
+				const steps = await getAdjustTroveSteps({ ...base, debtChange: -(500n * 10n ** 18n) });
+
+				expect(steps.map((step) => step.id)).toEqual(['adjustTrove']);
+				expect(mockMayZapperPayIn).not.toHaveBeenCalled();
 			});
 		});
 

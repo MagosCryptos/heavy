@@ -15,7 +15,8 @@ import {
 	TROVE_NOT_OWNED_MESSAGE,
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE,
 	NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE,
-	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
+	NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE,
+	ZAPPER_MAY_NOT_PAY_IN_MESSAGE
 } from '#lib/internals/troves/troveData.js';
 import { describeTxError } from './errors.js';
 import { USER_PROXY_MISMATCH_MESSAGE } from '#lib/internals/governance/userProxy.js';
@@ -42,7 +43,8 @@ export function describeFlowStartError(error: unknown): string {
 	if (
 		error.message === NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE ||
 		error.message === NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE ||
-		error.message === NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE
+		error.message === NOT_ZAPPER_RECEIVER_ADD_AND_BORROW_MESSAGE ||
+		error.message === ZAPPER_MAY_NOT_PAY_IN_MESSAGE
 	) {
 		return `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.`;
 	}
