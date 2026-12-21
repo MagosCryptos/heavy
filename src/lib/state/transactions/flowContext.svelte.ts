@@ -57,8 +57,6 @@ export class FlowContext {
 	// and then prompt for a transaction the user walked away from
 	#starts = 0;
 
-	/** Whether the modal is up */
-	isOpen = $state(false);
 	/** What the user confirms before step 1, when the flow was started with a review */
 	review = $state.raw<TxReviewItem[]>();
 	successMessage = $state<string>();
@@ -78,7 +76,7 @@ export class FlowContext {
 		});
 	}
 
-	/** The flow on screen, if one is */
+	/** The flow on screen: the modal is up for as long as there is one */
 	get flow(): Web3Flow | null {
 		return this.#flow;
 	}
@@ -118,7 +116,6 @@ export class FlowContext {
 		this.successMessage = recipe.getSuccessMessage(request);
 		this.backLink = recipe.getBackLink?.(request);
 		this.successLink = recipe.getSuccessLink?.(request);
-		this.isOpen = true;
 
 		return flow.run();
 	}
@@ -134,32 +131,15 @@ export class FlowContext {
 	}
 
 	/**
-	 * Close the modal. A flow that is still running is stopped, not just
-	 * hidden: no further step prompts the wallet after the user closes it. (A
-	 * transaction already sent can't be recalled.) That includes a flow
-	 * waiting on a Safe proposal, which stays in the Safe to execute once
-	 * signed. A finished flow, success or error, is only hidden.
+	 * Close the modal and let go of the flow. One still running is stopped: no
+	 * further step prompts the wallet after the user closes it. (A transaction
+	 * already sent can't be recalled.) That includes a flow waiting on a Safe
+	 * proposal, which stays in the Safe to execute once signed.
 	 */
-	close(): void {
-		this.isOpen = false;
-		const status = this.#flow?.status;
-		if (this.#flow && status !== 'success' && status !== 'error') this.#forget();
-	}
-
-	/** Close the modal and let go of the flow */
 	dismiss(): void {
-		this.isOpen = false;
-		this.#forget();
-	}
-
-	#forget() {
 		this.#flow?.stop();
 		this.#starts++;
 		this.#flow = null;
-		this.review = undefined;
-		this.successMessage = undefined;
-		this.backLink = undefined;
-		this.successLink = undefined;
 	}
 }
 

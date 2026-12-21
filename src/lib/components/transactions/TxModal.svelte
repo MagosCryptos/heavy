@@ -10,7 +10,6 @@
 
 	// Reactive bindings to transaction context
 	const flow = $derived(flowContext.flow);
-	const isOpen = $derived(flowContext.isOpen);
 	const isComplete = $derived(flow?.status === 'success');
 	const hasError = $derived(flow?.status === 'error');
 	// What it sent may be mined yet: the wait for it failed, or the wallet
@@ -38,17 +37,13 @@
 		return isQueued && flow && proposal ? getSafeTxUrl(flow.account, proposal) : null;
 	});
 
-	function handleClose() {
-		if (isComplete || hasError) {
-			flowContext.dismiss();
-		} else {
-			flowContext.close();
-		}
+	function close() {
+		flowContext.dismiss();
 	}
 
 	function follow(link: RecipeLink | undefined) {
 		if (link) goto(resolve(link.path) + (link.search ?? ''));
-		flowContext.dismiss();
+		close();
 	}
 
 	// Leaving while the wallet is asked, or before what it sent is mined, loses
@@ -69,11 +64,11 @@
 
 <svelte:window onbeforeunload={warnBeforeLeaving} />
 
-{#if isOpen && flow}
+{#if flow}
 	<Modal
-		open={isOpen}
+		open
 		title={flow.label}
-		onclose={handleClose}
+		onclose={close}
 		dismissible={isComplete ||
 			(hasError && !isUnconfirmed) ||
 			isQueued ||
@@ -169,11 +164,11 @@
 							{flowContext.successLink.label}
 						</Button>
 					{/if}
-					<Button variant="secondary" onclick={() => flowContext.dismiss()}>Close</Button>
+					<Button variant="secondary" onclick={close}>Close</Button>
 				{:else if hasError}
 					{#if flow.spent}
 						<!-- The form behind the modal keeps its inputs and takes a fresh quote -->
-						<Button variant="primary" onclick={() => flowContext.dismiss()}>Start again</Button>
+						<Button variant="primary" onclick={close}>Start again</Button>
 					{:else}
 						<Button variant="primary" onclick={handleRetry}>Retry</Button>
 					{/if}
@@ -182,20 +177,20 @@
 							{flowContext.backLink.label}
 						</Button>
 					{:else if !flow.spent}
-						<Button variant="secondary" onclick={() => flowContext.dismiss()}>Close</Button>
+						<Button variant="secondary" onclick={close}>Close</Button>
 					{/if}
 				{:else if isHeld}
 					<Button variant="secondary" onclick={() => flowContext.confirm()}>Send anyway</Button>
-					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
+					<Button variant="secondary" onclick={close}>Cancel</Button>
 				{:else if isReview}
 					<Button variant="primary" onclick={() => flowContext.confirm()}>Confirm</Button>
-					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
+					<Button variant="secondary" onclick={close}>Cancel</Button>
 				{:else if isQueued}
-					<Button variant="secondary" onclick={handleClose}>Close</Button>
+					<Button variant="secondary" onclick={close}>Close</Button>
 				{:else if isChecking}
-					<Button variant="secondary" onclick={handleClose}>Cancel</Button>
+					<Button variant="secondary" onclick={close}>Cancel</Button>
 				{:else}
-					<Button variant="secondary" onclick={handleClose} disabled>Cancel</Button>
+					<Button variant="secondary" onclick={close} disabled>Cancel</Button>
 				{/if}
 			</div>
 		</div>

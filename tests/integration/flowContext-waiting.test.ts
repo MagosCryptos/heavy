@@ -128,7 +128,6 @@ describe('flowContext with transactions waiting to be mined', () => {
 		expect(getTransactionCount.mock.calls.every(([, asked]) => asked.address === ACCOUNT)).toBe(
 			true
 		);
-		expect(flowContext.isOpen).toBe(true);
 		expect(flowContext.flow?.waiting).toBe(1);
 		expect(flowContext.flow?.inFlight === true).toBe(false);
 		expect(send).not.toHaveBeenCalled();
@@ -233,7 +232,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		const flowContext = await importContext();
 		const { send, started } = await startHeld(flowContext);
 
-		flowContext.close();
+		flowContext.dismiss();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();

@@ -320,7 +320,6 @@ describe('flowContext retry', () => {
 			await new Promise((resolve) => setTimeout(resolve, 0));
 
 			expect(flowContext.flow).toBeNull();
-			expect(flowContext.isOpen).toBe(false);
 			expect(send).toHaveBeenCalledTimes(1);
 		});
 

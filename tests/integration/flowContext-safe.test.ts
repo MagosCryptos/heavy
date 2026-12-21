@@ -252,7 +252,6 @@ describe('flowContext Safe/multisig support', () => {
 
 		expect(send).not.toHaveBeenCalled();
 		expect(flowContext.flow).toBeNull();
-		expect(flowContext.isOpen).toBe(false);
 	});
 
 	// The Transaction Service's answer used to be trusted as is: any

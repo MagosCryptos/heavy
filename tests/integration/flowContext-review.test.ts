@@ -76,7 +76,7 @@ describe('flowContext review before signing', () => {
 		const flowContext = await importContext();
 		const { send, started } = await startReviewed(flowContext);
 
-		expect(flowContext.isOpen).toBe(true);
+		expect(flowContext.flow?.status).toBe('review');
 		expect(flowContext.review).toEqual(review);
 		expect(send).not.toHaveBeenCalled();
 
@@ -91,7 +91,7 @@ describe('flowContext review before signing', () => {
 		const flowContext = await importContext();
 		const { send, started } = await startReviewed(flowContext);
 
-		flowContext.close();
+		flowContext.dismiss();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();

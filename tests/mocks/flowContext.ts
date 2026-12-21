@@ -53,5 +53,5 @@ export async function makeFlowContext() {
 export function standInFlowContext<Start = () => Promise<boolean>>(
 	start: Start = (async () => false) as Start
 ) {
-	return { start, isOpen: false, flow: null };
+	return { start, flow: null };
 }

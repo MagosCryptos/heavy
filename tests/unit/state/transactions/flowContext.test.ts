@@ -46,35 +46,6 @@ describe('flowContext', () => {
 		flowContext.dismiss();
 	});
 
-	describe('initialization', () => {
-		it('starts with closed modal and no flow', () => {
-			expect(flowContext.isOpen).toBe(false);
-			expect(flowContext.flow).toBe(null);
-			expect(flowContext.flow?.currentStep ?? null).toBe(null);
-			expect(flowContext.flow?.status === 'success').toBe(false);
-			expect(flowContext.flow?.status === 'error').toBe(false);
-		});
-	});
-
-	describe('modal control', () => {
-		it('close() sets isOpen to false', () => {
-			// Manually set isOpen to true for testing
-			flowContext.isOpen = true;
-			expect(flowContext.isOpen).toBe(true);
-
-			flowContext.close();
-			expect(flowContext.isOpen).toBe(false);
-		});
-
-		it('dismiss() closes modal and clears flow', () => {
-			flowContext.isOpen = true;
-			flowContext.dismiss();
-
-			expect(flowContext.isOpen).toBe(false);
-			expect(flowContext.flow).toBe(null);
-		});
-	});
-
 	describe('startFlow', () => {
 		// Sped up or cancelled in the wallet before the read RPC heard of it, a
 		// transaction is found by what the wallet's own node says of it
@@ -124,8 +95,6 @@ describe('flowContext', () => {
 			// Give it a moment to initialize
 			await new Promise((resolve) => setTimeout(resolve, 10));
 
-			expect(flowContext.isOpen).toBe(true);
-			expect(flowContext.flow).not.toBe(null);
 			expect(flowContext.flow?.label).toBe('Test Flow');
 			expect(flowContext.flow?.steps).toHaveLength(1);
 
@@ -201,7 +170,6 @@ describe('flowContext', () => {
 			slow.settle();
 			await expect(slowPromise).resolves.toBe(false);
 
-			expect(flowContext.isOpen).toBe(false);
 			expect(flowContext.flow).toBe(null);
 			expect(slow.send).not.toHaveBeenCalled();
 		});

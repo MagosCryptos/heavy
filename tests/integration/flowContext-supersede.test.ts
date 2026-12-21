@@ -258,7 +258,6 @@ describe('flowContext: a superseded run', () => {
 
 			expect(await starting).toBe(false);
 			expect(flowContext.flow).toBeNull();
-			expect(flowContext.isOpen).toBe(false);
 			expect(send).not.toHaveBeenCalled();
 		});
 

@@ -223,7 +223,7 @@ describe('TxModal while a flow is running', () => {
 		flushSync();
 
 		expect(waitForSafe.mock.calls[0]![1]?.aborted).toBe(true);
-		expect(flowContext.isOpen).toBe(false);
+		expect(flowContext.flow).toBeNull();
 		expect(target.querySelector('[role="dialog"]')).toBeNull();
 	});
 });
@@ -247,7 +247,6 @@ describe('TxModal dismissal', () => {
 		target.querySelector<HTMLElement>('.modal-backdrop')?.click();
 		flushSync();
 
-		expect(flowContext.isOpen).toBe(true);
 		expect(flowContext.flow).not.toBeNull();
 		expect(target.querySelector('.modal-backdrop')).toBeTruthy();
 		expect(target.querySelector('.close-button')).toBeNull();
@@ -287,7 +286,6 @@ describe('TxModal dismissal', () => {
 		pressEscape();
 		flushSync();
 
-		expect(flowContext.isOpen).toBe(false);
 		expect(flowContext.flow).toBeNull();
 	});
 
@@ -303,7 +301,7 @@ describe('TxModal dismissal', () => {
 		pressEscape();
 		flushSync();
 
-		expect(flowContext.isOpen).toBe(false);
+		expect(flowContext.flow).toBeNull();
 		expect(send).not.toHaveBeenCalled();
 	});
 });
@@ -430,7 +428,6 @@ describe('TxModal after a step built from a quote reverts', () => {
 		button(target, 'Start again')!.click();
 		flushSync();
 
-		expect(flowContext.isOpen).toBe(false);
 		expect(flowContext.flow).toBeNull();
 	});
 
@@ -497,7 +494,7 @@ describe('TxModal while the account has transactions waiting to be mined', () =>
 		const second = await startHeld(1);
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		flushSync();
-		expect(flowContext.isOpen).toBe(false);
+		expect(flowContext.flow).toBeNull();
 		expect(second.send).not.toHaveBeenCalled();
 	});
 });
@@ -548,7 +545,7 @@ describe('TxModal while a Retry counts the account’s transactions', () => {
 		const second = await retried();
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 		await second.lands();
-		expect(flowContext.isOpen).toBe(false);
+		expect(flowContext.flow).toBeNull();
 		expect(second.send).toHaveBeenCalledTimes(1);
 	});
 });
