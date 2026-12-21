@@ -1,8 +1,8 @@
 // RPC health indicator state object. A failed getBlockNumber check flips isDown and a
 // successful one clears it (upstream rpc-indicator parity, every 10s), but the
 // app's own reads say most of what the check would: one that came back clears
-// isDown and spares the check, and one that could not reach the RPC asks for
-// a check at once (web3/rpcStatus.ts)
+// isDown and spares the check, and one that could not reach the RPC, or that it
+// refused, asks for a check at once (web3/rpcStatus.ts)
 
 import { getBlockNumber } from '@wagmi/core';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
@@ -14,7 +14,7 @@ import {
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { everyBlock } from '#lib/web3state/index.js';
 
-// A request that fails to reach the RPC asks for a check, but not when one has
+// A request the RPC leaves unanswered asks for a check, but not when one has
 // just run: an outage fails every read, and each would ask
 const CHECK_SPACING_MS = 5000;
 

@@ -130,6 +130,7 @@ describe('a stored RPC override', () => {
 
 describe('readTransport: what the RPC status hears', () => {
 	afterEach(() => {
+		vi.useRealTimers();
 		vi.unstubAllGlobals();
 		vi.doUnmock('#lib/internals/web3/env.js');
 		vi.doUnmock('#lib/utils/timing.js');
@@ -195,6 +196,52 @@ describe('readTransport: what the RPC status hears', () => {
 
 		expect(failed).toHaveBeenCalledTimes(1);
 		expect(answered).not.toHaveBeenCalled();
+	});
+
+	const refusal = (status: number, code: number) =>
+		vi.fn(
+			async () =>
+				new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, error: { code, message: 'no' } }), {
+					status,
+					headers: { 'content-type': 'application/json' }
+				})
+		);
+
+	async function hearsOf(fetched: ReturnType<typeof refusal>) {
+		vi.stubGlobal('fetch', fetched);
+		vi.useFakeTimers();
+		const { answered, failed, stop } = hears();
+		const refused = expect(
+			readTransport()({ chain, retryCount: 0 }).request({ method: 'eth_blockNumber' })
+		).rejects.toThrow();
+		// viem asks again after a pause where it takes the error for a rate limit
+		await vi.runAllTimersAsync();
+		await refused;
+		stop();
+		return { answered: answered.mock.calls.length, failed: failed.mock.calls.length };
+	}
+
+	// A provider refuses in the words of an answer: a JSON-RPC error, under an
+	// HTTP error status or with a rate limit's code. Taken for one, it cleared the
+	// banner that offers another RPC while every read was refused
+	it.each([
+		['a rate limit', 429, -32005],
+		['a rate limit in the HTTP status’s own number', 429, 429],
+		['a key it does not take', 401, -32000],
+		['no backend to ask', 503, -32603],
+		['a rate limit with HTTP 200', 200, -32005],
+		['a rate limit with HTTP 200, by QuickNode’s code', 200, -32007],
+		['a rate limit with HTTP 200, by HTTP’s number', 200, 429]
+	])('hears %s as no answer (HTTP %i, code %i)', async (_label, status, code) => {
+		expect(await hearsOf(refusal(status, code))).toEqual({ answered: 0, failed: 1 });
+	});
+
+	it.each([
+		['a revert', 3],
+		['a parameter it does not take', -32602],
+		['a block it does not have', -32000]
+	])('hears %s as an answer (code %i)', async (_label, code) => {
+		expect(await hearsOf(refusal(200, code))).toEqual({ answered: 1, failed: 0 });
 	});
 
 	it('hears them with no fallback configured as well', async () => {
