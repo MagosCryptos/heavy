@@ -44,6 +44,27 @@ describe('legacy addresses', () => {
 		});
 	});
 
+	// constants.ts has neither, and a close is sent to one and an owner read from
+	// the other. The deployment's own record names each, in the branches' order
+	it("match upstream's record of the deployment, for the contracts its frontend doesn't name", () => {
+		const { transactions } = JSON.parse(
+			readFileSync(
+				'submodules/bold/contracts/broadcast/DeployLiquity2.s.sol/1/run-1737625330.json',
+				'utf8'
+			)
+		) as { transactions: { contractName: string | null; contractAddress: string }[] };
+		const deployed = (name: string) =>
+			transactions.filter((t) => t.contractName === name).map((t) => t.contractAddress);
+
+		// The record of that deployment: the contracts the other test compares
+		expect(LEGACY.BRANCHES.map((b) => b.STABILITY_POOL)).toEqual(deployed('StabilityPool'));
+		expect(LEGACY.BRANCHES.map((b) => b.BORROWER_OPERATIONS)).toEqual(
+			deployed('BorrowerOperations')
+		);
+		expect(LEGACY.BRANCHES.map((b) => b.TROVE_NFT)).toEqual(deployed('TroveNFT'));
+		expect(LEGACY.BRANCHES.map((b) => b.OTHER_ZAPPERS)).toEqual([deployed('WETHZapper'), [], []]);
+	});
+
 	it("match upstream's legacy initiatives", () => {
 		const snapshot = JSON.parse(
 			readFileSync(`${UPSTREAM}/public/initiatives-snapshot-1.json`, 'utf8')
