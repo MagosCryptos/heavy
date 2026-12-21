@@ -181,7 +181,6 @@ export interface PoolStats {
 
 // Batch delegation types
 export interface Delegate {
-	id: string;
 	address: Address;
 	name: string;
 	interestRate: bigint;

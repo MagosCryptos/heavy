@@ -54,7 +54,9 @@
 		}
 	});
 	const loadedDelegates = $derived(delegateData.current ?? []);
-	const isLoadingDelegates = $derived(delegateData.loading);
+	// The first read alone: the figures are read again each block, and what is
+	// shown stays while they are
+	const isLoadingDelegates = $derived(delegateData.loading && delegateData.updatedAt === null);
 
 	// A pasted address that isn't one of the known delegates is looked up on
 	// its own.
@@ -75,7 +77,7 @@
 		}
 	});
 	const customDelegate = $derived(customLookup.current);
-	const isLoadingCustom = $derived(customLookup.loading);
+	const isLoadingCustom = $derived(customLookup.loading && customLookup.updatedAt === null);
 
 	function handleSelect(delegate: Delegate) {
 		onSelectDelegate(delegate);
@@ -106,14 +108,14 @@
 		<h3 class="section-title">Available Delegates</h3>
 
 		<div class="delegates-list">
-			{#if customDelegate && isSearchingAddress}
+			{#if customDelegate}
 				<div class="custom-delegate-section">
 					<span class="section-label">Custom Delegate</span>
 					<DelegateBox delegate={customDelegate} onSelect={handleSelect} selectLabel="Choose" />
 				</div>
-			{/if}
-
-			{#if isLoadingCustom && isSearchingAddress}
+			{:else if customLookup.error}
+				<div class="error-state">Couldn't check this address. Trying again…</div>
+			{:else if isLoadingCustom}
 				<div class="loading-state">Loading custom delegate...</div>
 			{/if}
 
@@ -121,10 +123,13 @@
 				<div class="loading-state">Loading delegates...</div>
 			{:else if delegates.knownDelegatesError}
 				<div class="error-state">Error loading delegates</div>
-			{:else if filteredKnownDelegates.length === 0 && searchValue.trim() && !customDelegate}
-				<div class="empty-state">
-					No delegates found matching "{searchValue}"
-				</div>
+			{:else if filteredKnownDelegates.length === 0 && searchValue.trim()}
+				<!-- An address is none once the chain has said so, and not before -->
+				{#if !customDelegate && !customLookup.error && !isLoadingCustom}
+					<div class="empty-state">
+						No delegates found matching "{searchValue}"
+					</div>
+				{/if}
 			{:else}
 				{#each filteredKnownDelegates as { groupName, groupUrl, strategy } (strategy.address)}
 					{const delegate = $derived(getDelegateForStrategy(strategy.address))}

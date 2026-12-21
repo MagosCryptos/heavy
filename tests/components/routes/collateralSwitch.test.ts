@@ -25,7 +25,6 @@ const DELEGATE_ADDRESS = '0x2222222222222222222222222222222222222222' as const;
 const E18 = 10n ** 18n;
 
 const delegate: Delegate = {
-	id: 'steady',
 	address: DELEGATE_ADDRESS,
 	name: 'Steady',
 	interestRate: 50_000000000000000n, // 5%

@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+const WAD = 10n ** 18n;
+// Capitals that are no checksum, as the list of known delegates may have them
 const MANAGER = '0xAbCdEf0000000000000000000000000000000001' as const;
 const OTHER = '0x2222222222222222222222222222222222222222' as const;
-const WAD = 10n ** 18n;
+const NOBODY = '0x3333333333333333333333333333333333333333' as const;
 
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', () => ({
@@ -18,128 +20,78 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getBranchContract: (branchId: number, name: string) => ({
 		abi: [],
-		address: `0x${branchId}${name}`
+		address: `${branchId}:${name}`
 	})
-}));
-const graphQuery = vi.fn();
-vi.mock('#lib/internals/graphql/index.js', () => ({
-	graphQuery: (...args: unknown[]) => graphQuery(...args),
-	INTEREST_BATCHES: 'INTEREST_BATCHES'
 }));
 
 const { readBatchManagers } = await import('#lib/internals/troves/batchManagers.js');
 
-const subgraphRow = (batchManager: string) => ({
-	batchManager,
-	debt: String(5n * WAD),
-	coll: String(2n * WAD),
-	annualInterestRate: String(WAD / 20n),
-	annualManagementFee: String(WAD / 100n)
-});
 const bounds = { minInterestRate: 1n, maxInterestRate: 2n, minInterestRateChangePeriod: 3n };
-const chainBatch = {
+const batch = {
 	recordedDebt: 7n * WAD,
-	entireCollWithoutRedistribution: 1n * WAD,
 	annualInterestRate: WAD / 25n,
 	annualManagementFee: WAD / 50n
 };
 
-/** The multicalls in the order they are made: the subgraph fallback's batches, then bounds */
-function chain(answers: { batches?: unknown[]; bounds: unknown[] }) {
-	readContracts.mockImplementation((_config, { contracts }) => {
-		const read = contracts[0].functionName;
-		return Promise.resolve(read === 'getLatestBatchData' ? answers.batches : answers.bounds);
-	});
-}
+type Call = { address: string; functionName: string; args: [string] };
+const ANSWERS: Record<string, object> = {
+	'TroveManager.getLatestBatchData': batch,
+	'BorrowerOperations.getInterestBatchManager': bounds
+};
+const zeros = (answer: object) =>
+	Object.fromEntries(Object.keys(answer).map((key) => [key, 0n] as const));
+
+// The batch managers of branch 1, by lowercase address. The chain answers any
+// other address, on any branch, with zeros: neither call reverts
+const registered = [MANAGER.toLowerCase(), OTHER];
+/** The function that can't be read, if one can't */
+let unread: string | null;
 
 beforeEach(() => {
-	graphQuery.mockReset();
-	readContracts.mockReset();
+	unread = null;
+	readContracts.mockReset().mockImplementation(async (_config, { contracts }) =>
+		(contracts as Call[]).map(({ address, functionName, args: [manager] }) => {
+			if (functionName === unread) return { status: 'failure', error: new Error('no answer') };
+			const [branch, contract] = address.split(':');
+			const answer = ANSWERS[`${contract}.${functionName}`]!;
+			const manages = branch === '1' && registered.includes(manager);
+			return { status: 'success', result: manages ? answer : zeros(answer) };
+		})
+	);
 });
 
 describe('readBatchManagers', () => {
 	it('reads nothing for no addresses', async () => {
-		expect(await readBatchManagers(0, [])).toEqual([]);
-		expect(graphQuery).not.toHaveBeenCalled();
+		expect(await readBatchManagers(1, [])).toEqual([]);
 		expect(readContracts).not.toHaveBeenCalled();
 	});
 
-	it('names a manager by branch and lowercased address, with the subgraph’s figures and the chain’s bounds', async () => {
-		graphQuery.mockResolvedValue({ interestBatches: [subgraphRow(MANAGER)] });
-		chain({ bounds: [{ status: 'success', result: bounds }] });
-
-		const managers = await readBatchManagers(1, [MANAGER]);
-
-		expect(graphQuery).toHaveBeenCalledWith('INTEREST_BATCHES', {
-			ids: [`1:${MANAGER.toLowerCase()}`]
-		});
-		expect(managers).toEqual([
+	it('gives a manager its rate, fee, debt and bounds as the chain has them, whatever its checksum', async () => {
+		expect(await readBatchManagers(1, [MANAGER])).toEqual([
 			{
-				id: `1:${MANAGER.toLowerCase()}`,
 				address: MANAGER.toLowerCase(),
-				interestRate: WAD / 20n,
-				fee: 0.01,
-				boldAmount: 5n * WAD,
+				interestRate: WAD / 25n,
+				fee: 0.02,
+				boldAmount: 7n * WAD,
 				constraints: bounds
 			}
 		]);
 	});
 
-	describe('when the subgraph fails', () => {
-		beforeEach(() => {
-			graphQuery.mockRejectedValue(new Error('subgraph down'));
-		});
+	// Any address read as a delegate at 0% while the subgraph was down
+	it('leaves out an address that manages no batch on the branch', async () => {
+		const managers = await readBatchManagers(1, [NOBODY, MANAGER, OTHER]);
+		expect(managers.map((manager) => manager.address)).toEqual([MANAGER.toLowerCase(), OTHER]);
 
-		it('reads each manager’s recorded debt and rates from TroveManager', async () => {
-			chain({
-				batches: [{ status: 'success', result: chainBatch }],
-				bounds: [{ status: 'success', result: bounds }]
-			});
-
-			expect(await readBatchManagers(0, [MANAGER])).toEqual([
-				{
-					id: `0:${MANAGER.toLowerCase()}`,
-					address: MANAGER.toLowerCase(),
-					interestRate: WAD / 25n,
-					fee: 0.02,
-					boldAmount: 7n * WAD,
-					constraints: bounds
-				}
-			]);
-		});
-
-		it('leaves out an address whose batch could not be read', async () => {
-			chain({
-				batches: [
-					{ status: 'failure', error: new Error('revert') },
-					{ status: 'success', result: chainBatch }
-				],
-				bounds: [
-					{ status: 'success', result: bounds },
-					{ status: 'success', result: bounds }
-				]
-			});
-
-			const managers = await readBatchManagers(0, [MANAGER, OTHER]);
-
-			expect(managers.map((m) => m.address)).toEqual([OTHER]);
-		});
+		expect(await readBatchManagers(2, [MANAGER])).toEqual([]);
 	});
 
-	// An address that isn't a batch manager reads as an empty struct, or fails
-	it('leaves out a manager whose bounds could not be read', async () => {
-		graphQuery.mockResolvedValue({
-			interestBatches: [subgraphRow(MANAGER), subgraphRow(OTHER)]
-		});
-		chain({
-			bounds: [
-				{ status: 'failure', error: new Error('revert') },
-				{ status: 'success', result: bounds }
-			]
-		});
-
-		const managers = await readBatchManagers(0, [MANAGER, OTHER]);
-
-		expect(managers.map((m) => m.address)).toEqual([OTHER]);
-	});
+	// It read as "not a delegate"
+	it.each(['getLatestBatchData', 'getInterestBatchManager'])(
+		'throws when %s could not be read, which says nothing of the address',
+		async (functionName) => {
+			unread = functionName;
+			await expect(readBatchManagers(1, [MANAGER])).rejects.toThrow('no answer');
+		}
+	);
 });

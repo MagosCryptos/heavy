@@ -222,8 +222,6 @@ export function chainTrove(read: LiveRead, borrower: string): Trove {
 			? {
 					id: `${read.branchId}:${read.batchManager}`,
 					batchManager: read.batchManager,
-					debt: '0',
-					coll: '0',
 					annualInterestRate: rate,
 					annualManagementFee: '0'
 				}

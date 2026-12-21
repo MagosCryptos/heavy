@@ -3,23 +3,6 @@
 import type { BranchId, TroveStatus } from '#lib/types/index.js';
 import { toBranchId } from '#lib/internals/web3/env.js';
 
-interface InterestBatch {
-	id: string;
-	batchManager: string;
-	debt: string;
-	coll: string;
-	annualInterestRate: string;
-	annualManagementFee: string;
-	collateral?: {
-		collIndex: number;
-	};
-}
-
-// Response types for batch queries
-export interface InterestBatchesResponse {
-	interestBatches: InterestBatch[];
-}
-
 export interface Trove {
 	id: string;
 	troveId: string;
@@ -33,7 +16,12 @@ export interface Trove {
 	debt: string;
 	stake: string;
 	interestRate: string;
-	interestBatch: InterestBatch | null;
+	interestBatch: {
+		id: string;
+		batchManager: string;
+		annualInterestRate: string;
+		annualManagementFee: string;
+	} | null;
 	createdAt: string;
 	updatedAt: string;
 	closedAt: string | null;

@@ -4,7 +4,6 @@ import DelegateBox from '#lib/components/delegation/DelegateBox.svelte';
 import type { Delegate } from '#lib/types/index.js';
 
 const delegate: Delegate = {
-	id: '0:0x1111111111111111111111111111111111111111',
 	address: '0x1111111111111111111111111111111111111111',
 	name: 'Strategy',
 	interestRate: 50000000000000000n,

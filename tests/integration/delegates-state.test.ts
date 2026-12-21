@@ -2,31 +2,14 @@ import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';
 
-// Mock wagmi
-const mockReadContract = vi.fn();
-const mockReadContracts = vi.fn();
-
-vi.mock('@wagmi/core', () => ({
-	getBlockNumber: async () => 1n,
-	getBlock: async () => ({
-		number: 1n,
-		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
-	getClient: () => undefined,
-	readContract: (...args: unknown[]) => mockReadContract(...args),
-	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+// Who manages a batch, which the reader has its own tests for (batchManagers.test.ts)
+vi.mock('#lib/internals/troves/batchManagers.js', () => ({
+	readBatchManagers: async (_branchId: number, addresses: string[]) =>
+		addresses.filter((address) => address === DELEGATE_1).map((address) => ({ address }))
 }));
 
 // Mock known delegates URL - controllable per test
 let mockKnownDelegatesUrl = '';
-
-vi.mock('#lib/internals/web3/index.js', () => ({
-	wagmiConfig: {},
-	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
-		abi: [],
-		address: `0x${branchId}${contractName}` as `0x${string}`
-	}))
-}));
 
 vi.mock('#lib/internals/web3/env.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
@@ -38,14 +21,6 @@ vi.mock('#lib/internals/web3/env.js', () => ({
 	get KNOWN_DELEGATES_URL() {
 		return mockKnownDelegatesUrl;
 	}
-}));
-
-// Mock graphql client
-const mockGraphqlRequest = vi.fn();
-
-vi.mock('#lib/internals/graphql/index.js', () => ({
-	graphQuery: (...args: unknown[]) => mockGraphqlRequest(...args),
-	INTEREST_BATCHES: 'INTEREST_BATCHES_QUERY'
 }));
 
 // Mock fetch
@@ -87,19 +62,6 @@ const mockKnownDelegatesData = [
 		]
 	}
 ];
-
-const mockBatchData = {
-	interestBatches: [
-		{
-			id: '0:0x1111111111111111111111111111111111111111',
-			batchManager: DELEGATE_1,
-			debt: '1000000000000000000000000', // 1M BOLD
-			coll: '500000000000000000000', // 500 ETH
-			annualInterestRate: '50000000000000000', // 5%
-			annualManagementFee: '10000000000000000' // 1%
-		}
-	]
-};
 
 const stops: (() => void)[] = [];
 
@@ -564,108 +526,14 @@ describe('delegates', () => {
 	});
 
 	describe('readDelegates', () => {
-		it('fetches delegate data from subgraph and constraints from chain', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			// Mock subgraph response
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-
-			// Mock constraints
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n, // 0.5%
-						maxInterestRate: 250n * 10n ** 16n, // 250%
-						minInterestRateChangePeriod: 86400n // 1 day
-					}
-				}
-			]);
-
-			const result = await delegates.readDelegates(0, [DELEGATE_1]);
-
-			expect(result).toHaveLength(1);
-			expect(result[0]!.address).toBe(DELEGATE_1.toLowerCase());
-			expect(result[0]!.interestRate).toBe(
-				BigInt(mockBatchData.interestBatches[0]!.annualInterestRate)
-			);
-			expect(result[0]!.fee).toBeCloseTo(0.01, 5); // 1%
-			expect(result[0]!.boldAmount).toBe(BigInt(mockBatchData.interestBatches[0]!.debt));
-			expect(result[0]!.constraints.minInterestRate).toBe(5n * 10n ** 15n);
-		});
-
-		it('returns empty array for empty addresses', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			const result = await delegates.readDelegates(0, []);
-
-			expect(result).toEqual([]);
-			expect(mockGraphqlRequest).not.toHaveBeenCalled();
-		});
-
-		it('falls back to RPC when subgraph fails', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			// Subgraph fails
-			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
-
-			// RPC fallback succeeds
-			mockReadContracts
-				// First call: getLatestBatchData (fallback)
-				.mockResolvedValueOnce([
-					{
-						status: 'success',
-						result: {
-							recordedDebt: BigInt(mockBatchData.interestBatches[0]!.debt),
-							entireCollWithoutRedistribution: BigInt(mockBatchData.interestBatches[0]!.coll),
-							annualInterestRate: BigInt(mockBatchData.interestBatches[0]!.annualInterestRate),
-							annualManagementFee: BigInt(mockBatchData.interestBatches[0]!.annualManagementFee)
-						}
-					}
-				])
-				// Second call: getInterestBatchManager (constraints)
-				.mockResolvedValueOnce([
-					{
-						status: 'success',
-						result: {
-							minInterestRate: 5n * 10n ** 15n,
-							maxInterestRate: 250n * 10n ** 16n,
-							minInterestRateChangePeriod: 86400n
-						}
-					}
-				]);
-
-			const result = await delegates.readDelegates(0, [DELEGATE_1]);
-
-			expect(result).toHaveLength(1);
-			expect(mockReadContracts).toHaveBeenCalledTimes(2);
-		});
-
-		it('uses known delegate name when available', async () => {
+		it('names a delegate as the list does', async () => {
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
-			// Load known delegates
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
 				json: () => Promise.resolve(mockKnownDelegatesData)
 			});
 			const delegates = await loadShown();
 			await settled();
-
-			// Mock batch and constraints
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
 
 			const result = await delegates.readDelegates(0, [DELEGATE_1]);
 
@@ -680,17 +548,6 @@ describe('delegates', () => {
 			let landList!: (response: unknown) => void;
 			mockFetch.mockReturnValueOnce(new Promise((resolve) => (landList = resolve)));
 			const delegates = await load();
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
 
 			const reading = delegates.readDelegates(0, [DELEGATE_1]);
 			await settled();
@@ -699,170 +556,24 @@ describe('delegates', () => {
 			expect((await reading)[0]!.name).toBe('DeFi Protocol - Conservative');
 		});
 
-		it('names a delegate by its address when the list can’t be read', async () => {
+		it('names a delegate by its address when the list can’t be read, or none is configured', async () => {
+			const unlisted = await load();
+			expect((await unlisted.readDelegates(0, [DELEGATE_1]))[0]!.name).toBe('0x1111…1111');
+			vi.resetModules();
+
 			mockKnownDelegatesUrl = 'https://delegates.example.com/list.json';
 			mockFetch.mockRejectedValueOnce(new Error('Network error'));
 			const delegates = await load();
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
-
-			const result = await delegates.readDelegates(0, [DELEGATE_1]);
-
-			expect(result[0]!.name).toBe('0x1111…1111');
-		});
-
-		it('uses shortened address for unknown delegates', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
-
-			const result = await delegates.readDelegates(0, [DELEGATE_1]);
-
-			// Should be shortened address like "0x1111…1111"
-			expect(result[0]!.name).toMatch(/^0x[a-f0-9]+…[a-f0-9]+$/i);
-		});
-
-		it('skips delegates without constraints', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			// Constraints call fails for this delegate
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'failure',
-					error: new Error('Not registered')
-				}
-			]);
-
-			const result = await delegates.readDelegates(0, [DELEGATE_1]);
-
-			// Should return empty since no constraints
-			expect(result).toHaveLength(0);
+			expect((await delegates.readDelegates(0, [DELEGATE_1]))[0]!.name).toBe('0x1111…1111');
 		});
 	});
 
 	describe('readDelegate', () => {
-		it('fetches a single delegate', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
+		it('reads one delegate, and nothing for an address that is none', async () => {
+			const delegates = await load();
 
-			mockGraphqlRequest.mockResolvedValueOnce(mockBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				}
-			]);
-
-			const result = await delegates.readDelegate(0, DELEGATE_1);
-
-			expect(result).not.toBe(null);
-			expect(result?.address).toBe(DELEGATE_1.toLowerCase());
-		});
-
-		it('returns null when delegate not found', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			// Subgraph returns empty (no batch data)
-			mockGraphqlRequest.mockResolvedValueOnce({ interestBatches: [] });
-			// Constraints call still happens but with no matching data
-			mockReadContracts.mockResolvedValueOnce([
-				{ status: 'failure', error: new Error('Not found') }
-			]);
-
-			const result = await delegates.readDelegate(0, DELEGATE_1);
-
-			expect(result).toBe(null);
-		});
-	});
-
-	describe('edge cases', () => {
-		it('handles multiple delegates in one fetch', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			const multipleBatchData = {
-				interestBatches: [
-					{ ...mockBatchData.interestBatches[0] },
-					{
-						id: '0:0x2222222222222222222222222222222222222222',
-						batchManager: DELEGATE_2,
-						debt: '500000000000000000000000',
-						coll: '250000000000000000000',
-						annualInterestRate: '80000000000000000', // 8%
-						annualManagementFee: '20000000000000000' // 2%
-					}
-				]
-			};
-
-			mockGraphqlRequest.mockResolvedValueOnce(multipleBatchData);
-			mockReadContracts.mockResolvedValueOnce([
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 5n * 10n ** 15n,
-						maxInterestRate: 250n * 10n ** 16n,
-						minInterestRateChangePeriod: 86400n
-					}
-				},
-				{
-					status: 'success',
-					result: {
-						minInterestRate: 10n * 10n ** 15n,
-						maxInterestRate: 200n * 10n ** 16n,
-						minInterestRateChangePeriod: 172800n
-					}
-				}
-			]);
-
-			const result = await delegates.readDelegates(0, [DELEGATE_1, DELEGATE_2]);
-
-			expect(result).toHaveLength(2);
-			expect(result[0]!.address).toBe(DELEGATE_1.toLowerCase());
-			expect(result[1]!.address).toBe(DELEGATE_2.toLowerCase());
-		});
-
-		it('creates correct subgraph query IDs', async () => {
-			mockKnownDelegatesUrl = '';
-			const delegates = await loadShown();
-
-			mockGraphqlRequest.mockResolvedValueOnce({ interestBatches: [] });
-			// Constraints call with matching array length
-			mockReadContracts.mockResolvedValueOnce([
-				{ status: 'failure', error: new Error('Not found') }
-			]);
-
-			await delegates.readDelegates(1, [DELEGATE_1]);
-
-			expect(mockGraphqlRequest).toHaveBeenCalledWith('INTEREST_BATCHES_QUERY', {
-				ids: [`1:${DELEGATE_1.toLowerCase()}`]
-			});
+			expect(await delegates.readDelegate(0, DELEGATE_1)).toMatchObject({ address: DELEGATE_1 });
+			expect(await delegates.readDelegate(0, DELEGATE_2)).toBeNull();
 		});
 	});
 });

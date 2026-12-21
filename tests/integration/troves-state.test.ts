@@ -391,8 +391,6 @@ describe('troves', () => {
 			interestBatch: {
 				id: '0:0xbatchmanager',
 				batchManager: '0xbatchmanager',
-				debt: '100000000000000000000000',
-				coll: '50000000000000000000',
 				annualInterestRate: '55000000000000000', // 5.5%
 				annualManagementFee: '1000000000000000'
 			}
@@ -739,8 +737,6 @@ describe('troves', () => {
 			interestBatch: {
 				id: '0:0xbatchmanager',
 				batchManager: '0xbatchmanager',
-				debt: '100000000000000000000000',
-				coll: '50000000000000000000',
 				annualInterestRate: '55000000000000000',
 				annualManagementFee: '1000000000000000'
 			}

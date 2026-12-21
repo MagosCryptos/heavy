@@ -234,7 +234,6 @@ describe('RateChoice', () => {
 	}
 
 	const delegateAt = (interestRate: bigint): Delegate => ({
-		id: `1:${DELEGATE}`,
 		address: DELEGATE,
 		name: 'Steady',
 		interestRate,

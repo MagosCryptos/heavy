@@ -22,7 +22,6 @@ const WAD = 10n ** 18n;
 const CHAIN_TIME = 1_700_000_000n;
 
 const delegate: Delegate = {
-	id: 'steady',
 	address: DELEGATE_ADDRESS,
 	name: 'Steady',
 	interestRate: 90_000000000000000n, // 9%

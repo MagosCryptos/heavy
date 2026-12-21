@@ -20,7 +20,7 @@ export type SubgraphQuery = string & { readonly [floored]: true };
  * The query `name`, of `selection`, with the variables it declares
  * (`'$borrower: String!'`, or `''` for none):
  *
- *     subgraphQuery('InterestBatches', '$ids: [ID!]!', `interestBatches(where: { id_in: $ids }) { id }`)
+ *     subgraphQuery('Troves', '$borrower: String!', `troves(where: { borrower: $borrower }) { id }`)
  *
  * It declares `$floor` beside them, which `graphQuery` supplies: no reader
  * passes it, and no query can be sent without it.

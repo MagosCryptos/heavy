@@ -85,8 +85,6 @@ describe('formatLive: a trove the chain has not been read for', () => {
 			interestBatch: {
 				id: 'b',
 				batchManager: MANAGER,
-				debt: '0',
-				coll: '0',
 				annualInterestRate: (35n * 10n ** 15n).toString(),
 				annualManagementFee: '0'
 			}
@@ -196,8 +194,6 @@ describe('formatLive: what the chain says', () => {
 			interestBatch: {
 				id: 'b',
 				batchManager: '0x3333333333333333333333333333333333333333',
-				debt: '0',
-				coll: '0',
 				annualInterestRate: (35n * 10n ** 15n).toString(),
 				annualManagementFee: '0'
 			}
