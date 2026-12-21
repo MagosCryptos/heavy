@@ -3,7 +3,16 @@
 
 import { test, expect } from './fixtures';
 
-const PAGES = ['', 'earn/', 'borrow/eth/', 'multiply/eth/', 'stake/', 'redeem/', 'account/'];
+const PAGES = [
+	'',
+	'earn/',
+	'borrow/eth/',
+	'multiply/eth/',
+	'stake/',
+	'stake/vote/',
+	'redeem/',
+	'account/'
+];
 
 for (const path of PAGES) {
 	test(`/${path} has no horizontal scroll at 360px`, async ({ watched: page }, testInfo) => {
