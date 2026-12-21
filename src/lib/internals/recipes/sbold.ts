@@ -16,6 +16,7 @@ import {
 	SBOLD_ADDRESS
 } from '#lib/internals/sbold/vault.js';
 import { defineRecipe } from './defineRecipe.js';
+import { FlowRefusal } from './startError.js';
 import type { SboldDepositRequest, SboldRedeemRequest } from './types.js';
 
 // The vault's deposit and redeem take no minimum out. What the user was shown
@@ -36,10 +37,23 @@ export async function getSboldDepositSteps(
 ): Promise<Web3FlowStepOptions[]> {
 	const steps: Web3FlowStepOptions[] = [];
 
-	// The exact deposit amount, as upstream does: the one unlimited approval
-	// in the app once left the vault able to pull the wallet's whole BOLD
-	// balance for good
 	if (isSboldEnabled() && SBOLD_ADDRESS) {
+		// Before the approval, which was asked for, and paid for, and left in
+		// place by a deposit the vault then refused
+		const most = await readContract(wagmiConfig, {
+			...getSboldContract(),
+			functionName: 'maxDeposit',
+			args: [request.account]
+		});
+		if (most < request.boldAmount) {
+			throw new FlowRefusal(
+				"The sBOLD vault takes no deposits right now. It takes none while it is paused, holds more collateral from liquidations than its limit, or can't price that collateral."
+			);
+		}
+
+		// The exact deposit amount, as upstream does: the one unlimited approval
+		// in the app once left the vault able to pull the wallet's whole BOLD
+		// balance for good
 		steps.push(
 			...(await approvalSteps({
 				id: 'approve',

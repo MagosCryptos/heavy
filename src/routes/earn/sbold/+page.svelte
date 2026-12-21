@@ -64,6 +64,7 @@
 			depositWei > 0n &&
 			wallet.boldBalance !== null &&
 			depositWei <= wallet.boldBalance &&
+			!sbold.closed &&
 			depositPreview.current?.boldAmount === depositWei
 	);
 	const isValidRedeem = $derived(
@@ -150,7 +151,15 @@
 			</Alert>
 		{/if}
 
-		{#if heldBack}
+		{#if sbold.closed}
+			<Alert variant="warning" title="The vault takes no deposits or redemptions right now">
+				It takes none while it is paused, while it holds more collateral from liquidations than its
+				limit, or while it can't price that collateral.
+				{#if sbold.hasPosition}
+					The BOLD value below is what your sBOLD is worth by the vault's own figures.
+				{/if}
+			</Alert>
+		{:else if heldBack}
 			{#if sbold.redeemable === 0n}
 				<Alert variant="warning" title="The vault is not paying out right now">
 					It redeems no sBOLD while it is paused, while it holds more collateral from liquidations

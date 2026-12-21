@@ -125,6 +125,13 @@ export const SBoldAbi = [
 	},
 	{
 		type: 'function',
+		name: 'maxDeposit',
+		inputs: [{ name: 'account', type: 'address' }],
+		outputs: [{ type: 'uint256' }],
+		stateMutability: 'view'
+	},
+	{
+		type: 'function',
 		name: 'maxWithdraw',
 		inputs: [{ name: 'owner', type: 'address' }],
 		outputs: [{ type: 'uint256' }],
@@ -228,6 +235,19 @@ export const SBoldAbi = [
 			{ name: 'owner', type: 'address', indexed: true },
 			{ name: 'spender', type: 'address', indexed: true },
 			{ name: 'value', type: 'uint256', indexed: false }
+		]
+	},
+
+	// What the vault refuses a deposit or a redemption with
+	{ type: 'error', name: 'EnforcedPause', inputs: [] },
+	{ type: 'error', name: 'CollOverLimit', inputs: [] },
+	{
+		type: 'error',
+		name: 'ERC4626ExceededMaxRedeem',
+		inputs: [
+			{ name: 'owner', type: 'address' },
+			{ name: 'shares', type: 'uint256' },
+			{ name: 'max', type: 'uint256' }
 		]
 	}
 ] as const;

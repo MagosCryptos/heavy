@@ -76,7 +76,8 @@ describe('sBOLD page', () => {
 			refresh: vi.fn(),
 			sboldBalance: 40n * WAD,
 			boldValue: 44n * WAD,
-			// The vault redeems all of it, and values what a redemption leaves
+			// The vault is open, redeems all of it, and values what a redemption leaves
+			closed: false,
 			redeemable: 40n * WAD,
 			valueAfterRedeem: vi.fn((sboldAmount: bigint) => (44n * (40n * WAD - sboldAmount)) / 40n),
 			hasPosition: true,
@@ -202,6 +203,26 @@ describe('sBOLD page', () => {
 
 			expect(target.textContent).toContain('More than the vault redeems right now');
 			expect(button(target, 'Redeem sBOLD').disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A paused vault still took the amount, and the wallet was asked to approve
+	// it before the deposit was refused
+	it(
+		'offers no deposit while the vault takes none, and says so once, for redemptions too',
+		async () => {
+			Object.assign(sbold, { closed: true, redeemable: 0n });
+			const target = await mountPage();
+			await tick();
+
+			expect(target.textContent).toContain('The vault takes no deposits or redemptions right now');
+			expect(target.textContent).toContain("worth by the vault's own figures");
+			expect(target.textContent).not.toContain('The vault is not paying out right now');
+
+			setAmount(target, '10');
+			await vi.waitFor(() => expect(target.textContent).toContain('You will receive'));
+			expect(button(target, 'Deposit BOLD').disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

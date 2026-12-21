@@ -997,9 +997,6 @@ export function legacyCloseRoute(
 	return zapper ? { kind: 'zapper', zapper } : { kind: 'unknownManager', manager: removeManager };
 }
 
-/** A whole-sentence reason a legacy flow won't start, shown as it is */
-export class LegacyRefusal extends Error {}
-
 /**
  * The BOLD a close repaid from the wallet needs: it burns the whole debt as of
  * the block it lands in, and interest adds to it until then, so 0.1% over the

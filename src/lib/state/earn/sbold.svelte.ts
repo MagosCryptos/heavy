@@ -84,6 +84,11 @@ class Sbold {
 		return this.statsError !== null && this.stats === null;
 	}
 
+	/** Whether the vault takes no deposits and pays nothing out, as last read; false while that isn't known */
+	get closed(): boolean {
+		return this.stats?.closed ?? false;
+	}
+
 	/** Exchange rate (BOLD per sBOLD) */
 	get sboldRate() {
 		return this.stats?.sboldRate ?? null;

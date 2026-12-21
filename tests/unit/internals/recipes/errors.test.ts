@@ -5,11 +5,13 @@ import {
 	UserRejectedRequestError,
 	decodeErrorResult,
 	encodeErrorResult,
+	parseAbi,
 	type Abi
 } from 'viem';
 import { Web3TransactionError } from '#lib/web3state/index.js';
 import { describeTxError, PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.js';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
+import { SBoldAbi } from '#lib/internals/abi/SBold.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
 
 const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
@@ -188,6 +190,23 @@ describe('describeTxError', () => {
 	// it, not what the swap returned: the swap's minimum is enforced by the
 	// router, and the two "Not enough BOLD obtained" requires are commented
 	// out in the zappers. "Try again" repeated the same failure.
+	// The sBOLD vault's own errors, as its source declares them (contracts/sBold.sol,
+	// on OpenZeppelin 5). Each only "would fail on-chain"
+	it.each([
+		['EnforcedPause', undefined, 'is paused'],
+		['CollOverLimit', undefined, 'more collateral from liquidations than its limit'],
+		['ERC4626ExceededMaxRedeem', [ACCOUNT, 1n, 0n], 'redeems less than this right now']
+	] as const)('says why the sBOLD vault refuses with %s', (errorName, args, reason) => {
+		const declared: Abi = parseAbi([
+			'error EnforcedPause()',
+			'error CollOverLimit()',
+			'error ERC4626ExceededMaxRedeem(address owner, uint256 shares, uint256 max)'
+		]);
+		const data = encodeErrorResult({ abi: declared, errorName, args });
+
+		expect(describeTxError(revert(data, [...SBoldAbi, ...PROTOCOL_ERRORS]))).toContain(reason);
+	});
+
 	it.each(['WZ', 'GCZ'])('says what %s: Not enough collateral received means', (prefix) => {
 		expect(describeTxError(revertString(`${prefix}: Not enough collateral received`))).toBe(
 			'After repaying from collateral, the loan would keep less collateral than the minimum set for this transaction. The loan has changed since it was quoted.'

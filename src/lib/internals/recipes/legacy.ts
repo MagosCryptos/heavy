@@ -16,11 +16,12 @@ import {
 import { LEGACY } from '../../../config/legacy.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
-import { LegacyRefusal, legacyCloseBlocker } from '#lib/internals/protocol/rules.js';
+import { legacyCloseBlocker } from '#lib/internals/protocol/rules.js';
 import { readLegacyClose } from '#lib/internals/legacy/positions.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { approvalSteps, closeApprovalAmount } from './approvals.js';
 import { defineRecipe } from './defineRecipe.js';
+import { FlowRefusal } from './startError.js';
 import type {
 	LegacyCloseTroveRequest,
 	LegacyEarnWithdrawRequest,
@@ -40,10 +41,10 @@ export async function getLegacyCloseTroveSteps(
 		request.account
 	);
 	if (!isAddressEqual(owner, request.account)) {
-		throw new LegacyRefusal('This loan belongs to another account.');
+		throw new FlowRefusal('This loan belongs to another account.');
 	}
 	const blocker = legacyCloseBlocker(trove, boldBalance);
-	if (blocker) throw new LegacyRefusal(blocker);
+	if (blocker) throw new FlowRefusal(blocker);
 
 	const steps: Web3FlowStepOptions[] = [];
 
@@ -175,7 +176,7 @@ export async function getLegacyEarnWithdrawSteps(
 			});
 		}
 	}
-	if (steps.length === 0) throw new LegacyRefusal('There is no legacy deposit left to withdraw.');
+	if (steps.length === 0) throw new FlowRefusal('There is no legacy deposit left to withdraw.');
 	return steps;
 }
 
@@ -233,11 +234,11 @@ export async function getLegacyUnstakeSteps(
 	) as (readonly bigint[])[];
 	const [unallocated, , allocated] = userState!;
 	const staked = unallocated! + allocated!;
-	if (staked === 0n) throw new LegacyRefusal('There is no legacy LQTY left to unstake.');
+	if (staked === 0n) throw new FlowRefusal('There is no legacy LQTY left to unstake.');
 
 	const voted = allocations.map(([vote, , veto]) => vote! + veto!);
 	if (voted.reduce((sum, v) => sum + v, 0n) !== allocated) {
-		throw new LegacyRefusal(
+		throw new FlowRefusal(
 			'Some of this stake votes on an initiative this app doesn’t know, so it can’t reset the votes to unstake it.'
 		);
 	}

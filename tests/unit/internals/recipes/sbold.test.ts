@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { maxUint256 } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite } from '../../../mocks/realAbis.js';
 import { tellSending } from '../../../mocks/sending.js';
@@ -17,12 +18,14 @@ const SHARES = 1121n * 10n ** 18n;
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 
-/** The vault answers its allowance and previews as given */
-function vaultAnswers(answers: {
+/** The vault answers its allowance and previews as given, and takes any deposit unless told what it takes */
+function vaultAnswers(given: {
 	allowance?: bigint;
 	previewDeposit?: bigint;
 	previewRedeem?: bigint;
+	maxDeposit?: bigint;
 }) {
+	const answers = { maxDeposit: maxUint256, ...given };
 	mockReadContract.mockImplementation(async (_config, { functionName }) => {
 		const answer = answers[functionName as keyof typeof answers];
 		if (answer === undefined) throw new Error(`unexpected read: ${functionName}`);
@@ -89,11 +92,29 @@ describe('sBOLD flows', () => {
 
 			await getSboldDepositSteps(request);
 
-			expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
-				address: getProtocolContract('BoldToken').address,
-				functionName: 'allowance',
-				args: [ACCOUNT, SBOLD]
-			});
+			expect(mockReadContract.mock.calls.map(([, call]) => call)).toContainEqual(
+				expect.objectContaining({
+					address: getProtocolContract('BoldToken').address,
+					functionName: 'allowance',
+					args: [ACCOUNT, SBOLD]
+				})
+			);
+		});
+
+		// The approval came first, and was paid for before the deposit was refused
+		it('asks for nothing, the approval included, while the vault takes no deposits', async () => {
+			vaultAnswers({ allowance: 0n, maxDeposit: 0n });
+			const { getSboldDepositSteps } = await import('#lib/internals/recipes/sbold.js');
+			const { describeFlowStartError } = await import('#lib/internals/recipes/startError.js');
+
+			const refused = await getSboldDepositSteps(request).catch((error: unknown) => error);
+
+			expect(describeFlowStartError(refused)).toBe(
+				"The sBOLD vault takes no deposits right now. It takes none while it is paused, holds more collateral from liquidations than its limit, or can't price that collateral."
+			);
+			expect(mockReadContract.mock.calls.map(([, call]) => call)).toContainEqual(
+				expect.objectContaining({ address: SBOLD, functionName: 'maxDeposit', args: [ACCOUNT] })
+			);
 		});
 
 		it('only deposits when the allowance covers the amount', async () => {

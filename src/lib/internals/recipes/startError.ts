@@ -24,7 +24,9 @@ import {
 	SAFE_CHECK_FAILED_MESSAGE,
 	SAFE_UNSUPPORTED_MESSAGE
 } from '#lib/internals/web3/wallet/safeMessages.js';
-import { LegacyRefusal } from '#lib/internals/protocol/rules.js';
+
+/** A recipe's whole-sentence reason not to start its flow, shown as it is */
+export class FlowRefusal extends Error {}
 
 export function describeFlowStartError(error: unknown): string {
 	if (!(error instanceof Error) || !error.message) {
@@ -49,9 +51,9 @@ export function describeFlowStartError(error: unknown): string {
 		return `${error.message[0]!.toUpperCase()}${error.message.slice(1)}.`;
 	}
 
-	// The Safe check and the legacy recipes refuse in whole sentences, nothing to add
+	// These are whole sentences, with nothing to add
 	if (
-		error instanceof LegacyRefusal ||
+		error instanceof FlowRefusal ||
 		error.message === SAFE_CHECK_FAILED_MESSAGE ||
 		error.message === SAFE_UNSUPPORTED_MESSAGE
 	) {

@@ -80,7 +80,13 @@ const CUSTOM_ERROR_MESSAGES: Record<string, string> = {
 	TroveWithZeroDebt: 'This loan has no debt.',
 	DelegateInterestRateChangePeriodNotPassed:
 		"This loan's interest manager changed its rate too recently. Try again once its cooldown has passed.",
-	MinCollNotReached: TOO_LITTLE_REDEEMED
+	MinCollNotReached: TOO_LITTLE_REDEEMED,
+	// The sBOLD vault's
+	EnforcedPause:
+		'The sBOLD vault is paused. It takes no deposits or redemptions until it is resumed.',
+	CollOverLimit:
+		'The sBOLD vault holds more collateral from liquidations than its limit. It takes no deposits or redemptions until that is swapped for BOLD.',
+	ERC4626ExceededMaxRedeem: 'The sBOLD vault redeems less than this right now.'
 };
 
 const NOT_ENOUGH_COLLATERAL_LEFT =

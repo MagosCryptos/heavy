@@ -1,6 +1,7 @@
 // Tests for SBOLD utilities
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { maxUint256 } from 'viem';
 
 // Mock environment. Mainnet pins K3 Capital's vault (config/sbold.ts), so
 // sBOLD is on only for that address
@@ -288,6 +289,7 @@ describe('SBOLD vault reads', () => {
 		answer({
 			totalSupply: 2n * E18,
 			calcFragments: [3n * E18, 1n, 1n, 1n],
+			maxDeposit: maxUint256,
 			sps: ([slot]: [bigint]) => [POOLS[Number(slot)], [5000n, 3000n, 2000n][Number(slot)]]
 		});
 		expect(await getSboldStats()).toEqual({
@@ -298,8 +300,22 @@ describe('SBOLD vault reads', () => {
 				{ branchId: 0, weight: 0.5 },
 				{ branchId: 1, weight: 0.3 },
 				{ branchId: 2, weight: 0.2 }
-			]
+			],
+			closed: false
 		});
+	});
+
+	// Paused, over its collateral limit or unable to price the collateral, the
+	// vault answers 0 to what it would take, and refuses redemptions as well
+	it('says the vault is closed when it would take no deposit', async () => {
+		answer({
+			totalSupply: E18,
+			calcFragments: [E18, 1n, 1n, 1n],
+			maxDeposit: 0n,
+			sps: ([slot]: [bigint]) => [POOLS[Number(slot)], 1000n]
+		});
+
+		expect(await getSboldStats()).toMatchObject({ closed: true, totalSupply: E18 });
 	});
 
 	// The APR weights each branch's pool APR by this. The vault lists its pools

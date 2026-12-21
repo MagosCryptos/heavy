@@ -307,8 +307,8 @@ describe('legacy page', () => {
 			legacy.positions = positions({
 				stake: { staked: WAD, allocated: 0n, votedInitiatives: [], allocationsKnown: true }
 			});
-			const { LegacyRefusal } = await import('#lib/internals/protocol/rules.js');
-			startFlow.mockRejectedValue(new LegacyRefusal('There is no legacy LQTY left to unstake.'));
+			const { FlowRefusal } = await import('#lib/internals/recipes/startError.js');
+			startFlow.mockRejectedValue(new FlowRefusal('There is no legacy LQTY left to unstake.'));
 			const target = await mountPage();
 
 			[...target.querySelectorAll<HTMLButtonElement>('button')]

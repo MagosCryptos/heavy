@@ -5,6 +5,7 @@
 // amount). A failed read throws, so a caller can tell the vault being off
 // from the RPC failing.
 
+import { zeroAddress } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { SBoldAbi } from '#lib/internals/abi/index.js';
 import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '#lib/internals/web3/env.js';
@@ -42,6 +43,12 @@ export interface SboldStats {
 	totalBold: bigint; // Total BOLD in vault
 	sboldRate: number; // Exchange rate (totalBold / totalSupply)
 	weights: { branchId: number; weight: number }[]; // Weight per stability pool
+	/**
+	 * Whether the vault takes no deposits and pays nothing out: while it is
+	 * paused, holds more unswapped collateral than its limit, or can't price
+	 * it. `maxDeposit` is 0 in each of the three, and without a limit otherwise
+	 */
+	closed: boolean;
 }
 
 /**
@@ -176,8 +183,7 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 
 	const contract = getSboldContract();
 
-	// Fetch total supply and fragments
-	const [totalSupply, fragments] = await Promise.all([
+	const [totalSupply, fragments, maxDeposit] = await Promise.all([
 		readContract(wagmiConfig, {
 			...contract,
 			functionName: 'totalSupply'
@@ -185,6 +191,12 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 		readContract(wagmiConfig, {
 			...contract,
 			functionName: 'calcFragments'
+		}),
+		// The same for every account
+		readContract(wagmiConfig, {
+			...contract,
+			functionName: 'maxDeposit',
+			args: [zeroAddress]
 		})
 	]);
 
@@ -227,7 +239,8 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 		totalSupply,
 		totalBold,
 		sboldRate,
-		weights
+		weights,
+		closed: maxDeposit === 0n
 	};
 }
 

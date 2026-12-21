@@ -325,6 +325,17 @@ describe('sbold', () => {
 			expect(sbold.totalBold).toBe(1_050_000n * 10n ** 18n);
 		});
 
+		it('says it is closed once it is read to be, and not before', async () => {
+			mockGetSboldStats.mockResolvedValue({ ...mockStats, closed: true });
+			const sbold = await importSbold();
+			expect(sbold.closed).toBe(false);
+
+			sbold.refresh();
+			await settled();
+
+			expect(sbold.closed).toBe(true);
+		});
+
 		// A newer refresh shares the read in progress, so there is no second
 		// answer for an older one to land after
 		it('shares the read in progress with a newer refresh', async () => {
