@@ -6,8 +6,8 @@ import { landFlow } from '../../mocks/flowLanded.js';
 
 /**
  * Which loan /loan shows. The account's troves come sorted by last update,
- * closed ones included, so the first entry is often a loan that was just
- * closed.
+ * liquidated ones included, and one just closed until the list is read again,
+ * so the first entry can be a loan that is gone.
  */
 
 const WAD = 10n ** 18n;
@@ -166,6 +166,8 @@ describe('/loan: which loan it shows', () => {
 						troves: all,
 						activeTroves: [openReth],
 						reading: false,
+						// What the chain says of a loan by its id: asked of the closed one
+						addTrove: vi.fn().mockResolvedValue({ kind: 'closed' }),
 						refresh: vi.fn(),
 						refreshLive
 					},
@@ -739,7 +741,7 @@ describe('/loan: loans listed from the chain', () => {
 
 	beforeEach(() => {
 		vi.resetModules();
-		addTrove = vi.fn().mockResolvedValue({ kind: 'notYours' });
+		addTrove = vi.fn().mockResolvedValue({ kind: 'notFound' });
 		vi.doMock(
 			'#lib/state/index.js',
 			() =>

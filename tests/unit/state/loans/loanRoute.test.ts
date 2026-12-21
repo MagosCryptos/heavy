@@ -152,27 +152,39 @@ describe('selectLoan', () => {
 
 describe('linkedLoanToLookUp', () => {
 	const state = {
-		source: 'chain' as const,
+		account: '0xAb' as const,
 		reading: false,
 		selected: null,
 		link: { coll: '1', trove: '77', id: null },
 		lastKey: null
 	};
 
-	it('is the loan the link names, when the chain’s listing missed it', () => {
-		expect(linkedLoanToLookUp(state)).toEqual({ key: '1:77', troveId: '77' });
+	it('is the loan the link names, when the account’s list lacks it', () => {
+		expect(linkedLoanToLookUp(state)).toEqual({ key: '0xAb:1:77', troveId: '77' });
 	});
 
-	it('is nothing for a list from the subgraph', () => {
-		expect(linkedLoanToLookUp({ ...state, source: 'subgraph' })).toBe(null);
+	it('is nothing with no account connected', () => {
+		expect(linkedLoanToLookUp({ ...state, account: undefined })).toBe(null);
+	});
+
+	// The chain says so first; the subgraph then lists it no more, and a page
+	// that asked only then would show its spinner in between
+	it('is a loan the chain says has closed, before the list has lost it', () => {
+		const closed = trove({ status: 'closed' });
+		expect(linkedLoanToLookUp({ ...state, selected: closed, reading: true })).toEqual({
+			key: '0xAb:1:77',
+			troveId: '77'
+		});
 	});
 
 	it('is nothing while the list is being read', () => {
 		expect(linkedLoanToLookUp({ ...state, reading: true })).toBe(null);
 	});
 
-	it('is nothing when the list had the loan', () => {
+	// A liquidated loan stays in its former owner's list, for what is left to claim
+	it('is nothing when the list has the loan, open or liquidated', () => {
 		expect(linkedLoanToLookUp({ ...state, selected: trove({}) })).toBe(null);
+		expect(linkedLoanToLookUp({ ...state, selected: trove({ status: 'liquidated' }) })).toBe(null);
 	});
 
 	it('is nothing unless the link names both the branch and the trove', () => {
@@ -187,17 +199,18 @@ describe('linkedLoanToLookUp', () => {
 
 	it('is branch 0’s loan too', () => {
 		expect(linkedLoanToLookUp({ ...state, link: { coll: '0', trove: '5', id: null } })).toEqual({
-			key: '0:5',
+			key: '0xAb:0:5',
 			troveId: '5'
 		});
 	});
 
-	it('is nothing for a loan already looked up, and the next one when the link changes', () => {
-		expect(linkedLoanToLookUp({ ...state, lastKey: '1:77' })).toBe(null);
-		expect(linkedLoanToLookUp({ ...state, lastKey: '1:78' })).toEqual({
-			key: '1:77',
-			troveId: '77'
-		});
+	it('is nothing for a loan already looked up, and the next one when the link or the account changes', () => {
+		expect(linkedLoanToLookUp({ ...state, lastKey: '0xAb:1:77' })).toBe(null);
+		for (const lastKey of ['0xAb:1:78', '0xCd:1:77'])
+			expect(linkedLoanToLookUp({ ...state, lastKey })).toEqual({
+				key: '0xAb:1:77',
+				troveId: '77'
+			});
 	});
 });
 

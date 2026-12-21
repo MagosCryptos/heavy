@@ -14,7 +14,6 @@ const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const world = $state({
 	address: undefined as string | undefined,
 	troves: [] as Loan[],
-	source: 'subgraph' as 'subgraph' | 'chain',
 	reading: false,
 	shutBranches: [] as number[],
 	price: 2000 as number | undefined
@@ -34,9 +33,6 @@ vi.mock('#lib/state/index.js', () => ({
 	troves: {
 		get troves() {
 			return world.troves;
-		},
-		get source() {
-			return world.source;
 		},
 		get reading() {
 			return world.reading;
@@ -90,7 +86,6 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	world.address = ACCOUNT;
 	world.troves = [ethLoan];
-	world.source = 'subgraph';
 	world.reading = false;
 	world.shutBranches = [];
 	world.price = 2000;
@@ -98,7 +93,7 @@ beforeEach(() => {
 	url.pathname = '/loan/colldebt/';
 	readSurplus.mockResolvedValue(0n);
 	readReceiver.mockResolvedValue(true);
-	addTrove.mockResolvedValue(undefined);
+	addTrove.mockResolvedValue({ kind: 'notFound' });
 });
 
 describe('LoanScreen', () => {
@@ -143,9 +138,8 @@ describe('LoanScreen', () => {
 	});
 
 	describe('looking up a loan the list lacks', () => {
-		it('asks the state object for it once, while the list comes from the chain', async () => {
+		it('asks the state object for it once, and waits for the answer', async () => {
 			world.troves = [];
-			world.source = 'chain';
 			const screen = create();
 
 			expect(addTrove).toHaveBeenCalledTimes(1);
@@ -161,11 +155,76 @@ describe('LoanScreen', () => {
 			expect(addTrove).toHaveBeenCalledTimes(1);
 		});
 
-		it('does not, while the subgraph lists them', () => {
-			world.troves = [];
-			create();
+		// The subgraph lists no loan its owner closed, so the page of one ended on
+		// "No loan found for this account"
+		it('says of a loan the list lacks that it is closed, or another account’s', async () => {
+			addTrove.mockResolvedValue({ kind: 'closed' });
+			world.troves = [rethLoan];
+			const screen = create();
+			expect(screen.closedStatus).toBeNull();
+			await settle();
+			expect(screen.closedStatus).toBe('closed');
+			expect(screen.isAnothers).toBe(false);
 
-			expect(addTrove).not.toHaveBeenCalled();
+			addTrove.mockResolvedValue({ kind: 'notYours' });
+			world.address = '0x2222222222222222222222222222222222222222';
+			flushSync();
+			expect(screen.closedStatus).toBeNull();
+			await settle();
+			expect(addTrove).toHaveBeenCalledTimes(2);
+			expect(screen.isAnothers).toBe(true);
+			expect(screen.closedStatus).toBeNull();
+
+			// The loan is this account's after all, once the list has it
+			world.troves = [rethLoan, ethLoan];
+			flushSync();
+			expect(screen.isAnothers).toBe(false);
+			expect(screen.trove?.id).toBe('0:123');
+		});
+
+		it('says nothing of another link, or of none', async () => {
+			addTrove.mockResolvedValue({ kind: 'closed' });
+			world.troves = [];
+			const screen = create();
+			await settle();
+			expect(screen.closedStatus).toBe('closed');
+
+			url.search = '';
+			flushSync();
+			expect(screen.closedStatus).toBeNull();
+
+			// Answered late, for the loan the link named before
+			let answer!: (lookup: { kind: string }) => void;
+			addTrove.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+			url.search = '?coll=1&trove=7';
+			flushSync();
+			addTrove.mockResolvedValue({ kind: 'notYours' });
+			url.search = '?coll=1&trove=8';
+			flushSync();
+			await settle();
+			answer({ kind: 'closed' });
+			await settle();
+			expect(screen.isAnothers).toBe(true);
+			expect(screen.closedStatus).toBeNull();
+		});
+
+		it('goes on saying a loan just closed is closed as the list loses it', async () => {
+			addTrove.mockResolvedValue({ kind: 'closed' });
+			world.troves = [makeTrove({ status: 'closed' })];
+			world.reading = true;
+			const screen = create();
+			await settle();
+			expect(screen.closedStatus).toBe('closed');
+
+			world.troves = [];
+			flushSync();
+			expect(screen.closedStatus).toBe('closed');
+			expect(screen.lookupPending).toBe(false);
+			world.reading = false;
+			flushSync();
+			await settle();
+			expect(screen.closedStatus).toBe('closed');
+			expect(addTrove).toHaveBeenCalledTimes(1);
 		});
 	});
 

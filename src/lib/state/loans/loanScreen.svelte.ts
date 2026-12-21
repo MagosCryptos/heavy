@@ -7,7 +7,14 @@
 // layout's, and a value read through one is shown.
 
 import { untrack } from 'svelte';
-import { prices, protocolStats, shutdown, troves, wallet } from '#lib/state/index.js';
+import {
+	prices,
+	protocolStats,
+	shutdown,
+	troves,
+	wallet,
+	type TroveLookup
+} from '#lib/state/index.js';
 import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
 import type { ClaimCollateralSurplusRequest } from '#lib/state/transactions/index.js';
 import { readLoanMode, writeLoanMode, type LoanMode } from '#lib/utils/loanMode.js';
@@ -18,6 +25,7 @@ import {
 	TAB_LABELS,
 	closedStatus as closedStatusOf,
 	defaultLoanTab,
+	linkedLoanKey,
 	linkedLoanToLookUp,
 	loanLinkOf,
 	loanModeFor,
@@ -31,7 +39,6 @@ import { redemptionRisk } from './redemptionRisk.js';
 
 export class LoanScreen implements LoanContext {
 	readonly #url: () => { searchParams: { get(name: string): string | null }; pathname: string };
-	#lookupPending = $state(false);
 	#chosenModes = $state<Record<string, LoanMode>>({});
 	#lastLoan: LoanView | null = null;
 
@@ -43,14 +50,30 @@ export class LoanScreen implements LoanContext {
 	/** The account's loan the link names; null while none is loaded */
 	readonly trove = $derived(selectLoan(troves.troves, this.link));
 
-	/** A loan the link names that the chain's listing missed is being looked up by its id */
-	get lookupPending(): boolean {
-		return this.#lookupPending;
-	}
+	// What the chain said of the linked loan, asked by its id where the
+	// account's list lacks it: kept for that loan and account, so a list read
+	// again takes nothing back
+	#lookup = $state<{ key: string; outcome: TroveLookup['kind'] | 'asking' | 'failed' } | null>(
+		null
+	);
+	readonly #linked = $derived(
+		this.trove === null &&
+			this.#lookup !== null &&
+			this.#lookup.key === linkedLoanKey(wallet.address, this.link)
+			? this.#lookup.outcome
+			: null
+	);
+	/** The linked loan, which the list lacks, is being looked up by its id */
+	readonly lookupPending = $derived(this.#linked === 'asking');
+	/** The linked loan belongs to another account */
+	readonly isAnothers = $derived(this.#linked === 'notYours');
 
 	// A link can name a loan that has since been closed or liquidated, and
-	// the close tab lands here once its transaction confirms
-	readonly closedStatus = $derived(closedStatusOf(this.trove));
+	// the close tab lands here once its transaction confirms. The list holds a
+	// liquidated loan, and one its owner closed only until it is read again
+	readonly closedStatus = $derived(
+		closedStatusOf(this.trove) ?? (this.#linked === 'closed' ? 'closed' : null)
+	);
 
 	// A liquidation can leave collateral over, held for the owner per branch.
 	// It could only be claimed from /account; upstream offers it here.
@@ -184,26 +207,31 @@ export class LoanScreen implements LoanContext {
 	constructor(url: () => { searchParams: { get(name: string): string | null }; pathname: string }) {
 		this.#url = url;
 
-		// While the list comes from the chain, a loan the link names that the
-		// chain's listing missed is looked up by its id; addTrove adds it only
-		// if the account holds it
-		let lookupKey: string | null = null;
+		// A loan the link names that the list lacks is looked up by its id:
+		// addTrove adds it to the list if the account holds it, and says what
+		// it is otherwise
 		$effect(() => {
 			const lookup = linkedLoanToLookUp({
-				source: troves.source,
+				account: wallet.address,
 				reading: troves.reading,
 				selected: this.trove,
 				link: this.link,
-				lastKey: lookupKey
+				lastKey: untrack(() => this.#lookup?.key ?? null)
 			});
 			if (!lookup) return;
-			lookupKey = lookup.key;
+			const { key, troveId } = lookup;
+			const settle = (outcome: TroveLookup['kind'] | 'failed') => {
+				if (this.#lookup?.key === key) this.#lookup = { key, outcome };
+			};
 			untrack(() => {
-				this.#lookupPending = true;
+				this.#lookup = { key, outcome: 'asking' };
 				troves
-					.addTrove(lookup.troveId)
-					.catch((error) => console.error('Failed to look up the linked loan:', error))
-					.finally(() => (this.#lookupPending = false));
+					.addTrove(troveId)
+					.then(({ kind }) => settle(kind))
+					.catch((error) => {
+						console.error('Failed to look up the linked loan:', error);
+						settle('failed');
+					});
 			});
 		});
 	}

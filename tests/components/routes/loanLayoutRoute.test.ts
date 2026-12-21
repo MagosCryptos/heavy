@@ -113,7 +113,7 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 			reading: false
 		});
 
-		addTrove = vi.fn().mockResolvedValue(undefined);
+		addTrove = vi.fn().mockResolvedValue({ kind: 'notFound' });
 		readLeverable = vi.fn().mockResolvedValue(true);
 		vi.doMock(
 			'#lib/state/index.js',
@@ -230,13 +230,24 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
-		it(
-			'is not looked up when the list came from the subgraph',
-			async () => {
-				await mountHost(link);
+		// The subgraph lists no loan its owner closed: right after a close the page
+		// said "No loan found for this account", and so did a link to the loan
+		it.each([
+			['closed', 'This loan is closed.', 'View Account'],
+			['notYours', 'This loan belongs to another account.', 'View Account'],
+			['notFound', 'No loan found for this account.', 'Open a Position']
+		])(
+			'is said to be what the chain says it is, with the list from the subgraph: %s',
+			async (kind, said, offered) => {
+				addTrove.mockResolvedValue({ kind });
+				const { target, flushSync } = await mountHost(link);
 				await tick();
+				flushSync();
 
-				expect(addTrove).not.toHaveBeenCalled();
+				expect(addTrove).toHaveBeenCalledWith('999');
+				const page = target.querySelector('.loan-state')!;
+				expect(page.querySelector('p')?.textContent?.trim()).toBe(said);
+				expect(page.querySelector('button')?.textContent?.trim()).toBe(offered);
 			},
 			MOUNT_TEST_TIMEOUT
 		);
@@ -270,7 +281,9 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 			async () => {
 				state.source = 'chain';
 				let finish!: () => void;
-				addTrove.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+				addTrove.mockReturnValue(
+					new Promise((resolve) => (finish = () => resolve({ kind: 'notFound' })))
+				);
 				const { target, flushSync } = await mountHost(link);
 				await tick();
 				expect(target.textContent).toContain('Loading your loan');

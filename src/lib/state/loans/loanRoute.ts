@@ -4,7 +4,7 @@
 // among its markup, with none of it tested.
 
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
-import type { Loan, TroveStatus } from '#lib/types/index.js';
+import type { Address, Loan, TroveStatus } from '#lib/types/index.js';
 import type { LoanMode } from '#lib/utils/loanMode.js';
 
 /**
@@ -28,8 +28,9 @@ export function namesLoanByTrove(link: LoanLink): boolean {
 
 /**
  * The loan to show: the one the link names, or, naming none, the first open
- * one. The list is sorted by last update, so its first entry is often a loan
- * that was just closed. Null when the link names a loan the list lacks.
+ * one. The list is sorted by last update, so its first entry can be a loan
+ * that was just liquidated, or one just closed that the subgraph still lists.
+ * Null when the link names a loan the list lacks.
  */
 export function selectLoan(troves: readonly Loan[], link: LoanLink): Loan | null {
 	if (link.coll !== null && link.trove !== null) {
@@ -42,13 +43,22 @@ export function selectLoan(troves: readonly Loan[], link: LoanLink): Loan | null
 	return troves.find((t) => isLiveTroveStatus(t.status)) ?? null;
 }
 
+/** What a lookup of the linked loan is known by: the loan, and the account it is looked up for */
+export function linkedLoanKey(account: Address | undefined, link: LoanLink): string | null {
+	return account && link.coll !== null && link.trove !== null
+		? `${account}:${link.coll}:${link.trove}`
+		: null;
+}
+
 /**
- * The linked loan to look up by its id, or null. While the list comes from
- * the chain, a loan the link names that the chain's listing missed is looked
- * up (the state object adds it only if the account holds it); once per loan.
+ * The linked loan to look up by its id, or null: one the account's list lacks
+ * once it is read, or one the chain says has closed, which the list is about
+ * to lose. The subgraph lists no loan its owner closed (closing burns its
+ * NFT), nor another account's, and the chain's own listing can miss one the
+ * account holds. Once per loan and account.
  */
 export function linkedLoanToLookUp(state: {
-	source: 'subgraph' | 'chain';
+	account: Address | undefined;
 	/** The list is being read, first or again */
 	reading: boolean;
 	/** The loan the link selected from the list, if it did */
@@ -57,11 +67,11 @@ export function linkedLoanToLookUp(state: {
 	/** The key of the last loan looked up, so a loan is looked up once */
 	lastKey: string | null;
 }): { key: string; troveId: string } | null {
-	if (state.source !== 'chain' || state.reading || state.selected) return null;
-	const { coll, trove } = state.link;
-	if (coll === null || trove === null) return null;
-	const key = `${coll}:${trove}`;
-	return key === state.lastKey ? null : { key, troveId: trove };
+	const key = linkedLoanKey(state.account, state.link);
+	const troveId = state.link.trove;
+	if (key === null || troveId === null || key === state.lastKey) return null;
+	if (state.selected ? state.selected.status !== 'closed' : state.reading) return null;
+	return { key, troveId };
 }
 
 /** The mode chosen for this loan, else the one remembered in this browser, else the subgraph's guess from how it was opened */

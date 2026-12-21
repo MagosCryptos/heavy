@@ -103,33 +103,6 @@
 			<p>Connect your wallet to manage your loan.</p>
 			<ConnectWalletButton size="md" />
 		</div>
-	{:else if !screen.trove && troves.error}
-		<!-- A failed subgraph query isn't "no loan" -->
-		<div class="loan-state">
-			<p>Your loans couldn't be loaded.</p>
-			<RetryButton retrying={troves.reading} onclick={() => screen.retryTroves()} />
-		</div>
-	{:else if !screen.trove && (troves.reading || screen.lookupPending)}
-		<div class="loan-state">
-			<LoadingSpinner size="lg" />
-			<span>Loading your loan…</span>
-		</div>
-	{:else if !screen.trove && troves.source === 'chain'}
-		<div class="loan-state">
-			<p>
-				{namesLoanByTrove(screen.link)
-					? "This loan isn't among the ones found on the chain for this account."
-					: 'No loan was found on the chain for this account.'}
-			</p>
-			<ChainListedLoans onadded={openAddedLoan} />
-		</div>
-	{:else if !screen.trove}
-		<div class="loan-state">
-			<p>No loan found for this account.</p>
-			<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>
-				Open a Position
-			</Button>
-		</div>
 	{:else if screen.closedStatus}
 		<div class="loan-state">
 			<p>
@@ -165,6 +138,38 @@
 				onclick={() => goto(resolve('account/'))}
 			>
 				View Account
+			</Button>
+		</div>
+	{:else if screen.isAnothers}
+		<div class="loan-state">
+			<p>This loan belongs to another account.</p>
+			<Button variant="primary" onclick={() => goto(resolve('account/'))}>View Account</Button>
+		</div>
+	{:else if !screen.trove && troves.error}
+		<!-- A failed subgraph query isn't "no loan" -->
+		<div class="loan-state">
+			<p>Your loans couldn't be loaded.</p>
+			<RetryButton retrying={troves.reading} onclick={() => screen.retryTroves()} />
+		</div>
+	{:else if !screen.trove && (troves.reading || screen.lookupPending)}
+		<div class="loan-state">
+			<LoadingSpinner size="lg" />
+			<span>Loading your loan…</span>
+		</div>
+	{:else if !screen.trove && troves.source === 'chain'}
+		<div class="loan-state">
+			<p>
+				{namesLoanByTrove(screen.link)
+					? "This loan isn't among the ones found on the chain for this account."
+					: 'No loan was found on the chain for this account.'}
+			</p>
+			<ChainListedLoans onadded={openAddedLoan} />
+		</div>
+	{:else if !screen.trove}
+		<div class="loan-state">
+			<p>No loan found for this account.</p>
+			<Button variant="primary" onclick={() => goto(resolve('borrow/eth/'))}>
+				Open a Position
 			</Button>
 		</div>
 	{:else if screen.view && screen.leveraged}
