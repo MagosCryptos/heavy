@@ -128,6 +128,140 @@ describe('a stored RPC override', () => {
 	});
 });
 
+// viem's fallback starts every request at the first RPC, so one that takes
+// requests and never answers cost each of them the whole timeout, ten seconds,
+// for as long as it hung: the page looked frozen, and nothing said why
+describe('readTransport: a configured RPC that takes a request and never answers', () => {
+	const CONFIGURED = 'ethereum-rpc.publicnode.com';
+	const BEHIND = 'rpc.walletconnect.org';
+	const MINUTE = 60_000;
+
+	afterEach(() => {
+		vi.useRealTimers();
+		vi.unstubAllGlobals();
+		vi.doUnmock('#lib/utils/timing.js');
+		vi.resetModules();
+	});
+
+	/** The two RPCs, as `stands` says of each, and `ask`, which says who was asked and who answered */
+	async function twoRpcs() {
+		vi.resetModules();
+		vi.doMock('#lib/utils/timing.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/utils/timing.js')>()),
+			NETWORK_TIMEOUT_MS: 50
+		}));
+		// The timeouts are real, and the test moves the clock on by a minute
+		vi.useFakeTimers({ toFake: ['Date'] });
+		const stands: Record<string, 'answers' | 'hangs' | 'refuses'> = {
+			[CONFIGURED]: 'hangs',
+			[BEHIND]: 'answers'
+		};
+		const asked: string[] = [];
+		const gaveUp: string[] = [];
+		const requests: string[] = [];
+		vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+			const { host } = new URL(url);
+			asked.push(host);
+			requests.push(host);
+			if (stands[host] === 'refuses') return new Response('no backend', { status: 503 });
+			if (stands[host] === 'hangs') {
+				await new Promise((_resolve, reject) => {
+					init.signal!.addEventListener('abort', () => {
+						gaveUp.push(host);
+						reject(init.signal!.reason);
+					});
+				});
+			}
+			return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: host }), {
+				headers: { 'content-type': 'application/json' }
+			});
+		});
+		const { chain, readTransport } = await import('#lib/internals/web3/config.js');
+		const transport = readTransport()({ chain });
+		const ask = async () => {
+			asked.length = gaveUp.length = 0;
+			const answeredBy = await transport.request({ method: 'eth_blockNumber' });
+			return { answeredBy, asked: [...asked], gaveUp: [...gaveUp] };
+		};
+		const passes = (ms: number) => vi.setSystemTime(Date.now() + ms);
+		return { stands, ask, passes, gaveUp, requests };
+	}
+
+	it('costs one request the timeout: from the next on the other is asked first', async () => {
+		const { ask, passes } = await twoRpcs();
+
+		expect(await ask()).toEqual({
+			answeredBy: BEHIND,
+			asked: [CONFIGURED, BEHIND],
+			gaveUp: [CONFIGURED]
+		});
+		expect(await ask()).toEqual({ answeredBy: BEHIND, asked: [BEHIND], gaveUp: [] });
+		passes(MINUTE - 1);
+		expect((await ask()).asked).toEqual([BEHIND]);
+	});
+
+	it('is asked again beside a request each minute, which waits for the other alone', async () => {
+		const { ask, passes, gaveUp, requests } = await twoRpcs();
+		await ask();
+
+		for (let minute = 1; minute <= 2; minute++) {
+			passes(MINUTE);
+			const { answeredBy, asked, gaveUp: before } = await ask();
+			expect(answeredBy).toBe(BEHIND);
+			expect(asked.toSorted()).toEqual([CONFIGURED, BEHIND].toSorted());
+			expect(before).toEqual([]);
+			expect((await ask()).asked).toEqual([BEHIND]);
+			await vi.waitFor(() => expect(gaveUp).toEqual([CONFIGURED]));
+			expect((await ask()).asked).toEqual([BEHIND]);
+		}
+		// Once each time: viem asks again 150 ms after a request it may retry
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		expect(requests.filter((host) => host === CONFIGURED)).toHaveLength(3);
+	});
+
+	it('is asked first again once it has answered', async () => {
+		const { stands, ask, passes } = await twoRpcs();
+		await ask();
+		stands[CONFIGURED] = 'answers';
+		expect((await ask()).asked).toEqual([BEHIND]);
+
+		passes(MINUTE);
+		await ask();
+
+		await vi.waitFor(async () =>
+			expect(await ask()).toEqual({ answeredBy: CONFIGURED, asked: [CONFIGURED], gaveUp: [] })
+		);
+	});
+
+	it('is asked where the other one fails meanwhile, and first again once it answered that', async () => {
+		const { stands, ask } = await twoRpcs();
+		await ask();
+		stands[CONFIGURED] = 'answers';
+		stands[BEHIND] = 'refuses';
+
+		expect(await ask()).toEqual({
+			answeredBy: CONFIGURED,
+			asked: [BEHIND, CONFIGURED],
+			gaveUp: []
+		});
+		expect((await ask()).asked).toEqual([CONFIGURED]);
+	});
+
+	// It costs a request no wait, and is back in use as soon as it answers
+	it('is asked first each time where it fails at once', async () => {
+		const { stands, ask } = await twoRpcs();
+		stands[CONFIGURED] = 'refuses';
+
+		for (let request = 0; request < 2; request++) {
+			expect(await ask()).toEqual({
+				answeredBy: BEHIND,
+				asked: [CONFIGURED, BEHIND],
+				gaveUp: []
+			});
+		}
+	});
+});
+
 describe('readTransport: what the RPC status hears', () => {
 	afterEach(() => {
 		vi.useRealTimers();

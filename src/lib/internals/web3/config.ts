@@ -1,5 +1,5 @@
 import { createConfig, type CreateConnectorFn } from '@wagmi/core';
-import { fallback, http, type Chain, type Transport } from 'viem';
+import { http, type Chain, type Transport } from 'viem';
 import {
 	CHAIN_CONFIG,
 	WALLET_CONNECT_PROJECT_ID,
@@ -7,6 +7,7 @@ import {
 	hasWalletConnectReadFallback
 } from './env.js';
 import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
+import { readFallback } from './readFallback.js';
 import { reportingOutcomes } from './rpcStatus.js';
 
 // Multicall3 sits at the same address on mainnet and nearly every other
@@ -47,9 +48,9 @@ export const chain: Chain = {
 
 /**
  * Reads go to PUBLIC_CHAIN_RPC_URL, with WalletConnect's RPC behind it as the
- * fallback. Without the explicit http() first, AppKit's adapter puts its own
- * RPC (metered against the project ID) in front of the configured one. Each request's outcome goes to
- * rpcStatus.ts, for the RPC health state object.
+ * fallback (metered against the project ID), first while the configured one
+ * hangs. Each request's outcome goes to rpcStatus.ts, for the RPC health state
+ * object.
  */
 export function readTransport(): Transport {
 	const primary = http(CHAIN_CONFIG.rpcUrl, { timeout: NETWORK_TIMEOUT_MS });
@@ -58,7 +59,7 @@ export function readTransport(): Transport {
 	url.searchParams.set('chainId', `eip155:${CHAIN_CONFIG.id}`);
 	url.searchParams.set('projectId', WALLET_CONNECT_PROJECT_ID);
 	return reportingOutcomes(
-		fallback([primary, http(url.toString(), { timeout: NETWORK_TIMEOUT_MS })])
+		readFallback(primary, http(url.toString(), { timeout: NETWORK_TIMEOUT_MS }))
 	);
 }
 
