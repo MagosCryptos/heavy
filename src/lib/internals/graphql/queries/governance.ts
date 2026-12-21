@@ -6,7 +6,7 @@ export const GOVERNANCE_GLOBAL_DATA = subgraphQuery(
 	'GovernanceGlobalData',
 	'',
 	`
-		governanceInitiatives {
+		governanceInitiatives(first: 1000) {
 			id
 		}
 		governanceVotingPower(id: "total") {

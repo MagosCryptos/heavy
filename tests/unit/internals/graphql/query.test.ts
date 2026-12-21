@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { parse } from 'graphql';
 import { subgraphQuery } from '#lib/internals/graphql/query.js';
 
 /**
@@ -57,5 +58,20 @@ describe('the queries of the app', () => {
 		expect(query).toContain('_meta(block: { number_gte: $floor })');
 		// Once: a second _meta would be a second floor
 		expect(query.split('_meta(').length).toBe(2);
+	});
+
+	// The Graph hands back 100 rows of a list that names no `first`, and nothing
+	// says that there were more. One asked for by its `id` is no list
+	it.each(queries)('%s says how many rows of a list it takes', (_name, query) => {
+		const unbounded = parse(query).definitions.flatMap((definition) =>
+			definition.kind !== 'OperationDefinition'
+				? []
+				: definition.selectionSet.selections.flatMap((field) => {
+						if (field.kind !== 'Field' || field.name.value === '_meta') return [];
+						const named = field.arguments?.map((argument) => argument.name.value) ?? [];
+						return named.includes('first') || named.includes('id') ? [] : [field.name.value];
+					})
+		);
+		expect(unbounded).toEqual([]);
 	});
 });
