@@ -358,10 +358,9 @@ describe('flowContext Safe/multisig support', () => {
 
 		it('fails a step whose call failed inside the Safe, and proposes it again on retry', async () => {
 			mockIsSafeAccount.mockResolvedValue(true);
-			mockWaitForReceipt.mockResolvedValueOnce({
-				status: 'success',
-				logs: [executionLog(EXECUTION_FAILURE)]
-			});
+			const failed = { status: 'success', logs: [executionLog(EXECUTION_FAILURE)] };
+			mockWaitForReceipt.mockResolvedValueOnce(failed);
+			mockGetReceipt.mockResolvedValueOnce(failed);
 			const flowContext = await importContext();
 			const send = vi.fn().mockResolvedValue(SAFE_TX_HASH);
 
@@ -371,7 +370,8 @@ describe('flowContext Safe/multisig support', () => {
 			expect(flowContext.flow?.steps[0]!.error?.message).toBe(
 				'Your Safe executed this transaction, but the call inside it failed.'
 			);
-			expect(flowContext.flow?.steps[0]!.requestId).toBeUndefined();
+			// It stays linked, to be looked at
+			expect(flowContext.flow?.steps[0]!.hash).toBe(MINED_HASH);
 
 			await flowContext.retry();
 			expect(send).toHaveBeenCalledTimes(2);

@@ -18,7 +18,11 @@ import { Web3TransactionError } from './web3TransactionError.js';
  * sends for one says how its requests are followed.
  */
 export interface Deferral {
-	/** The hash of the transaction that carries the request out, once there is one. `signal` ends the wait */
+	/**
+	 * The hash of the transaction that carries the request out, once there is
+	 * one: `id` itself, where the wallet carried it out at once and answered with
+	 * that transaction's hash. `signal` ends the wait
+	 */
 	resolve: (id: Hash, signal: AbortSignal) => Promise<Hash>;
 	/**
 	 * What a mined, successful receipt says of the request: null when the
@@ -162,6 +166,40 @@ export function judgeReplacement(
 }
 
 /**
+ * Whether the request `id` is the transaction `hash` itself, as a wallet that
+ * carries one out at once can answer with. It goes where that transaction
+ * goes: nothing else will carry it out
+ */
+export function isTransactionItself(id: Hash | null, hash: Hash): boolean {
+	return id?.toLowerCase() === hash.toLowerCase();
+}
+
+/**
+ * What the receipt of a mined transaction says of what was sent: null when it
+ * did the work. Otherwise why it did not, and whether the request it was to
+ * carry out still `stands`, to be resolved again: sent anew, it could be
+ * carried out twice.
+ *
+ * One that reverted carried nothing out, so a request stands, unless it is
+ * that transaction itself. One that mined successfully may have failed inside,
+ * or be some other one the resolver named, so only the request's own
+ * judgement says whether it was carried out
+ */
+export function judgeMined(
+	sent: { hash: Hash; id: Hash | null },
+	receipt: Pick<TransactionReceipt, 'status' | 'logs'>,
+	deferral: Deferral | undefined
+): { error: Error; stands: boolean } | null {
+	const { hash, id } = sent;
+	if (receipt.status === 'reverted') {
+		const stands = deferral !== undefined && id !== null && !isTransactionItself(id, hash);
+		return { error: new Web3TransactionError('reverted'), stands };
+	}
+	const problem = id !== null && deferral ? deferral.judge(receipt.logs, id) : null;
+	return problem && { error: new Error(problem.message), stands: !problem.spent };
+}
+
+/**
  * What to do with a transaction that already has something behind it.
  *
  * It keeps what it was sent with, so a second run never has to guess. `hash`
@@ -172,8 +210,8 @@ export function judgeReplacement(
  * the receipt of the transaction (null when the chain doesn't hold one yet):
  *
  * - `complete`: mined, and for a deferred request carried out
- * - `resolveAgain`: a mined transaction that did not carry the request out;
- *   the request is resolved again
+ * - `resolveAgain`: mined, and the request it was to carry out still stands
+ *   (`judgeMined`): it is resolved again
  * - `rebuild`: it can never do the work (reverted, or the request ran and
  *   failed), so it is cleared and sent again
  * - `rewait`: not mined yet; the same transaction is waited for, never another sent
@@ -187,16 +225,9 @@ export function reconcileSent(
 ): 'complete' | 'resolveAgain' | 'rebuild' | 'rewait' | 'resolve' | 'send' {
 	if (sent.hash) {
 		if (!receipt) return 'rewait';
-		if (receipt.status === 'reverted') return 'rebuild';
-
-		// Mined successfully. A transaction can mine successfully while the
-		// request inside it failed, or while it is some other one the resolver
-		// named, so a request counts only on its own judgement
-		if (sent.id && deferral) {
-			const problem = deferral.judge(receipt.logs, sent.id);
-			if (problem) return problem.spent ? 'rebuild' : 'resolveAgain';
-		}
-		return 'complete';
+		const problem = judgeMined({ hash: sent.hash, id: sent.id }, receipt, deferral);
+		if (!problem) return 'complete';
+		return problem.stands ? 'resolveAgain' : 'rebuild';
 	}
 
 	if (sent.id) return 'resolve';

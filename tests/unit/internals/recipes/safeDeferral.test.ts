@@ -80,7 +80,8 @@ describe('a step with a stored transaction', () => {
 	describe('from a Safe, with the proposal stored too', () => {
 		it.each<[Case, Decision]>([
 			['not found', 'rewait'],
-			['reverted', 'rebuild'],
+			// The Safe's nonce went back with it: the proposal is where it was
+			['reverted', 'resolveAgain'],
 			['the Safe executed this proposal', 'complete'],
 			// The call inside failed: the proposal is used up, so a new one is built
 			['the Safe executed this proposal and the call failed', 'rebuild'],
@@ -152,10 +153,10 @@ describe('for every combination', () => {
 	});
 
 	it('sends the step again only when its transaction can never do the work', () => {
-		for (const { receipt, decision } of combinations) {
+		for (const { stored, safe, receipt, decision } of combinations) {
 			if (decision !== 'rebuild') continue;
-			expect(['reverted', 'the Safe executed this proposal and the call failed']).toContain(
-				receipt
+			expect(receipt).toBe(
+				stored.id && safe ? 'the Safe executed this proposal and the call failed' : 'reverted'
 			);
 		}
 	});

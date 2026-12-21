@@ -14,6 +14,8 @@ import type { Deferral } from '#lib/web3state/mining.js';
 const HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const REPLACEMENT = ('0x' + '2'.repeat(64)) as `0x${string}`;
 const ID = ('0x' + 'a'.repeat(64)) as `0x${string}`;
+// The same, as a node may write it
+const SHOUTED = `0x${'A'.repeat(64)}` as const;
 // The chain's client, which the wait for a receipt is made through
 const CLIENT = { id: 'client' };
 const wagmi = { id: 'config', getClient: () => CLIENT } as unknown as Config;
@@ -149,7 +151,6 @@ describe('findSent', () => {
 
 	it('takes a hash written in other case for the same transaction', async () => {
 		const { findSent } = await load();
-		const SHOUTED = `0x${'A'.repeat(64)}` as const;
 
 		const record = await findSent(ID, async () => ({ ...SENT, hash: SHOUTED }));
 
@@ -236,7 +237,14 @@ describe('reconcileSent', () => {
 		['rebuild', { hash: HASH, id: ID }, mined, judging({ message: 'it failed', spent: true })],
 		['resolveAgain', { hash: HASH, id: ID }, mined, judging({ message: 'another', spent: false })],
 		['rewait', { hash: HASH, id: ID }, null, judging({ message: 'another', spent: false })],
-		['rebuild', { hash: HASH, id: ID }, reverted, judging(null)]
+		// It carried nothing out, so the request stands
+		['resolveAgain', { hash: HASH, id: ID }, reverted, judging(null)],
+		// with nobody to resolve it, it can only be sent
+		['rebuild', { hash: HASH, id: ID }, reverted, undefined],
+		// unless it is the request itself, which a wallet that carries one out at
+		// once can answer with
+		['rebuild', { hash: ID, id: ID }, reverted, judging(null)],
+		['rebuild', { hash: SHOUTED, id: ID }, reverted, judging(null)]
 	] as const)('%s for %o', async (decision, sent, receipt, deferral) => {
 		const { reconcileSent } = await load();
 

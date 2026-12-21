@@ -18,6 +18,8 @@ import { invalidate, type Tag } from './invalidation.js';
 import {
 	awaitMined,
 	findSent,
+	isTransactionItself,
+	judgeMined,
 	judgeReplacement,
 	noteMinedBlock,
 	readsReachMinedBlock,
@@ -238,15 +240,12 @@ export class Web3Transaction {
 		if (stopped()) return 'stopped';
 		if (landed.abandoned !== null) throw new Web3TransactionError(landed.abandoned);
 		// A mined revert has to be checked for explicitly (see awaitMined)
-		if (landed.receipt.status !== 'success') throw new Web3TransactionError('reverted');
-
-		if (this.id !== null && deferral) {
-			const problem = deferral.judge(landed.receipt.logs, this.id);
-			if (problem) {
-				this.hash = null;
-				if (problem.spent) this.id = null;
-				throw new Error(problem.message);
-			}
+		const problem = judgeMined({ hash: this.hash, id: this.id }, landed.receipt, deferral);
+		if (problem) {
+			// Not the transaction of a request that still stands. Any other is kept,
+			// to be looked at, and cleared as the next run sends anew
+			if (problem.stands) this.hash = null;
+			throw problem.error;
 		}
 
 		this.status = 'success';
@@ -295,9 +294,14 @@ export class Web3Transaction {
 			this.unmined = false;
 			// Its nonce is another transaction's: it is the one held still (one
 			// whose own receipt the chain holds was replaced by nothing)
-			// A request stands: the transaction that was to carry it out was
-			// replaced, not the request, which is resolved again
-			if (verdict) this.hash = verdict.kind === 'follow' ? verdict.hash : null;
+			if (verdict) {
+				const followed = verdict.kind === 'follow' ? verdict.hash : null;
+				// A request stands: the transaction that was to carry it out was
+				// replaced, not the request, which is resolved again. Unless it is
+				// that transaction, and goes with it
+				if (isTransactionItself(this.id, hash)) this.id = followed;
+				this.hash = followed;
+			}
 			// Whether a request was carried out only its own judgement says
 			const didItsWork =
 				this.hash !== null && mined.receipt.status === 'success' && !this.#options.deferral;

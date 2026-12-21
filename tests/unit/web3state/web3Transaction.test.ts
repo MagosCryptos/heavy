@@ -1054,31 +1054,6 @@ describe('a transaction whose wallet hands back a request', () => {
 		);
 	});
 
-	// Whoever was to carry the request out cancelled their transaction, or
-	// sent another in its place: the request itself still stands with the
-	// wallet, and proposed again it could be carried out twice
-	it('keeps the request when the transaction that was to carry it out is replaced, and resolves it again', async () => {
-		const { make } = await load();
-		waitForTransactionReceipt
-			.mockImplementationOnce(async (_client, { onReplaced }) => {
-				onReplaced({ reason: 'cancelled', transaction: { hash: SECOND } });
-				return { status: 'success', logs: [] };
-			})
-			.mockResolvedValue({ status: 'success', logs: [] });
-		const resolve = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValue(SECOND);
-		const send = vi.fn().mockResolvedValue(ID);
-		const transaction = make({ send, deferral: { ...carriedOut, resolve } });
-
-		await expect(transaction.run()).rejects.toMatchObject({ reason: 'cancelled' });
-		expect(transaction.id).toBe(ID);
-		expect(transaction.hash).toBeNull();
-
-		await expect(transaction.run()).resolves.toBe('done');
-		expect(send).toHaveBeenCalledTimes(1);
-		expect(resolve.mock.calls.map(([id]) => id)).toEqual([ID, ID]);
-		expect(transaction.hash).toBe(SECOND);
-	});
-
 	it('ends the wait for the request when it is stopped', async () => {
 		const { make } = await load();
 		let signal!: AbortSignal;
@@ -1128,43 +1103,153 @@ describe('a transaction whose wallet hands back a request', () => {
 		expect(judge).toHaveBeenCalledWith(logs, ID);
 	});
 
-	it('sends a new request when the one it sent ran and failed', async () => {
-		const { make } = await load();
-		const judge = vi
-			.fn()
-			.mockReturnValueOnce({ message: 'the call inside it failed', spent: true })
-			.mockReturnValue(null);
-		const send = vi.fn().mockResolvedValue(ID);
-		const transaction = make({ send, deferral: { ...carriedOut, judge } });
+	/**
+	 * What becomes of a request as the transaction named for it ends, and what
+	 * a run after that does. The request stands, to be resolved again: proposed
+	 * anew it could be carried out twice. Unless it ran and failed, or is that
+	 * transaction itself (a wallet that carries one out at once answers with
+	 * its hash, and the resolver hands it back), which nothing else carries out:
+	 * then the wallet is asked anew
+	 */
+	describe('whose transaction', () => {
+		const mined = { status: 'success', logs: [] };
+		const inItsPlace = (reason: string) => async (_client: unknown, wait: unknown) => {
+			(wait as { onReplaced: (r: object) => void }).onReplaced({
+				reason,
+				transaction: { hash: SECOND }
+			});
+			return mined;
+		};
+		// What the resolver names: the transaction that carries the request out,
+		// or the request, which was that transaction from the start
+		const NAMED = { 'another transaction': HASH, 'the request itself': ID };
+		const ENDS = {
+			'carries it out': { wait: async () => mined },
+			'turns out another one': {
+				wait: async () => mined,
+				judged: { message: 'another transaction', spent: false }
+			},
+			'has it run and fail': {
+				wait: async () => mined,
+				judged: { message: 'the call inside it failed', spent: true }
+			},
+			reverts: { wait: async () => ({ status: 'reverted', logs: [] }), judged: undefined },
+			'is repriced': { wait: inItsPlace('repriced'), judged: undefined },
+			'is cancelled': { wait: inItsPlace('cancelled'), judged: undefined },
+			'is replaced': { wait: inItsPlace('replaced'), judged: undefined }
+		};
 
-		await expect(transaction.run()).rejects.toThrow('the call inside it failed');
-		expect(transaction.hash).toBeNull();
-		expect(transaction.id).toBeNull();
+		it.each([
+			[
+				'another transaction',
+				'carries it out',
+				{ status: 'success', hash: HASH, id: ID },
+				'is done'
+			],
+			[
+				'another transaction',
+				'turns out another one',
+				{ status: 'error', hash: null, id: ID },
+				'resolves it'
+			],
+			[
+				'another transaction',
+				'has it run and fail',
+				{ status: 'error', hash: HASH, id: ID },
+				'asks anew'
+			],
+			['another transaction', 'reverts', { status: 'error', hash: null, id: ID }, 'resolves it'],
+			[
+				'another transaction',
+				'is repriced',
+				{ status: 'success', hash: SECOND, id: ID },
+				'is done'
+			],
+			[
+				'another transaction',
+				'is cancelled',
+				{ status: 'error', hash: null, id: ID },
+				'resolves it'
+			],
+			[
+				'another transaction',
+				'is replaced',
+				{ status: 'error', hash: null, id: ID },
+				'resolves it'
+			],
+			['the request itself', 'carries it out', { status: 'success', hash: ID, id: ID }, 'is done'],
+			[
+				'the request itself',
+				'turns out another one',
+				{ status: 'error', hash: null, id: ID },
+				'resolves it'
+			],
+			[
+				'the request itself',
+				'has it run and fail',
+				{ status: 'error', hash: ID, id: ID },
+				'asks anew'
+			],
+			['the request itself', 'reverts', { status: 'error', hash: ID, id: ID }, 'asks anew'],
+			[
+				'the request itself',
+				'is repriced',
+				{ status: 'success', hash: SECOND, id: SECOND },
+				'is done'
+			],
+			[
+				'the request itself',
+				'is cancelled',
+				{ status: 'error', hash: null, id: null },
+				'asks anew'
+			],
+			['the request itself', 'is replaced', { status: 'error', hash: null, id: null }, 'asks anew']
+		] as const)('(%s) %s: held as %o, and a run after that %s', async (named, end, held, then) => {
+			const { make } = await load();
+			const { wait, judged } = ENDS[end] as { wait: () => Promise<object>; judged?: object };
+			waitForTransactionReceipt.mockImplementationOnce(wait).mockResolvedValue(mined);
+			getTransactionReceipt.mockImplementation(async () =>
+				end === 'reverts' ? { status: 'reverted', logs: [] } : mined
+			);
+			const send = vi.fn().mockResolvedValue(ID);
+			const resolve = vi.fn().mockResolvedValue(NAMED[named]);
+			// What is named second does the work
+			const judge = vi.fn(() => (resolve.mock.calls.length > 1 ? null : (judged ?? null)));
+			const transaction = make({ send, deferral: { resolve, judge } as Deferral });
 
-		await expect(transaction.run()).resolves.toBe('done');
-		expect(send).toHaveBeenCalledTimes(2);
-	});
+			await transaction.run().catch(() => {});
 
-	// The resolver named another transaction: the request still stands, and
-	// sending it again would have it carried out twice
-	it('resolves the same request again when the transaction named did not carry it out', async () => {
-		const { make } = await load();
-		const judge = vi
-			.fn()
-			.mockReturnValueOnce({ message: 'another transaction', spent: false })
-			.mockReturnValue(null);
-		const resolve = vi.fn().mockResolvedValueOnce(SECOND).mockResolvedValue(HASH);
-		const send = vi.fn().mockResolvedValue(ID);
-		const transaction = make({ send, deferral: { resolve, judge } });
+			const { status, hash, id } = transaction;
+			expect({ status, hash, id }).toEqual(held);
 
-		await expect(transaction.run()).rejects.toThrow('another transaction');
-		expect(transaction.hash).toBeNull();
-		expect(transaction.id).toBe(ID);
+			await expect(transaction.run()).resolves.toBe('done');
+			expect(send).toHaveBeenCalledTimes(then === 'asks anew' ? 2 : 1);
+			expect(resolve).toHaveBeenCalledTimes(then === 'is done' ? 1 : 2);
+		});
 
-		await expect(transaction.run()).resolves.toBe('done');
-		expect(send).toHaveBeenCalledTimes(1);
-		expect(resolve).toHaveBeenCalledTimes(2);
-		expect(transaction.hash).toBe(HASH);
+		it.each([
+			['is another one', { message: 'another transaction', spent: false }],
+			['had it run and fail', { message: 'the call inside it failed', spent: true }]
+		])('fails with what the judgement says where it %s', async (_which, judged) => {
+			const { make } = await load();
+			const transaction = make({
+				send: async () => ID,
+				deferral: { ...carriedOut, judge: () => judged }
+			});
+
+			await expect(transaction.run()).rejects.toThrow(judged.message);
+		});
+
+		// The judge looks for the request in the transaction that was mined
+		it('is judged as the repriced one where it is the request itself', async () => {
+			const { make } = await load();
+			waitForTransactionReceipt.mockImplementationOnce(inItsPlace('repriced'));
+			const judge = vi.fn().mockReturnValue(null);
+
+			await make({ send: async () => ID, deferral: { resolve: async () => ID, judge } }).run();
+
+			expect(judge).toHaveBeenCalledWith([], SECOND);
+		});
 	});
 
 	// Whoever holds the request keeps it: nothing of the account's is on its way

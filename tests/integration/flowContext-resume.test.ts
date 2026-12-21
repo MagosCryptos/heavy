@@ -193,27 +193,26 @@ describe('retrying a Safe step that stored both hashes', () => {
 		expect(flowContext.flow?.steps[0]!.requestId).toBe(NEW_SAFE_TX_HASH);
 	});
 
-	it('builds a new proposal when the transaction reverted', async () => {
+	// The Safe's nonce went back with it, so the first proposal still stands:
+	// proposed a second time, and both signed, it was carried out twice
+	it('resolves the proposal again, and sends nothing, when the transaction named reverted', async () => {
 		const flowContext = await importContext();
 		const send = await failedWithBothHashes(flowContext);
 		mockGetReceipt.mockResolvedValueOnce(reverted);
-		send.mockResolvedValueOnce(NEW_SAFE_TX_HASH);
-		mockWaitForReceipt.mockResolvedValueOnce({
-			status: 'success',
-			logs: [log(EXECUTION_SUCCESS, NEW_SAFE_TX_HASH)],
-			blockNumber: 1n
-		});
+		mockWaitForSafe.mockResolvedValueOnce(OTHER_MINED_HASH);
 
 		await flowContext.retry();
 
-		expect(send).toHaveBeenCalledTimes(2);
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(mockWaitForSafe).toHaveBeenLastCalledWith(SAFE_TX_HASH, expect.any(AbortSignal));
 		expect(flowContext.flow?.status).toBe('success');
+		expect(flowContext.flow?.steps[0]!.hash).toBe(OTHER_MINED_HASH);
 	});
 
 	it('forgets the old hashes while the new proposal is being signed', async () => {
 		const flowContext = await importContext();
 		const send = await failedWithBothHashes(flowContext);
-		mockGetReceipt.mockResolvedValueOnce(reverted);
+		mockGetReceipt.mockResolvedValueOnce(executedAndFailed);
 		let sign!: (hash: `0x${string}`) => void;
 		send.mockReturnValueOnce(new Promise((resolve) => (sign = resolve)));
 
