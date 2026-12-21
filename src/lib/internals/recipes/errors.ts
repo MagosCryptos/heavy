@@ -3,11 +3,14 @@
 import {
 	BaseError,
 	ContractFunctionExecutionError,
-	ContractFunctionRevertedError,
+	InsufficientFundsError,
+	RpcError,
+	RpcRequestError,
 	UserRejectedRequestError,
-	type Abi
+	type Abi,
+	type ContractFunctionRevertedError
 } from 'viem';
-import { Web3TransactionError } from '#lib/web3state/index.js';
+import { revertOf, Web3TransactionError } from '#lib/web3state/index.js';
 import { BorrowerOperations } from '#lib/internals/abi/BorrowerOperations.js';
 import { TroveManager } from '#lib/internals/abi/TroveManager.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
@@ -137,12 +140,25 @@ const CALL_REVERT_MESSAGES: Record<string, Record<string, string>> = {
 	}
 };
 
-function isUserRejection(error: unknown): boolean {
-	if (error instanceof UserRejectedRequestError) return true;
-	const code = (error as { code?: unknown }).code;
-	if (code === 4001 || code === 5000) return true;
-	const details = (error as { details?: unknown }).details;
-	return typeof details === 'string' && /user (rejected|denied)/i.test(details);
+// How a wallet words a refusal that it doesn't give the code for (4001 or 5000,
+// which viem knows): "User canceled the request", "denied by the user?" (a
+// Ledger through MetaMask)
+const REFUSED =
+	/\buser (has )?(rejected|refused|denied|declined|cancell?ed)\b|\b(rejected|refused|denied|declined|cancell?ed) by (the )?user\b/i;
+
+// What someone else wrote, in one line and cut to fit in a sentence
+function quotable(text: string): string {
+	const line = text.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+	return line.length > 160 ? `${line.slice(0, 160)}…` : line;
+}
+
+// What a wallet or a node said of a failure. viem keeps it in `details`, under
+// a sentence for the answer's code alone (any -32000 is "Missing or invalid
+// parameters"), and a wallet can keep what its own node said a level further
+// down, under a message that says nothing (MetaMask's "Internal JSON-RPC error.")
+function wordsOf(answer: BaseError): string {
+	const { data } = (answer.cause ?? {}) as { data?: { message?: unknown } };
+	return quotable(typeof data?.message === 'string' ? data.message : (answer.details ?? ''));
 }
 
 // What the web3state layer finds of a transaction, said to the user
@@ -157,40 +173,60 @@ const TRANSACTION_MESSAGES: Record<Web3TransactionError['reason'], string> = {
 		'Your transaction was sent, but the connection to the chain failed before it was seen mined. Retry looks for it again and sends nothing.'
 };
 
+// A revert, in the app's words for the contract's error or string
+function describeRevert(revert: ContractFunctionRevertedError, error: BaseError): string {
+	const name = revert.data?.errorName;
+	if (name && name !== 'Error' && CUSTOM_ERROR_MESSAGES[name]) {
+		return CUSTOM_ERROR_MESSAGES[name];
+	}
+	// What a node that hands back no data says before the string, and all it
+	// says of a revert without one
+	const reason = revert.reason?.replace(/^execution reverted(: |$)/i, '');
+	if (reason) {
+		const call = error.walk((e) => e instanceof ContractFunctionExecutionError);
+		const callMessage =
+			call instanceof ContractFunctionExecutionError
+				? CALL_REVERT_MESSAGES[call.functionName]?.[reason]
+				: undefined;
+		return (
+			callMessage ??
+			REVERT_REASON_MESSAGES[reason] ??
+			`The transaction would fail: ${quotable(reason)}.`
+		);
+	}
+	if (name && name !== 'Error') return `The transaction would fail (${name}).`;
+	return 'The transaction would fail on-chain.';
+}
+
 /**
  * One readable sentence for a failed transaction or preparation. viem errors
  * carry the calldata, the contract call and a docs link in `message`, which
- * runs to well over a thousand characters; this never returns that.
+ * runs to well over a thousand characters; this never returns that. What a
+ * wallet or a node said of a failure of its own is quoted as theirs
  */
 export function describeTxError(error: unknown): string {
 	if (error instanceof Web3TransactionError) return TRANSACTION_MESSAGES[error.reason];
 	if (error instanceof BaseError) {
-		if (error.walk(isUserRejection)) return 'Rejected in your wallet.';
-
-		const revert = error.walk((e) => e instanceof ContractFunctionRevertedError);
-		if (revert instanceof ContractFunctionRevertedError) {
-			const name = revert.data?.errorName;
-			if (name && name !== 'Error' && CUSTOM_ERROR_MESSAGES[name]) {
-				return CUSTOM_ERROR_MESSAGES[name];
-			}
-			if (revert.reason) {
-				const call = error.walk((e) => e instanceof ContractFunctionExecutionError);
-				const callMessage =
-					call instanceof ContractFunctionExecutionError
-						? CALL_REVERT_MESSAGES[call.functionName]?.[revert.reason]
-						: undefined;
-				return (
-					callMessage ??
-					REVERT_REASON_MESSAGES[revert.reason] ??
-					`The transaction would fail: ${revert.reason}.`
-				);
-			}
-			if (name && name !== 'Error') return `The transaction would fail (${name}).`;
-			return 'The transaction would fail on-chain.';
+		// Only a node's answer comes with the request the app made of it
+		const node = error.walk((e) => e instanceof RpcRequestError);
+		const refused = error.walk((e) => e instanceof UserRejectedRequestError);
+		if (refused || (!node && REFUSED.test(error.details ?? ''))) return 'Rejected in your wallet.';
+		const revert = revertOf(error);
+		if (revert) return describeRevert(revert, error);
+		if (error.walk((e) => e instanceof InsufficientFundsError)) {
+			return 'Not enough ETH in the wallet for this transaction and its gas.';
 		}
-
-		return error.shortMessage;
+		const answer = node ?? error.walk((e) => e instanceof RpcError);
+		if (answer instanceof BaseError) {
+			const failed = `The request to ${node ? 'the RPC' : 'your wallet'} failed`;
+			const said = wordsOf(answer);
+			return said ? `${failed}: “${said}”.` : `${failed}.`;
+		}
 	}
-	if (error instanceof Error && error.message) return error.message;
+	if (error instanceof Error) {
+		// viem's and wagmi's own keep their sentence apart from the rest
+		const { shortMessage, message } = error as Error & { shortMessage?: string };
+		if (shortMessage || message) return shortMessage || message;
+	}
 	return 'Transaction failed.';
 }

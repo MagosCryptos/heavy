@@ -1,7 +1,6 @@
 // Quote system for leverage swaps using ExchangeHelpersV2
 
-import { readContract, Web3TermsMovedError } from '#lib/web3state/index.js';
-import { BaseError, ContractFunctionRevertedError } from 'viem';
+import { readContract, revertOf, Web3TermsMovedError } from '#lib/web3state/index.js';
 import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import {
@@ -43,13 +42,7 @@ async function readQuote(
 			args: [amount, collToBold, collToken.address]
 		});
 	} catch (error) {
-		if (
-			error instanceof BaseError &&
-			error.walk((e) => e instanceof ContractFunctionRevertedError)
-		) {
-			throw new InsufficientLiquidityError({ cause: error });
-		}
-		throw error;
+		throw revertOf(error) ? new InsufficientLiquidityError({ cause: error }) : error;
 	}
 }
 

@@ -9,8 +9,6 @@ import {
 	type WriteContractParameters
 } from '@wagmi/core';
 import {
-	BaseError,
-	ContractFunctionRevertedError,
 	encodeFunctionData,
 	type Abi,
 	type Address,
@@ -20,6 +18,7 @@ import {
 } from 'viem';
 import { flowSettings } from './config.js';
 import { isPlainAccount } from './plainAccount.js';
+import { revertOf } from './revert.js';
 
 declare const answered: unique symbol;
 
@@ -143,12 +142,7 @@ export async function writeContract<
 			abi: withErrors(parameters.abi as Abi, errors)
 		} as Parameters<typeof simulateContract>[1]);
 	} catch (error) {
-		if (
-			error instanceof BaseError &&
-			error.walk((e) => e instanceof ContractFunctionRevertedError)
-		) {
-			simulationReverts.add(error);
-		}
+		if (revertOf(error)) simulationReverts.add(error as Error);
 		throw error;
 	}
 

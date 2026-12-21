@@ -5,6 +5,8 @@ import {
 	HttpRequestError
 } from 'viem';
 
+import { nodeFailure } from '../../../mocks/rpcFailures.js';
+
 const COLL_TOKEN = '0x00000000000000000000000000000000000000c1';
 const E18 = 10n ** 18n;
 
@@ -124,6 +126,15 @@ describe('leverage quotes', () => {
 			readContract.mockRejectedValue(down);
 
 			await expect(calculateLeverageParams(E18, 2, 0)).rejects.toBe(down);
+		});
+
+		// viem words it as a revert of the quote, so the page told the user to
+		// try a smaller size
+		it('passes a node’s internal error through unchanged', async () => {
+			const failure = await nodeFailure({ code: -32603, message: 'Internal error' });
+			readContract.mockRejectedValue(failure);
+
+			await expect(calculateLeverageParams(E18, 2, 0)).rejects.toBe(failure);
 		});
 	});
 

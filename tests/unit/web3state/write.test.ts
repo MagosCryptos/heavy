@@ -10,6 +10,7 @@ import {
 } from 'viem';
 import { configure } from '#lib/web3state/index.js';
 import { isSimulationRevert, writeContract } from '#lib/web3state/write.js';
+import { nodeFailure } from '../../mocks/rpcFailures.js';
 import { tellSending } from '../../mocks/sending.js';
 
 const mockSimulateContract = vi.fn();
@@ -186,6 +187,12 @@ describe('writeContract', () => {
 			mockSimulateContract.mockRejectedValueOnce(plain);
 			await expect(writeContract(params())).rejects.toBe(plain);
 			expect(isSimulationRevert(plain)).toBe(false);
+
+			// viem words this one as a revert
+			const internal = await nodeFailure({ code: -32603, message: 'Internal error' });
+			mockSimulateContract.mockRejectedValueOnce(internal);
+			await expect(writeContract(params())).rejects.toBe(internal);
+			expect(isSimulationRevert(internal)).toBe(false);
 		});
 
 		it('does not mark a failure of the wallet after a passing simulation', async () => {

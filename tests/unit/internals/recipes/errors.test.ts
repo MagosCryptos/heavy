@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { ConnectorAccountNotFoundError } from '@wagmi/core';
 import {
 	ContractFunctionExecutionError,
 	ContractFunctionRevertedError,
-	UserRejectedRequestError,
+	HttpRequestError,
 	decodeErrorResult,
 	encodeErrorResult,
 	parseAbi,
@@ -13,6 +14,7 @@ import { describeTxError, PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { SBoldAbi } from '#lib/internals/abi/SBold.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
+import { nodeFailure, walletFailure } from '../../../mocks/rpcFailures.js';
 
 const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -37,12 +39,16 @@ function revert(data: `0x${string}`, abi: Abi) {
 	);
 }
 
-// A `require` that refused with a message, as the node hands it back
-function revertString(message: string) {
+function errorString(message: string) {
 	const abi: Abi = [
 		{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }
 	];
-	return revert(encodeErrorResult({ abi, errorName: 'Error', args: [message] }), ZAPPER_ABI);
+	return encodeErrorResult({ abi, errorName: 'Error', args: [message] });
+}
+
+// A `require` that refused with a message, as the node hands it back
+function revertString(message: string) {
+	return revert(errorString(message), ZAPPER_ABI);
 }
 
 // As the web3state layer simulates a call: its own ABI with the protocol's errors
@@ -59,14 +65,124 @@ describe('PROTOCOL_ERRORS', () => {
 });
 
 describe('describeTxError', () => {
-	it('reduces a wallet rejection to one short sentence', () => {
-		const error = executionError(
-			new UserRejectedRequestError(new Error('User rejected the request.'))
+	// By the code for it, or by the words where a wallet gives none, or another:
+	// a Ledger refused through MetaMask was shown as "The transaction would
+	// fail: Ledger device: Condition of use not satisfied …"
+	it.each([
+		[4001, 'MetaMask Tx Signature: User denied transaction signature.'],
+		[5000, 'Declined'],
+		[undefined, 'The user rejected the request.'],
+		[-32603, 'Ledger device: Condition of use not satisfied (denied by the user?) (0x6985)'],
+		[-32603, 'User refused on device'],
+		[-32603, 'Rejected by user'],
+		[-32000, 'User cancelled'],
+		[-32000, 'User canceled the request'],
+		[-32000, 'user has declined the transaction']
+	])('reduces a refusal in the wallet to one short sentence (%s, "%s")', async (code, message) => {
+		expect(describeTxError(await walletFailure({ code, message }))).toBe(
+			'Rejected in your wallet.'
 		);
-		// The raw message carries the request, the call and the docs link
-		expect(error.message.length).toBeGreaterThan(500);
+	});
 
-		expect(describeTxError(error)).toBe('Rejected in your wallet.');
+	// What the wallet said, and that it was the wallet: each was shown as a
+	// prediction ("The transaction would fail: …") or as viem's text for the
+	// code ("Missing or invalid parameters. Double check you have provided the
+	// correct parameters.")
+	it.each([
+		[
+			{ code: -32603, message: 'Internal JSON-RPC error. {"message":"transaction underpriced"}' },
+			'The request to your wallet failed: “Internal JSON-RPC error. {"message":"transaction underpriced"}”.'
+		],
+		[
+			{ code: -32000, message: 'nonce too low' },
+			'The request to your wallet failed: “nonce too low”.'
+		],
+		[
+			new Error('Request expired. Please try again.'),
+			'The request to your wallet failed: “Request expired. Please try again”.'
+		],
+		// What MetaMask was told by the node it sends through
+		[
+			{
+				code: -32603,
+				message: 'Internal JSON-RPC error.',
+				data: { code: -32000, message: 'replacement transaction underpriced' }
+			},
+			'The request to your wallet failed: “replacement transaction underpriced”.'
+		],
+		// In one line, and no more than fits a sentence
+		[
+			{ code: -32603, message: 'Internal JSON-RPC error.\n{\n  "code": -32000\n}' },
+			'The request to your wallet failed: “Internal JSON-RPC error. { "code": -32000 }”.'
+		],
+		[
+			{ code: -32603, message: 'x'.repeat(200) },
+			`The request to your wallet failed: “${'x'.repeat(160)}…”.`
+		],
+		[{ code: -32603 }, 'The request to your wallet failed.']
+	])('quotes the wallet on any other failure (%#)', async (answer, message) => {
+		expect(describeTxError(await walletFailure(answer))).toBe(message);
+	});
+
+	it.each([
+		[{ code: -32603, message: 'Internal error' }, 'Internal error'],
+		[{ code: -32000, message: 'header not found' }, 'header not found'],
+		// Nobody was asked to agree to anything
+		[{ code: -32001, message: 'Rejected by user plan' }, 'Rejected by user plan']
+	])('quotes the RPC on a failure of its own (%#)', async (answer, text) => {
+		expect(describeTxError(await nodeFailure(answer))).toBe(
+			`The request to the RPC failed: “${text}”.`
+		);
+	});
+
+	it('says that the ETH does not cover it, whoever found out', async () => {
+		const answer = {
+			code: -32000,
+			message: 'insufficient funds for gas * price + value: have 0 want 1'
+		};
+		const sentence = 'Not enough ETH in the wallet for this transaction and its gas.';
+
+		expect(describeTxError(await walletFailure(answer))).toBe(sentence);
+		expect(describeTxError(await nodeFailure(answer))).toBe(sentence);
+	});
+
+	// A node that hands back a revert without its data says it in words
+	it.each([
+		['execution reverted: BAL#528', 'Balancer, which lends the collateral, holds less'],
+		[
+			'execution reverted: WZ: Wrong coll branch',
+			'The transaction would fail: WZ: Wrong coll branch.'
+		],
+		['execution reverted', 'The transaction would fail on-chain.']
+	])('reads "%s" as the revert it is', async (message, sentence) => {
+		expect(describeTxError(await nodeFailure({ code: 3, message }))).toContain(sentence);
+	});
+
+	it('names a revert the wallet passes on', async () => {
+		const answer = {
+			code: -32603,
+			message: 'Internal JSON-RPC error.',
+			data: { code: 3, message: 'execution reverted', data: errorString('Too little received') }
+		};
+
+		expect(describeTxError(await walletFailure(answer))).toContain(
+			'The swap would return less than the minimum'
+		);
+	});
+
+	it('says a request that got no answer in viem’s words, without the details', () => {
+		expect(describeTxError(new HttpRequestError({ url: 'https://rpc.example' }))).toBe(
+			'HTTP request failed.'
+		);
+	});
+
+	// wagmi's own errors, which are not viem's, end in a line of their version
+	it('says wagmi’s own in its words, without its version', () => {
+		const connector = { name: 'MetaMask' } as never;
+
+		expect(
+			describeTxError(new ConnectorAccountNotFoundError({ address: ACCOUNT, connector }))
+		).toBe(`Account "${ACCOUNT}" not found for connector "MetaMask".`);
 	});
 
 	it('names a custom-error revert that bubbled up through the zapper', () => {
@@ -120,11 +236,7 @@ describe('describeTxError', () => {
 	// The user proxy ignores a permit LQTY rejected, so the stake fails on
 	// the allowance the permit was to set
 	it('says a permit was rejected when a permit stake fails on the allowance, and only then', () => {
-		const data = encodeErrorResult({
-			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
-			errorName: 'Error',
-			args: ['ERC20: transfer amount exceeds allowance']
-		});
+		const data = errorString('ERC20: transfer amount exceeds allowance');
 		const call = (functionName: string) =>
 			new ContractFunctionExecutionError(
 				new ContractFunctionRevertedError({ abi: Governance as Abi, data, functionName }),
