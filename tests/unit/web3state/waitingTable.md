@@ -15,6 +15,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - one is sent elsewhere; then the flow’s ask goes unanswered: shows 0, counted never
 - one is sent elsewhere; then the flow is retried: shows 0, counted never
 - one is sent elsewhere; then the wallet switches: shows 0, counted once
+- one is sent elsewhere; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- one is sent elsewhere; then the flow is retried, with the node down: shows 0, counted never
 - the oldest is mined; then one is sent elsewhere: shows 0, counted never
 - the oldest is mined; then the oldest is mined: shows 0, counted never
 - the oldest is mined; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -26,6 +28,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the oldest is mined; then the flow’s ask goes unanswered: shows 0, counted never
 - the oldest is mined; then the flow is retried: shows 0, counted never
 - the oldest is mined; then the wallet switches: shows 0, counted once
+- the oldest is mined; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the oldest is mined; then the flow is retried, with the node down: shows 0, counted never
 - the oldest is mined, in a block the app has not heard of; then one is sent elsewhere: shows 0, counted never
 - the oldest is mined, in a block the app has not heard of; then the oldest is mined: shows 0, counted never
 - the oldest is mined, in a block the app has not heard of; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -37,6 +41,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the oldest is mined, in a block the app has not heard of; then the flow’s ask goes unanswered: shows 0, counted never
 - the oldest is mined, in a block the app has not heard of; then the flow is retried: shows 0, counted never
 - the oldest is mined, in a block the app has not heard of; then the wallet switches: shows 0, counted once
+- the oldest is mined, in a block the app has not heard of; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the oldest is mined, in a block the app has not heard of; then the flow is retried, with the node down: shows 0, counted never
 - a block passes; then one is sent elsewhere: shows 0, counted never
 - a block passes; then the oldest is mined: shows 0, counted never
 - a block passes; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -48,6 +54,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes; then the flow’s ask goes unanswered: shows 0, counted never
 - a block passes; then the flow is retried: shows 0, counted never
 - a block passes; then the wallet switches: shows 0, counted once
+- a block passes; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a block passes; then the flow is retried, with the node down: shows 0, counted never
 - a block passes, for a node with no mempool; then one is sent elsewhere: shows 0, counted never
 - a block passes, for a node with no mempool; then the oldest is mined: shows 0, counted never
 - a block passes, for a node with no mempool; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -59,6 +67,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes, for a node with no mempool; then the flow’s ask goes unanswered: shows 0, counted never
 - a block passes, for a node with no mempool; then the flow is retried: shows 0, counted never
 - a block passes, for a node with no mempool; then the wallet switches: shows 0, counted once
+- a block passes, for a node with no mempool; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a block passes, for a node with no mempool; then the flow is retried, with the node down: shows 0, counted never
 - a block passes, with the node down; then one is sent elsewhere: shows 0, counted never
 - a block passes, with the node down; then the oldest is mined: shows 0, counted never
 - a block passes, with the node down; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -70,6 +80,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes, with the node down; then the flow’s ask goes unanswered: shows 0, counted never
 - a block passes, with the node down; then the flow is retried: shows 0, counted never
 - a block passes, with the node down; then the wallet switches: shows 0, counted once
+- a block passes, with the node down; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a block passes, with the node down; then the flow is retried, with the node down: shows 0, counted never
 - one of the app’s own is mined; then one is sent elsewhere: shows 0, counted never
 - one of the app’s own is mined; then the oldest is mined: shows 0, counted never
 - one of the app’s own is mined; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -81,6 +93,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - one of the app’s own is mined; then the flow’s ask goes unanswered: shows 0, counted never
 - one of the app’s own is mined; then the flow is retried: shows 0, counted never
 - one of the app’s own is mined; then the wallet switches: shows 0, counted once
+- one of the app’s own is mined; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- one of the app’s own is mined; then the flow is retried, with the node down: shows 0, counted never
 - a flow is built; then one is sent elsewhere: shows 0, the flow on its review, counted never
 - a flow is built; then the oldest is mined: shows 0, the flow on its review, counted never
 - a flow is built; then the oldest is mined, in a block the app has not heard of: shows 0, the flow on its review, counted never
@@ -92,6 +106,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a flow is built; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never, the wallet asked
 - a flow is built; then the flow is retried: shows 0, the flow on its review, counted never
 - a flow is built; then the wallet switches: shows 0, the flow stopped, counted once
+- a flow is built; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a flow is built; then the flow is retried, with the node down: shows 0, the flow on its review, counted never
 - the flow’s ask goes unanswered; then one is sent elsewhere: shows 0, counted never
 - the flow’s ask goes unanswered; then the oldest is mined: shows 0, counted never
 - the flow’s ask goes unanswered; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -103,6 +119,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the flow’s ask goes unanswered; then the flow’s ask goes unanswered: shows 0, counted never
 - the flow’s ask goes unanswered; then the flow is retried: shows 0, counted never
 - the flow’s ask goes unanswered; then the wallet switches: shows 0, counted once
+- the flow’s ask goes unanswered; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the flow’s ask goes unanswered; then the flow is retried, with the node down: shows 0, counted never
 - the flow is retried; then one is sent elsewhere: shows 0, counted never
 - the flow is retried; then the oldest is mined: shows 0, counted never
 - the flow is retried; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -114,6 +132,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the flow is retried; then the flow’s ask goes unanswered: shows 0, counted never
 - the flow is retried; then the flow is retried: shows 0, counted never
 - the flow is retried; then the wallet switches: shows 0, counted once
+- the flow is retried; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the flow is retried; then the flow is retried, with the node down: shows 0, counted never
 - the wallet switches; then one is sent elsewhere: shows 0, counted never
 - the wallet switches; then the oldest is mined: shows 0, counted never
 - the wallet switches; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -125,6 +145,34 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the wallet switches; then the flow’s ask goes unanswered: shows 0, counted never
 - the wallet switches; then the flow is retried: shows 0, counted never
 - the wallet switches; then the wallet switches: shows 0, counted once
+- the wallet switches; then a flow is built, with the node down: shows 0, counted never
+- the wallet switches; then the flow is retried, with the node down: shows 0, counted never
+- a flow is built, with the node down; then one is sent elsewhere: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then the oldest is mined: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then the oldest is mined, in a block the app has not heard of: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then a block passes: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then a block passes, for a node with no mempool: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then a block passes, with the node down: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then one of the app’s own is mined: shows 0, the flow on its review, counted once
+- a flow is built, with the node down; then a flow is built: shows 0, the flow on its review, counted once
+- a flow is built, with the node down; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never, the wallet asked
+- a flow is built, with the node down; then the flow is retried: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then the wallet switches: shows 0, the flow stopped, counted once
+- a flow is built, with the node down; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a flow is built, with the node down; then the flow is retried, with the node down: shows 0, the flow on its review, counted never
+- the flow is retried, with the node down; then one is sent elsewhere: shows 0, counted never
+- the flow is retried, with the node down; then the oldest is mined: shows 0, counted never
+- the flow is retried, with the node down; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
+- the flow is retried, with the node down; then a block passes: shows 0, counted never
+- the flow is retried, with the node down; then a block passes, for a node with no mempool: shows 0, counted never
+- the flow is retried, with the node down; then a block passes, with the node down: shows 0, counted never
+- the flow is retried, with the node down; then one of the app’s own is mined: shows 0, counted once
+- the flow is retried, with the node down; then a flow is built: shows 0, the flow on its review, counted once
+- the flow is retried, with the node down; then the flow’s ask goes unanswered: shows 0, counted never
+- the flow is retried, with the node down; then the flow is retried: shows 0, counted never
+- the flow is retried, with the node down; then the wallet switches: shows 0, counted once
+- the flow is retried, with the node down; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the flow is retried, with the node down; then the flow is retried, with the node down: shows 0, counted never
 
 ## With one waiting
 
@@ -139,6 +187,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - one is sent elsewhere; then the flow’s ask goes unanswered: shows 1, counted never
 - one is sent elsewhere; then the flow is retried: shows 1, counted never
 - one is sent elsewhere; then the wallet switches: shows 0, counted once
+- one is sent elsewhere; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- one is sent elsewhere; then the flow is retried, with the node down: shows 1, counted never
 - the oldest is mined; then one is sent elsewhere: shows 1, counted never
 - the oldest is mined; then the oldest is mined: shows 1, counted never
 - the oldest is mined; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
@@ -150,6 +200,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the oldest is mined; then the flow’s ask goes unanswered: shows 1, counted never
 - the oldest is mined; then the flow is retried: shows 1, counted never
 - the oldest is mined; then the wallet switches: shows 0, counted once
+- the oldest is mined; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- the oldest is mined; then the flow is retried, with the node down: shows 1, counted never
 - the oldest is mined, in a block the app has not heard of; then one is sent elsewhere: shows 1, counted never
 - the oldest is mined, in a block the app has not heard of; then the oldest is mined: shows 1, counted never
 - the oldest is mined, in a block the app has not heard of; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
@@ -161,6 +213,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the oldest is mined, in a block the app has not heard of; then the flow’s ask goes unanswered: shows 1, counted never
 - the oldest is mined, in a block the app has not heard of; then the flow is retried: shows 1, counted never
 - the oldest is mined, in a block the app has not heard of; then the wallet switches: shows 0, counted once
+- the oldest is mined, in a block the app has not heard of; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- the oldest is mined, in a block the app has not heard of; then the flow is retried, with the node down: shows 1, counted never
 - a block passes; then one is sent elsewhere: shows 1, counted never
 - a block passes; then the oldest is mined: shows 1, counted never
 - a block passes; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
@@ -172,6 +226,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes; then the flow’s ask goes unanswered: shows 1, counted never
 - a block passes; then the flow is retried: shows 1, counted never
 - a block passes; then the wallet switches: shows 0, counted once
+- a block passes; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- a block passes; then the flow is retried, with the node down: shows 1, counted never
 - a block passes, for a node with no mempool; then one is sent elsewhere: shows 1, counted never
 - a block passes, for a node with no mempool; then the oldest is mined: shows 1, counted never
 - a block passes, for a node with no mempool; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
@@ -183,6 +239,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes, for a node with no mempool; then the flow’s ask goes unanswered: shows 1, counted never
 - a block passes, for a node with no mempool; then the flow is retried: shows 1, counted never
 - a block passes, for a node with no mempool; then the wallet switches: shows 0, counted once
+- a block passes, for a node with no mempool; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- a block passes, for a node with no mempool; then the flow is retried, with the node down: shows 1, counted never
 - a block passes, with the node down; then one is sent elsewhere: shows 1, counted never
 - a block passes, with the node down; then the oldest is mined: shows 1, counted never
 - a block passes, with the node down; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
@@ -194,6 +252,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes, with the node down; then the flow’s ask goes unanswered: shows 1, counted never
 - a block passes, with the node down; then the flow is retried: shows 1, counted never
 - a block passes, with the node down; then the wallet switches: shows 0, counted once
+- a block passes, with the node down; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- a block passes, with the node down; then the flow is retried, with the node down: shows 1, counted never
 - one of the app’s own is mined; then one is sent elsewhere: shows 0, counted never
 - one of the app’s own is mined; then the oldest is mined: shows 0, counted never
 - one of the app’s own is mined; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -205,6 +265,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - one of the app’s own is mined; then the flow’s ask goes unanswered: shows 0, counted never
 - one of the app’s own is mined; then the flow is retried: shows 0, counted never
 - one of the app’s own is mined; then the wallet switches: shows 0, counted once
+- one of the app’s own is mined; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- one of the app’s own is mined; then the flow is retried, with the node down: shows 0, counted never
 - a flow is built; then one is sent elsewhere: shows 1, the flow held behind 1, counted never
 - a flow is built; then the oldest is mined: shows 1, the flow held behind 1, counted never
 - a flow is built; then the oldest is mined, in a block the app has not heard of: shows 1, the flow held behind 1, counted never
@@ -216,6 +278,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a flow is built; then the flow’s ask goes unanswered: shows 1, the flow failed, counted never, the wallet asked
 - a flow is built; then the flow is retried: shows 1, the flow held behind 1, counted never
 - a flow is built; then the wallet switches: shows 0, the flow stopped, counted once
+- a flow is built; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- a flow is built; then the flow is retried, with the node down: shows 1, the flow held behind 1, counted never
 - the flow’s ask goes unanswered; then one is sent elsewhere: shows 1, counted never
 - the flow’s ask goes unanswered; then the oldest is mined: shows 1, counted never
 - the flow’s ask goes unanswered; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
@@ -227,6 +291,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the flow’s ask goes unanswered; then the flow’s ask goes unanswered: shows 1, counted never
 - the flow’s ask goes unanswered; then the flow is retried: shows 1, counted never
 - the flow’s ask goes unanswered; then the wallet switches: shows 0, counted once
+- the flow’s ask goes unanswered; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- the flow’s ask goes unanswered; then the flow is retried, with the node down: shows 1, counted never
 - the flow is retried; then one is sent elsewhere: shows 1, counted never
 - the flow is retried; then the oldest is mined: shows 1, counted never
 - the flow is retried; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
@@ -238,6 +304,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the flow is retried; then the flow’s ask goes unanswered: shows 1, counted never
 - the flow is retried; then the flow is retried: shows 1, counted never
 - the flow is retried; then the wallet switches: shows 0, counted once
+- the flow is retried; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- the flow is retried; then the flow is retried, with the node down: shows 1, counted never
 - the wallet switches; then one is sent elsewhere: shows 0, counted never
 - the wallet switches; then the oldest is mined: shows 0, counted never
 - the wallet switches; then the oldest is mined, in a block the app has not heard of: shows 0, counted never
@@ -249,6 +317,34 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the wallet switches; then the flow’s ask goes unanswered: shows 0, counted never
 - the wallet switches; then the flow is retried: shows 0, counted never
 - the wallet switches; then the wallet switches: shows 1, counted once
+- the wallet switches; then a flow is built, with the node down: shows 0, counted never
+- the wallet switches; then the flow is retried, with the node down: shows 0, counted never
+- a flow is built, with the node down; then one is sent elsewhere: shows 1, the flow held behind 1, counted never
+- a flow is built, with the node down; then the oldest is mined: shows 1, the flow held behind 1, counted never
+- a flow is built, with the node down; then the oldest is mined, in a block the app has not heard of: shows 1, the flow held behind 1, counted never
+- a flow is built, with the node down; then a block passes: shows 1, the flow held behind 1, counted once
+- a flow is built, with the node down; then a block passes, for a node with no mempool: shows 1, the flow held behind 1, counted once
+- a flow is built, with the node down; then a block passes, with the node down: shows 1, the flow held behind 1, counted once
+- a flow is built, with the node down; then one of the app’s own is mined: shows 0, the flow spent, counted twice, everything read again, from a block that holds 7 of them
+- a flow is built, with the node down; then a flow is built: shows 1, the flow held behind 1, counted once
+- a flow is built, with the node down; then the flow’s ask goes unanswered: shows 1, the flow failed, counted never, the wallet asked
+- a flow is built, with the node down; then the flow is retried: shows 1, the flow held behind 1, counted never
+- a flow is built, with the node down; then the wallet switches: shows 0, the flow stopped, counted once
+- a flow is built, with the node down; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- a flow is built, with the node down; then the flow is retried, with the node down: shows 1, the flow held behind 1, counted never
+- the flow is retried, with the node down; then one is sent elsewhere: shows 1, counted never
+- the flow is retried, with the node down; then the oldest is mined: shows 1, counted never
+- the flow is retried, with the node down; then the oldest is mined, in a block the app has not heard of: shows 1, counted never
+- the flow is retried, with the node down; then a block passes: shows 1, counted once
+- the flow is retried, with the node down; then a block passes, for a node with no mempool: shows 1, counted once
+- the flow is retried, with the node down; then a block passes, with the node down: shows 1, counted once
+- the flow is retried, with the node down; then one of the app’s own is mined: shows 0, counted twice, everything read again, from a block that holds 7 of them
+- the flow is retried, with the node down; then a flow is built: shows 1, the flow held behind 1, counted once
+- the flow is retried, with the node down; then the flow’s ask goes unanswered: shows 1, counted never
+- the flow is retried, with the node down; then the flow is retried: shows 1, counted never
+- the flow is retried, with the node down; then the wallet switches: shows 0, counted once
+- the flow is retried, with the node down; then a flow is built, with the node down: shows 1, the flow held behind 1, counted twice
+- the flow is retried, with the node down; then the flow is retried, with the node down: shows 1, counted never
 
 ## With a flow whose wallet gave no answer
 
@@ -263,6 +359,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - one is sent elsewhere; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - one is sent elsewhere; then the flow is retried: shows 1, the flow held behind 1, counted once
 - one is sent elsewhere; then the wallet switches: shows 0, the flow failed, counted once
+- one is sent elsewhere; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- one is sent elsewhere; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - the oldest is mined; then one is sent elsewhere: shows 0, the flow failed, counted never
 - the oldest is mined; then the oldest is mined: shows 0, the flow failed, counted never
 - the oldest is mined; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -274,6 +372,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the oldest is mined; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - the oldest is mined; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
 - the oldest is mined; then the wallet switches: shows 0, the flow failed, counted once
+- the oldest is mined; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the oldest is mined; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - the oldest is mined, in a block the app has not heard of; then one is sent elsewhere: shows 0, the flow failed, counted never
 - the oldest is mined, in a block the app has not heard of; then the oldest is mined: shows 0, the flow failed, counted never
 - the oldest is mined, in a block the app has not heard of; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -285,6 +385,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the oldest is mined, in a block the app has not heard of; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - the oldest is mined, in a block the app has not heard of; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
 - the oldest is mined, in a block the app has not heard of; then the wallet switches: shows 0, the flow failed, counted once
+- the oldest is mined, in a block the app has not heard of; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the oldest is mined, in a block the app has not heard of; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - a block passes; then one is sent elsewhere: shows 0, the flow failed, counted never
 - a block passes; then the oldest is mined: shows 0, the flow failed, counted never
 - a block passes; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -296,6 +398,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - a block passes; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
 - a block passes; then the wallet switches: shows 0, the flow failed, counted once
+- a block passes; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a block passes; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - a block passes, for a node with no mempool; then one is sent elsewhere: shows 0, the flow failed, counted never
 - a block passes, for a node with no mempool; then the oldest is mined: shows 0, the flow failed, counted never
 - a block passes, for a node with no mempool; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -307,6 +411,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes, for a node with no mempool; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - a block passes, for a node with no mempool; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
 - a block passes, for a node with no mempool; then the wallet switches: shows 0, the flow failed, counted once
+- a block passes, for a node with no mempool; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a block passes, for a node with no mempool; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - a block passes, with the node down; then one is sent elsewhere: shows 0, the flow failed, counted never
 - a block passes, with the node down; then the oldest is mined: shows 0, the flow failed, counted never
 - a block passes, with the node down; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -318,6 +424,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a block passes, with the node down; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - a block passes, with the node down; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
 - a block passes, with the node down; then the wallet switches: shows 0, the flow failed, counted once
+- a block passes, with the node down; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a block passes, with the node down; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - one of the app’s own is mined; then one is sent elsewhere: shows 0, the flow failed, counted never
 - one of the app’s own is mined; then the oldest is mined: shows 0, the flow failed, counted never
 - one of the app’s own is mined; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -329,6 +437,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - one of the app’s own is mined; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - one of the app’s own is mined; then the flow is retried: shows 0, the flow spent, counted once
 - one of the app’s own is mined; then the wallet switches: shows 0, the flow failed, counted once
+- one of the app’s own is mined; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- one of the app’s own is mined; then the flow is retried, with the node down: shows 0, the flow spent, counted once
 - a flow is built; then one is sent elsewhere: shows 0, the flow on its review, counted never
 - a flow is built; then the oldest is mined: shows 0, the flow on its review, counted never
 - a flow is built; then the oldest is mined, in a block the app has not heard of: shows 0, the flow on its review, counted never
@@ -340,6 +450,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - a flow is built; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never, the wallet asked
 - a flow is built; then the flow is retried: shows 0, the flow on its review, counted never
 - a flow is built; then the wallet switches: shows 0, the flow stopped, counted once
+- a flow is built; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a flow is built; then the flow is retried, with the node down: shows 0, the flow on its review, counted never
 - the flow’s ask goes unanswered; then one is sent elsewhere: shows 0, the flow failed, counted never
 - the flow’s ask goes unanswered; then the oldest is mined: shows 0, the flow failed, counted never
 - the flow’s ask goes unanswered; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -351,6 +463,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the flow’s ask goes unanswered; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - the flow’s ask goes unanswered; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
 - the flow’s ask goes unanswered; then the wallet switches: shows 0, the flow failed, counted once
+- the flow’s ask goes unanswered; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the flow’s ask goes unanswered; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - the flow is retried; then one is sent elsewhere: shows 0, the flow failed, counted never
 - the flow is retried; then the oldest is mined: shows 0, the flow failed, counted never
 - the flow is retried; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -362,6 +476,8 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the flow is retried; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - the flow is retried; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
 - the flow is retried; then the wallet switches: shows 0, the flow failed, counted once
+- the flow is retried; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the flow is retried; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked
 - the wallet switches; then one is sent elsewhere: shows 0, the flow failed, counted never
 - the wallet switches; then the oldest is mined: shows 0, the flow failed, counted never
 - the wallet switches; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
@@ -373,3 +489,31 @@ What is shown after two events, the first count made: how many wait (what a bann
 - the wallet switches; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
 - the wallet switches; then the flow is retried: shows 0, the flow failed, counted never
 - the wallet switches; then the wallet switches: shows 0, the flow failed, counted once
+- the wallet switches; then a flow is built, with the node down: shows 0, the flow failed, counted never
+- the wallet switches; then the flow is retried, with the node down: shows 0, the flow failed, counted never
+- a flow is built, with the node down; then one is sent elsewhere: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then the oldest is mined: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then the oldest is mined, in a block the app has not heard of: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then a block passes: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then a block passes, for a node with no mempool: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then a block passes, with the node down: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then one of the app’s own is mined: shows 0, the flow on its review, counted once
+- a flow is built, with the node down; then a flow is built: shows 0, the flow on its review, counted once
+- a flow is built, with the node down; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never, the wallet asked
+- a flow is built, with the node down; then the flow is retried: shows 0, the flow on its review, counted never
+- a flow is built, with the node down; then the wallet switches: shows 0, the flow stopped, counted once
+- a flow is built, with the node down; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- a flow is built, with the node down; then the flow is retried, with the node down: shows 0, the flow on its review, counted never
+- the flow is retried, with the node down; then one is sent elsewhere: shows 0, the flow failed, counted never
+- the flow is retried, with the node down; then the oldest is mined: shows 0, the flow failed, counted never
+- the flow is retried, with the node down; then the oldest is mined, in a block the app has not heard of: shows 0, the flow failed, counted never
+- the flow is retried, with the node down; then a block passes: shows 0, the flow failed, counted never
+- the flow is retried, with the node down; then a block passes, for a node with no mempool: shows 0, the flow failed, counted never
+- the flow is retried, with the node down; then a block passes, with the node down: shows 0, the flow failed, counted never
+- the flow is retried, with the node down; then one of the app’s own is mined: shows 0, the flow failed, counted once
+- the flow is retried, with the node down; then a flow is built: shows 0, the flow on its review, counted once
+- the flow is retried, with the node down; then the flow’s ask goes unanswered: shows 0, the flow failed, counted never
+- the flow is retried, with the node down; then the flow is retried: shows 0, the flow failed, counted once, the wallet asked
+- the flow is retried, with the node down; then the wallet switches: shows 0, the flow failed, counted once
+- the flow is retried, with the node down; then a flow is built, with the node down: shows 0, the flow on its review, counted once
+- the flow is retried, with the node down; then the flow is retried, with the node down: shows 0, the flow failed, counted once, the wallet asked

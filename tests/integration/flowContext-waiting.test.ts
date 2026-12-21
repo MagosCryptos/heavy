@@ -263,7 +263,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		expect(recheck).toBeNull();
 	});
 
-	// The count is a warning: a failed one holds nothing back
+	// The count is a warning: one that fails, with none made before, is none
 	it('runs straight away when the count cannot be read', async () => {
 		getTransactionCount.mockRejectedValue(new Error('RPC down'));
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});

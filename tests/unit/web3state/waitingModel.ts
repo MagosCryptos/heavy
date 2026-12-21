@@ -6,9 +6,11 @@
 // leaves none of them. One can also be sent and mined between two counts: an
 // answer then shows the chain past all that had been shown sent, by more than
 // the app's own. Either way nothing says what changed, so everything is read
-// again, once, and from a block that holds all that were shown mined. And a
-// flow whose wallet gave no answer asks it again only when none waits and the
-// chain has mined no more than the flow knew sent.
+// again, once, and from a block that holds all that were shown mined. A flow
+// is held for as long as one waits by what the answers have shown, also when
+// the count it asks for is not answered. And one whose wallet gave no answer
+// asks it again only when none waits and the chain has mined no more than the
+// flow knew sent.
 //
 // An answer shows mined what the chain holds at the block it is asked at,
 // which is the last one the app heard of: one mined after that is not in what
@@ -28,14 +30,20 @@ export const EVENTS = [
 	'the flow is retried',
 	'the wallet switches'
 ] as const;
-export type Event = (typeof EVENTS)[number];
+
+/** Those of them the app does itself, whose count is poorly answered */
+export const POORLY_ANSWERED = [
+	'a flow is built, with the node down',
+	'the flow is retried, with the node down'
+] as const;
+export type Event = (typeof EVENTS)[number] | (typeof POORLY_ANSWERED)[number];
 
 export type Node = 'has everything' | 'no mempool' | 'down';
 
 export const nodeOf = (event: Event): Node =>
-	event === 'a block passes, for a node with no mempool'
+	event.endsWith('for a node with no mempool')
 		? 'no mempool'
-		: event === 'a block passes, with the node down'
+		: event.endsWith('with the node down')
 			? 'down'
 			: 'has everything';
 
@@ -139,6 +147,11 @@ function counted(before: Standing, node: Node): Made {
 	};
 }
 
+// A count that failed is made again as the flow it left held comes to be
+// shown, as any value is whose read has failed
+const triedAgain = (node: Node, flow: Standing['flow']) =>
+	node === 'down' && flow === 'held' ? 1 : 0;
+
 /** What `event` makes of `before` */
 export function step(before: Standing, event: Event): Made {
 	const { truth } = before;
@@ -163,17 +176,16 @@ export function step(before: Standing, event: Event): Made {
 			};
 			return before.connected ? counted(after, 'has everything') : { after, ...nothing, counts: 1 };
 		}
-		case 'a flow is built': {
+		case 'a flow is built':
+		case 'a flow is built, with the node down': {
 			// The wallet has to be on the account for it to be sent
 			if (!before.connected) return { after: before, ...nothing };
-			const built = counted({ ...before, flow: 'none' }, 'has everything');
+			const built = counted({ ...before, flow: 'none' }, nodeOf(event));
+			const flow = waits(built.after) > 0 ? 'held' : 'on its review';
 			return {
 				...built,
-				after: {
-					...built.after,
-					flow: waits(built.after) > 0 ? 'held' : 'on its review',
-					cleared: sentShown(built.after)
-				}
+				after: { ...built.after, flow, cleared: sentShown(built.after) },
+				counts: built.counts + triedAgain(nodeOf(event), flow)
 			};
 		}
 		case 'the flow’s ask goes unanswered':
@@ -190,21 +202,27 @@ export function step(before: Standing, event: Event): Made {
 					asks: 1
 				};
 			return { after: before, ...nothing };
-		case 'the flow is retried': {
+		case 'the flow is retried':
+		case 'the flow is retried, with the node down': {
 			// With the wallet on another account, the step is refused before any count
 			if (before.flow !== 'failed' || !before.connected) return { after: before, ...nothing };
 			// Counted first. Mined past what the flow knew sent: one it never
 			// saw sent, which may be the step itself, so it is spent. Some
 			// waiting: held behind them, as a new flow is. Else the wallet is
 			// asked again, and answers no more than before
-			const retried = counted(before, 'has everything');
+			const retried = counted(before, nodeOf(event));
 			const flow =
 				minedShown(retried.after) > before.cleared
 					? 'spent'
 					: waits(retried.after) > 0
 						? 'held'
 						: 'failed';
-			return { ...retried, after: { ...retried.after, flow }, asks: flow === 'failed' ? 1 : 0 };
+			return {
+				...retried,
+				after: { ...retried.after, flow },
+				counts: retried.counts + triedAgain(nodeOf(event), flow),
+				asks: flow === 'failed' ? 1 : 0
+			};
 		}
 		case 'the wallet switches': {
 			// What the flow was built from, or is held behind, is the account before's

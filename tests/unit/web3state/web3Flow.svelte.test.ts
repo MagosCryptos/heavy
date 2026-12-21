@@ -376,7 +376,25 @@ describe('Web3Flow: being built', () => {
 		expect(second.spent).toBe(true);
 	});
 
-	it('holds nothing back when the waiting transactions cannot be counted', async () => {
+	// The banner says that one waits, by the last count
+	it('is held by the last count when a new one cannot be made', async () => {
+		waiting(1);
+		await valueOfWaiting(() => ALICE).freshValue();
+		uncounted();
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const deposit = step('deposit');
+		const flow = flowOf([deposit]);
+
+		void flow.run();
+		await vi.waitFor(() => expect(flow.status).toBe('held'));
+		logged.mockRestore();
+
+		expect(flow.waiting).toBe(1);
+		expect(deposit.send).not.toHaveBeenCalled();
+		flow.stop();
+	});
+
+	it('holds nothing back when the waiting transactions cannot be counted, and never were', async () => {
 		uncounted();
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const deposit = step('deposit');

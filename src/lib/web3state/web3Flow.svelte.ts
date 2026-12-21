@@ -352,8 +352,8 @@ export class Web3Flow {
 	 *   is, and spent as they land.
 	 *
 	 * With the wallet on another account the step's own guard speaks, and
-	 * nothing of the flow's account is counted. A count that can't be made
-	 * holds nothing back, as when the flow is built.
+	 * nothing of the flow's account is counted. Where the count can't be made
+	 * the last one decides, as when the flow is built.
 	 */
 	async #clearToAskAgain(): Promise<boolean> {
 		if (flowSettings().signer.account()?.toLowerCase() !== this.account.toLowerCase()) return true;
@@ -427,12 +427,13 @@ export class Web3Flow {
 	}
 
 	/**
-	 * The account's transactions waiting to be mined, counted now. 0 when they
-	 * can't be: the count is a warning, and a failed one (which the value
-	 * reports, as any does) holds nothing back.
+	 * The account's transactions waiting to be mined, counted now. Where they
+	 * can't be, as many as the last count said, which is what every value of it
+	 * still shows; 0 with none made, since the count is a warning, and one that
+	 * fails (the value reports it, as any does) is none by itself.
 	 */
 	#countWaiting(): Promise<number> {
-		return this.#waiting.freshValue().catch(() => 0);
+		return this.#waiting.freshValue().catch(() => this.#waiting.current ?? 0);
 	}
 
 	// The count that decides whether the flow is held. What lands from here on

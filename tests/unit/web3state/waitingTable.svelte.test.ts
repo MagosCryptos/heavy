@@ -14,6 +14,7 @@ import {
 	EVENTS,
 	found,
 	nodeOf,
+	POORLY_ANSWERED,
 	says,
 	step,
 	waits,
@@ -27,11 +28,12 @@ import {
  * The table of an account's waiting transactions: the real count, shown as a
  * banner shows it, and a real flow held behind it, or retried after its
  * wallet gave no answer, whose own count is shown as a modal shows it, walked
- * through every sequence of up to four events over a chain the test keeps,
- * must show what the model says (waitingModel.ts), ask for no more counts than
- * it says, have everything read again as often, and ask the wallet as often.
- * What the sentences of the rule say is checked of every walk as well, against
- * the chain itself and whatever the model says.
+ * through every sequence of up to four events over a chain the test keeps
+ * (three, with one whose count is poorly answered), must show what the model
+ * says (waitingModel.ts), ask for no more counts than it says, have everything
+ * read again as often, and ask the wallet as often. What the sentences of the
+ * rule say is checked of every walk as well, against the chain itself and
+ * whatever the model says.
  *
  * The app hears of a block as its head is pushed. Where it is asked for,
  * whoever acts asks anew, so it is heard of sooner (positionTable.test.ts).
@@ -108,8 +110,8 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 	};
 	// How many times the flow asked the wallet, which never answers
 	let asks = 0;
-	// How many the account had sent when the flow was built, all of which its
-	// count showed it, and when it was last cleared to ask the wallet (built,
+	// How many the counts had shown sent when the flow was built, and how many
+	// the account had sent when it was last cleared to ask the wallet (built,
 	// or sent anyway), by when a count may not have shown it the latest
 	let builtAt = 0;
 	let clearedBy = 0;
@@ -168,7 +170,7 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 			noteMinedBlock(1, { blockNumber: chain.head, blockHash: blockAt(chain.head).hash });
 			noteMinedTransaction(1, { from: ACCOUNT, transactionHash: hash });
 			void invalidate([]);
-		} else if (event === 'a flow is built') {
+		} else if (event === 'a flow is built' || event === 'a flow is built, with the node down') {
 			if (connected === ACCOUNT) {
 				const flow = new Web3Flow({
 					label: 'Deposit',
@@ -192,7 +194,8 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 				onScreen?.stop();
 				onScreen = flow;
 				void flow.run();
-				builtAt = clearedBy = truth.sent;
+				builtAt = mostShown;
+				clearedBy = truth.sent;
 			}
 		} else if (event === 'the flow’s ask goes unanswered') {
 			// Sent anyway from a hold, it goes on to its review
@@ -202,7 +205,10 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 				await lands();
 			}
 			if (onScreen?.status === 'review') onScreen.confirm();
-		} else if (event === 'the flow is retried') {
+		} else if (
+			event === 'the flow is retried' ||
+			event === 'the flow is retried, with the node down'
+		) {
 			if (onScreen?.status === 'error' && !onScreen.spent) void onScreen.retry();
 		} else if (event === 'the wallet switches') {
 			connected = connected === ACCOUNT ? ANOTHER : ACCOUNT;
@@ -258,11 +264,20 @@ const FIRST: Record<string, { truth: Truth; first: readonly Event[] }> = {
 	}
 };
 
-/** Every sequence of `length` events */
-const sequences = (length: number): Event[][] =>
+/** Every sequence of `length` of the events given */
+const sequences = (length: number, given: readonly Event[]): Event[][] =>
 	length === 0
 		? [[]]
-		: sequences(length - 1).flatMap((before) => EVENTS.map((event) => [...before, event]));
+		: sequences(length - 1, given).flatMap((before) => given.map((event) => [...before, event]));
+
+const ALL: readonly Event[] = [...EVENTS, ...POORLY_ANSWERED];
+const isPoorlyAnswered = (event: Event) => !(EVENTS as readonly Event[]).includes(event);
+
+/** Those walked: of four events, and of three where a count of the app's own is poorly answered */
+const WALKED = [
+	...sequences(4, EVENTS),
+	...sequences(3, ALL).filter((events) => events.some(isPoorlyAnswered))
+];
 
 describe('the table of an account’s waiting transactions', () => {
 	let unhook: () => void;
@@ -292,12 +307,11 @@ describe('the table of an account’s waiting transactions', () => {
 	});
 
 	describe.each(Object.entries(FIRST))('%s', (_name, { truth, first }) => {
-		it('shows, counts, reads again and asks the wallet as the model says, after every sequence of four events', async () => {
+		it('shows, counts, reads again and asks the wallet as the model says, after every sequence of events', async () => {
 			const differs: string[] = [];
 			const broken: string[] = [];
-			const all = sequences(4);
 
-			for (const last of all) {
+			for (const last of WALKED) {
 				const events = [...first, ...last];
 				const walked = await walk(truth, events);
 				let standing = begins(truth);
@@ -346,21 +360,35 @@ describe('the table of an account’s waiting transactions', () => {
 						breaks('what is read again may be from before those that landed');
 					if (real.rounds > 0) othersRead = othersMined;
 
-					if (real.counts > 1 + real.rounds) breaks('counts more than once for one event');
+					// One that failed is tried again as the flow it left held is shown
+					if (real.counts > 1 + real.rounds + (node === 'down' ? 1 : 0))
+						breaks('counts more than once for one event');
 					if (real.heldBehind !== null && real.heldBehind !== real.count)
 						breaks('the flow and the banner show two counts');
-					if (real.flow === 'held' && real.count === 0 && node !== 'down')
-						breaks('a flow is held behind nothing');
+					if (real.flow === 'held' && real.count === 0) breaks('a flow is held behind nothing');
+
+					// What is shown to wait holds a flow, whether or not its own count
+					// could be made
+					const isBuilt =
+						event === 'a flow is built' || event === 'a flow is built, with the node down';
+					if (here && isBuilt && real.count > 0 && real.flow !== 'held')
+						breaks('a flow is not held though one is shown to wait');
 
 					// A flow whose wallet gave no answer asks it again only when none
 					// waits and none was mined that the flow did not know sent
-					if (event === 'the flow is retried' && failed) {
-						if (real.asks > 0 && sent > heard)
-							breaks('the wallet is asked again while one of the account’s waits');
-						if (real.asks > 0 && mined > then.clearedBy)
-							breaks('the wallet is asked again though one the flow never saw sent was mined');
-						if (here && real.asks === 0 && sent === heard && mined <= then.builtAt)
-							breaks('a retry holds back though none waits and none was mined since');
+					const isRetried =
+						event === 'the flow is retried' || event === 'the flow is retried, with the node down';
+					if (isRetried && failed) {
+						if (here && real.asks > 0 && real.count > 0)
+							breaks('the wallet is asked again while one is shown to wait');
+						if (node !== 'down') {
+							if (real.asks > 0 && sent > heard)
+								breaks('the wallet is asked again while one of the account’s waits');
+							if (real.asks > 0 && mined > then.clearedBy)
+								breaks('the wallet is asked again though one the flow never saw sent was mined');
+							if (here && real.asks === 0 && sent === heard && mined <= then.builtAt)
+								breaks('a retry holds back though none waits and none was mined since');
+						}
 					} else if (event !== 'the flow’s ask goes unanswered' && real.asks > 0)
 						breaks('the wallet is asked by an event that is no ask');
 					if (real.asks > 1) breaks('the wallet is asked twice for one event');
@@ -373,14 +401,13 @@ describe('the table of an account’s waiting transactions', () => {
 
 			expect(differs.slice(0, 6).join('\n\n')).toBe('');
 			expect(broken.slice(0, 6).join('\n\n')).toBe('');
-			expect(all).toHaveLength(EVENTS.length ** 4);
 		}, 300_000);
 	});
 
 	it('is printed as waitingTable.md says', async () => {
 		const lines = Object.entries(FIRST).flatMap(([name, { truth, first }]) => [
 			`## ${name}\n`,
-			...sequences(2).map((events) => {
+			...sequences(2, ALL).map((events) => {
 				let made: ReturnType<typeof step> | null = null;
 				for (const event of [...first, ...events]) made = step(made?.after ?? begins(truth), event);
 				return `- ${events.join('; then ')}: ${says(found(made!))}`;
