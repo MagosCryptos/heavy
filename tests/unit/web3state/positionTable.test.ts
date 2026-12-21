@@ -101,9 +101,9 @@ function realPosition(chain = 1) {
 			} else if (event.startsWith('head fails')) {
 				asking.splice(event.includes('1st') ? 0 : 1, 1)[0]!.fail();
 			} else if (event.startsWith('pushed')) {
-				headPushed(block(named));
+				headPushed(chain, block(named));
 			} else if (event.startsWith('mined')) {
-				minedAt(block(named));
+				minedAt(chain, block(named));
 			} else {
 				blockLeft(chain, block(named));
 			}
@@ -374,7 +374,7 @@ describe('the table of the block position', () => {
 						expect(minedFloor(1)).toBeNull();
 						let highest: BlockName | null = null;
 						for (const name of [first, second, third]) {
-							minedAt(block(name));
+							minedAt(1, block(name));
 							if (highest === null || numberOf(name) > numberOf(highest)) highest = name;
 							expect(minedFloor(1), [first, second, third].join(', ')).toEqual(block(highest));
 						}
@@ -382,21 +382,19 @@ describe('the table of the block position', () => {
 		});
 
 		it("is each chain's own", () => {
-			reading = 2;
-			minedAt(block('3a'));
-			reading = 1;
+			minedAt(2, block('3a'));
 			expect(minedFloor(1)).toBeNull();
 
-			minedAt(block('1a'));
+			minedAt(1, block('1a'));
 
 			expect(minedFloor(1)).toEqual(block('1a'));
 			expect(minedFloor(2)).toEqual(block('3a'));
 		});
 
 		it('is not moved by a head, pushed or asked for, or by a block that left', async () => {
-			minedAt(block('1a'));
+			minedAt(1, block('1a'));
 
-			headPushed(block('3a'));
+			headPushed(1, block('3a'));
 			await pinFor(1, async () => block('3b')).block;
 			blockLeft(1, block('1a'));
 
@@ -406,8 +404,8 @@ describe('the table of the block position', () => {
 		// The count that finds them landed was made at a block learnt before it
 		// answered, which may have left the chain since
 		it('is moved by ones found landed as well, which move nothing the calls are made at', () => {
-			headPushed(block('2a'));
-			headPushed(block('2b'));
+			headPushed(1, block('2a'));
+			headPushed(1, block('2b'));
 
 			landedBy(1, block('2a'));
 
@@ -429,16 +427,16 @@ describe('the table of the block position', () => {
 
 		// Block 1, then the head at 100, then as many blocks below it as `more`
 		const learn = (more: number) => {
-			minedAt(blockAt(1n));
-			minedAt(blockAt(100n));
-			for (let number = 2n; number < 2n + BigInt(more); number++) minedAt(blockAt(number));
+			minedAt(1, blockAt(1n));
+			minedAt(1, blockAt(100n));
+			for (let number = 2n; number < 2n + BigInt(more); number++) minedAt(1, blockAt(number));
 		};
 
 		it('takes another block at the oldest of 64 numbers for the chain reorganised', () => {
 			learn(62);
 			expect(pinned()).toEqual(blockAt(100n));
 
-			minedAt(blockAt(1n, 1));
+			minedAt(1, blockAt(1n, 1));
 
 			expect(pinned()).toEqual(blockAt(1n, 1));
 		});
@@ -446,7 +444,7 @@ describe('the table of the block position', () => {
 		it('takes it for a node that lags once a 65th number was learnt', () => {
 			learn(63);
 
-			minedAt(blockAt(1n, 1));
+			minedAt(1, blockAt(1n, 1));
 
 			expect(pinned()).toEqual(blockAt(100n));
 		});
@@ -454,11 +452,11 @@ describe('the table of the block position', () => {
 		// The floor's own number is forgotten like any other, and the floor
 		// still says which block of that number was read at
 		it('takes another block at the number of the floor for the chain reorganised, that number forgotten or not', () => {
-			minedAt(blockAt(100n));
-			for (let number = 1n; number <= 64n; number++) minedAt(blockAt(number));
+			minedAt(1, blockAt(100n));
+			for (let number = 1n; number <= 64n; number++) minedAt(1, blockAt(number));
 			expect(pinned()).toEqual(blockAt(100n));
 
-			minedAt(blockAt(100n, 1));
+			minedAt(1, blockAt(100n, 1));
 
 			expect(pinned()).toEqual(blockAt(100n, 1));
 		});

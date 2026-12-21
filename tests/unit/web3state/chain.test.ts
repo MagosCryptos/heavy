@@ -34,6 +34,7 @@ import { chainMoved } from '#lib/web3state/calls.js';
 import { config as settings, configure } from '#lib/web3state/config.js';
 import { invalidate } from '#lib/web3state/invalidation.js';
 import { noteMinedBlock } from '#lib/web3state/mining.js';
+import { headAt } from '../../mocks/blocks.js';
 
 const config = {} as Config;
 const TOKEN = '0x00000000000000000000000000000000000000aa';
@@ -460,7 +461,7 @@ describe('the reads of the chain, answered by the call', () => {
 			it('stays at the block it reads at when the transaction was mined in an earlier one', async () => {
 				await readContract(config, balanceOf(ALICE));
 
-				noteMinedBlock(mined(99n));
+				noteMinedBlock(1, mined(99n));
 				await readContract(config, balanceOf(BOB));
 
 				expect(blocksOf(sent.readContract)).toEqual([100n, 100n]);
@@ -471,7 +472,7 @@ describe('the reads of the chain, answered by the call', () => {
 				// The node asked for the head has not seen the block yet
 				sent.getBlock.mockResolvedValue(blockAt(104n));
 
-				noteMinedBlock(mined(105n));
+				noteMinedBlock(1, mined(105n));
 				void invalidate([]);
 				await readContract(config, balanceOf(ALICE));
 
@@ -481,12 +482,12 @@ describe('the reads of the chain, answered by the call', () => {
 			it('sends the same call again at that block, though it was answered a moment ago', async () => {
 				await readContract(config, balanceOf(ALICE));
 
-				noteMinedBlock(mined(105n));
+				noteMinedBlock(1, mined(105n));
 				await readContract(config, balanceOf(ALICE));
 				await readContracts(config, { contracts: [balanceOf(ALICE)] }).catch(() => {});
 				sent.getBalance.mockResolvedValue({ value: 9n });
 				await getBalance(config, { address: ALICE });
-				noteMinedBlock(mined(106n));
+				noteMinedBlock(1, mined(106n));
 				await getBalance(config, { address: ALICE });
 
 				expect(blocksOf(sent.readContract)).toEqual([100n, 105n]);
@@ -498,7 +499,7 @@ describe('the reads of the chain, answered by the call', () => {
 
 		describe('where the head is pushed', () => {
 			it('reads at the head pushed and asks for none, also once the chain is asked anew', async () => {
-				chainHeadSeen(blockAt(200n));
+				chainHeadSeen(headAt(200n));
 
 				await readContract(config, balanceOf(ALICE));
 				chainMoved();
@@ -509,7 +510,7 @@ describe('the reads of the chain, answered by the call', () => {
 			});
 
 			it('asks for the head once none has been pushed for a block time', async () => {
-				chainHeadSeen(blockAt(200n));
+				chainHeadSeen(headAt(200n));
 				sent.getBlock.mockResolvedValue(blockAt(201n));
 
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
@@ -522,11 +523,11 @@ describe('the reads of the chain, answered by the call', () => {
 			});
 
 			it('is the head still while the same block is pushed again', async () => {
-				chainHeadSeen(blockAt(200n));
+				chainHeadSeen(headAt(200n));
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
 				// A transaction of the app’s was mined in it, and then it is pushed
-				noteMinedBlock(mined(201n));
-				chainHeadSeen(blockAt(201n));
+				noteMinedBlock(1, mined(201n));
+				chainHeadSeen(headAt(201n));
 
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
 				chainMoved();
@@ -539,9 +540,9 @@ describe('the reads of the chain, answered by the call', () => {
 			// The block a transaction was mined in, pushed once the chain was asked
 			// anew: no pin is held then, and the head pushed is one
 			it('is the head when the block it was last pinned to is pushed with no pin held', async () => {
-				noteMinedBlock(mined(250n));
+				noteMinedBlock(1, mined(250n));
 				chainMoved();
-				chainHeadSeen(blockAt(250n));
+				chainHeadSeen(headAt(250n));
 
 				await readContract(config, balanceOf(ALICE));
 
@@ -550,8 +551,8 @@ describe('the reads of the chain, answered by the call', () => {
 			});
 
 			it('reads at no head pushed that is before a block it read at', async () => {
-				noteMinedBlock(mined(300n));
-				chainHeadSeen(blockAt(299n));
+				noteMinedBlock(1, mined(300n));
+				chainHeadSeen(headAt(299n));
 
 				await readContract(config, balanceOf(ALICE));
 
@@ -701,12 +702,12 @@ describe('the reads of the chain, answered by the call', () => {
 			});
 
 			it('reads at a pushed block of a number already pushed, and at the block a transaction was mined in again', async () => {
-				chainHeadSeen(blockAt(200n));
-				chainHeadSeen(blockAt(201n));
-				chainHeadSeen(blockAt(200n, 1));
+				chainHeadSeen(headAt(200n));
+				chainHeadSeen(headAt(201n));
+				chainHeadSeen(headAt(200n, 1));
 				await readContract(config, balanceOf(ALICE));
 
-				noteMinedBlock(mined(200n, 2));
+				noteMinedBlock(1, mined(200n, 2));
 				await readContract(config, balanceOf(ALICE));
 
 				expect(hashesOf(sent.readContract)).toEqual([blockAt(200n, 1).hash, blockAt(200n, 2).hash]);

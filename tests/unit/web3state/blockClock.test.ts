@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { chainHeadSeen, everyBlock, sharedRequest } from '#lib/web3state/index.js';
-import { minedAt, pinFor } from '#lib/web3state/position.js';
+import { floorOf, minedAt, pinFor } from '#lib/web3state/position.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
-import { blockAt } from '../../mocks/blocks.js';
-import { config } from '#lib/web3state/config.js';
+import { blockAt, headAt } from '../../mocks/blocks.js';
+import { config, configure } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
 const { blockTimeMs: BLOCK_TIME_MS } = config;
@@ -115,11 +115,63 @@ describe('the block clock', () => {
 			expect(tick).toHaveBeenCalledTimes(1);
 
 			head++;
-			minedAt(blockAt(head));
+			minedAt(1, blockAt(head));
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(tick).toHaveBeenCalledTimes(2);
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(tick).toHaveBeenCalledTimes(2);
+		});
+	});
+
+	// An app of several chains follows each it reads, and the subscription to
+	// the one it has left may push once more before it is closed. Filed under
+	// the chain the app had turned to, that head was a block its nodes don't
+	// have: every read of the chain failed from then on
+	describe('where the head pushed is of another chain than the app reads', () => {
+		const told = config.chain;
+		const other = (number: bigint) => ({ chainId: 10, ...blockAt(number) });
+		let reading = 1;
+		beforeEach(() => {
+			reading = 1;
+			configure({ chain: { id: () => reading } });
+		});
+		afterEach(() => configure({ chain: told }));
+
+		it('beats nothing, and leaves the calls where they are', () => {
+			const tick = vi.fn();
+			watch(tick);
+			chainHeadSeen(headAt(100n));
+			expect(tick).toHaveBeenCalledTimes(1);
+
+			chainHeadSeen(other(9_000n));
+
+			expect(tick).toHaveBeenCalledTimes(1);
+			expect(floorOf(1)).toEqual(blockAt(100n));
+			expect(aCall().known).toEqual(blockAt(100n));
+			expect(asks).toBe(0);
+		});
+
+		it('is the head of its own chain, once the app turns to that', () => {
+			chainHeadSeen(other(9_000n));
+
+			reading = 10;
+
+			expect(pinFor(10, askHead).known).toEqual(blockAt(9_000n));
+			expect(asks).toBe(0);
+		});
+
+		// The timer stands by where heads are pushed: not for another's
+		it('has the head of the chain the app reads asked for all the same', async () => {
+			const tick = vi.fn();
+			watch(tick);
+			await aCall().block;
+			for (let blocks = 1; blocks <= 3; blocks++) {
+				head++;
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1_000);
+				chainHeadSeen(other(9_000n + BigInt(blocks)));
+				await vi.advanceTimersByTimeAsync(1_000);
+				expect(tick).toHaveBeenCalledTimes(blocks);
+			}
 		});
 	});
 
@@ -132,12 +184,12 @@ describe('the block clock', () => {
 			const tick = vi.fn();
 			watch(tick);
 
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(1);
-			chainHeadSeen(blockAt(head));
-			chainHeadSeen(blockAt(head - 1n));
+			chainHeadSeen(headAt(head));
+			chainHeadSeen(headAt(head - 1n));
 			expect(tick).toHaveBeenCalledTimes(1);
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(2);
 		});
 
@@ -154,8 +206,8 @@ describe('the block clock', () => {
 			watch(() => Promise.reject(rejected));
 			watch(after);
 
-			chainHeadSeen(blockAt(nextHead()));
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			await vi.advanceTimersByTimeAsync(0);
 
 			expect(after).toHaveBeenCalledTimes(2);
@@ -175,15 +227,15 @@ describe('the block clock', () => {
 			watch(tick);
 			const first = nextHead();
 			const second = nextHead();
-			chainHeadSeen(blockAt(first));
-			chainHeadSeen(blockAt(second));
+			chainHeadSeen(headAt(first));
+			chainHeadSeen(headAt(second));
 			expect(tick).toHaveBeenCalledTimes(2);
 
-			chainHeadSeen(blockAt(first, 1));
+			chainHeadSeen(headAt(first, 1));
 			expect(tick).toHaveBeenCalledTimes(3);
-			chainHeadSeen(blockAt(first, 1));
+			chainHeadSeen(headAt(first, 1));
 			expect(tick).toHaveBeenCalledTimes(3);
-			chainHeadSeen(blockAt(second, 1));
+			chainHeadSeen(headAt(second, 1));
 			expect(tick).toHaveBeenCalledTimes(4);
 		});
 
@@ -192,10 +244,10 @@ describe('the block clock', () => {
 		it('has a request that names no block asked anew for each block beaten, however soon after the last', async () => {
 			const send = vi.fn(async () => 'stats');
 			watch(() => void sharedRequest(['api', 'stats'], send));
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 4);
 
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			await vi.advanceTimersByTimeAsync(0);
 
 			expect(send).toHaveBeenCalledTimes(2);
@@ -208,7 +260,7 @@ describe('the block clock', () => {
 			// Out of step with the timer, as a chain is
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
 			for (let blocks = 1; blocks <= 3; blocks++) {
-				chainHeadSeen(blockAt(nextHead()));
+				chainHeadSeen(headAt(nextHead()));
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 				expect(tick).toHaveBeenCalledTimes(blocks);
 			}
@@ -222,14 +274,14 @@ describe('the block clock', () => {
 			const tick = vi.fn();
 			watch(tick);
 			await vi.advanceTimersByTimeAsync(11_800);
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			aCall();
 			expect(tick).toHaveBeenCalledTimes(1);
 
 			await vi.advanceTimersByTimeAsync(12_500);
 			expect(asks).toBe(1);
 			expect(tick).toHaveBeenCalledTimes(1);
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(2);
 		});
 
@@ -237,7 +289,7 @@ describe('the block clock', () => {
 			const tick = vi.fn();
 			watch(tick);
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(1);
 
 			// The socket has gone quiet: the timer's next beat is half a block
@@ -258,7 +310,7 @@ describe('the block clock', () => {
 			watch(tick);
 			Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
 			try {
-				chainHeadSeen(blockAt(nextHead()));
+				chainHeadSeen(headAt(nextHead()));
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 				expect(tick).not.toHaveBeenCalled();
 			} finally {
@@ -267,7 +319,7 @@ describe('the block clock', () => {
 			document.dispatchEvent(new Event('visibilitychange'));
 			expect(tick).toHaveBeenCalledTimes(1);
 
-			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(headAt(nextHead()));
 			expect(tick).toHaveBeenCalledTimes(2);
 		});
 	});

@@ -145,6 +145,68 @@ describe('a Web3Value, on the chain the app reads', () => {
 		expect(read).toHaveBeenCalledTimes(2);
 	});
 
+	// A read is several calls, some in turn, and each is asked of the chain the
+	// app reads as it is made. Back on the first chain as the read ends, its id
+	// says nothing of where the ones in between went
+	describe('turned to another chain and back while a value is read', () => {
+		// A reader of two steps, each asked through the layer and answered by hand
+		function inTwoSteps() {
+			const asked: { of: string; answer: () => void }[] = [];
+			const step = (name: string) =>
+				sharedRequest(
+					[name],
+					() =>
+						new Promise<string>((resolve) => {
+							const of = `${name} on ${app.chain}`;
+							asked.push({ of, answer: () => resolve(of) });
+						})
+				);
+			const read = vi.fn(async () => {
+				const collateral = await step('collateral');
+				return `${collateral}, ${await step('debt')}`;
+			});
+			const value = new Web3Value({ label: 'read in two steps', read, of: () => [], ...alone });
+			const answer = async (of: string) => {
+				const at = asked.findIndex((each) => each.of === of);
+				asked.splice(at, 1)[0]!.answer();
+				await settled();
+			};
+			return { read, value, answer };
+		}
+
+		it('drops a read that asked the other one for part of it', async () => {
+			const { value, answer } = inTwoSteps();
+			const waited = expect(value.freshValue()).rejects.toThrow('forgotten meanwhile');
+
+			app.chain = SEPOLIA;
+			await answer('collateral on 1');
+			app.chain = MAINNET;
+			await answer(`debt on ${SEPOLIA}`);
+
+			await waited;
+			expect(value.current).toBeNull();
+		});
+
+		it('reads it anew for whatever shows it as it comes back, and joins no read from before', async () => {
+			const { read, value, answer } = inTwoSteps();
+			leave = show(() => value.current);
+
+			app.chain = SEPOLIA;
+			flushSync();
+			await answer('collateral on 1');
+			app.chain = MAINNET;
+			flushSync();
+			await answer(`debt on ${SEPOLIA}`);
+			expect(value.current).toBeNull();
+			expect(value.loading).toBe(true);
+
+			await answer('debt on 1');
+			expect(value.current).toBe('collateral on 1, debt on 1');
+			// Of mainnet, of Sepolia, and of mainnet again
+			expect(read).toHaveBeenCalledTimes(3);
+		});
+	});
+
 	it('keeps no value of the chain before while the chain turned to is read (keepWhileLoading)', async () => {
 		const input = $state({ amount: 1 });
 		let land!: (value: string) => void;

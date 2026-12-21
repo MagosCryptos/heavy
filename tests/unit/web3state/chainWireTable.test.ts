@@ -419,7 +419,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 		});
 
 		it('is one request for reads that begin some promises apart, as the values of a page do', async () => {
-			chainHeadSeen(PIN);
+			chainHeadSeen({ chainId: mainnet.id, ...PIN });
 			const later = async () => {
 				for (let promises = 0; promises < 20; promises++) await null;
 				return readContract(config, balanceOf(BOB));
@@ -434,9 +434,9 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 		});
 
 		it('is read at the block that was the head as each call was made', async () => {
-			chainHeadSeen(PIN);
+			chainHeadSeen({ chainId: mainnet.id, ...PIN });
 			const before = readContract(config, balanceOf(ALICE));
-			chainHeadSeen(NEXT);
+			chainHeadSeen({ chainId: mainnet.id, ...NEXT });
 			const after = readContract(config, balanceOf(ALICE));
 
 			expect(await Promise.all([before, after])).toEqual([PIN.number, NEXT.number]);

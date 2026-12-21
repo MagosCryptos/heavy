@@ -68,7 +68,7 @@ async function walk(events: readonly ClockEvent[]) {
 	};
 	const push = (block: Block) => {
 		pushed = block;
-		chainHeadSeen(real(block));
+		chainHeadSeen({ chainId: 1, ...real(block) });
 	};
 
 	// What each beat was handed, and in which event
@@ -95,7 +95,7 @@ async function walk(events: readonly ClockEvent[]) {
 				head = { number: head.number, branch: head.branch + 1 };
 				chain[head.number] = head.branch;
 				push(head);
-			} else if (event === 'mined in the next block') minedAt(real(next()));
+			} else if (event === 'mined in the next block') minedAt(1, real(next()));
 			else if (event === 'hidden') hide(true);
 			else if (event === 'shown') {
 				hide(false);

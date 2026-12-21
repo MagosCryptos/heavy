@@ -1062,7 +1062,7 @@ describe('Web3Flow: retried after its wallet gave no answer', () => {
 	// over, and must neither say the flow failed nor end the watch the retry began
 	it('is the only run from its count on, though the one before it ends meanwhile', async () => {
 		const { number: blockNumber, hash: blockHash } = blockAt(1n);
-		noteMinedBlock({ blockNumber, blockHash });
+		noteMinedBlock(1, { blockNumber, blockHash });
 		const head = held<bigint>();
 		vi.mocked(getBlockNumber).mockReturnValueOnce(head.promise);
 		const deposit = step('deposit');

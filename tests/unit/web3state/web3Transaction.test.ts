@@ -853,7 +853,7 @@ describe('the reads that follow a transaction', () => {
 		const chain = await import('#lib/web3state/chain.js');
 		const { chainHeadSeen } = await import('#lib/web3state/blockClock.js');
 		loaded.any.mockImplementation(() => chain.readContract(wagmi, CALL));
-		chainHeadSeen({ number: 104n, hash: hashOf(104n) });
+		chainHeadSeen({ chainId: 1, number: 104n, hash: hashOf(104n) });
 		getBlockNumber.mockResolvedValue(104n);
 		// The number of the block each call named, by its hash
 		const readAt = () => readContract.mock.calls.map(([, call]) => BigInt(call.blockHash));
@@ -1261,5 +1261,84 @@ describe('a transaction whose wallet hands back a request', () => {
 		await expect(transaction.run()).rejects.toMatchObject({ reason: 'unconfirmed' });
 
 		expect(transaction.unmined).toBe(false);
+	});
+});
+
+// An app of several chains can turn to another while one is on its way. What
+// is asked and noted of the transaction was of whichever chain was read by
+// then: its block, a floor no block of that chain is past, kept the subgraph
+// of that chain from answering
+describe('a Web3Transaction whose app reads another chain by the time it is mined', () => {
+	const receipt = {
+		status: 'success',
+		from: SENDER,
+		transactionHash: HASH,
+		blockNumber: 9_000n,
+		blockHash: `0x${'9'.repeat(64)}`
+	};
+
+	async function between() {
+		const loaded = await load();
+		const { configure } = await import('#lib/web3state/config.js');
+		const { minedFloor } = await import('#lib/web3state/position.js');
+		const { noncesOf } = await import('#lib/web3state/nonces.js');
+		const app = { chain: 1 };
+		configure({ chain: { id: () => app.chain } });
+		const clients: (number | undefined)[] = [];
+		const wagmi = {
+			getClient: (of?: { chainId?: number }) => {
+				clients.push(of?.chainId);
+				return CLIENT;
+			}
+		} as unknown as Config;
+		// What is known of each chain: the block noted, and the nonces to read
+		const known = () =>
+			[1, 10].map((chain) => ({
+				floor: minedFloor(chain)?.number ?? null,
+				nonces: noncesOf(SENDER, chain).unread
+			}));
+		return { ...loaded, app, wagmi, clients, known };
+	}
+
+	it('is waited for, and noted, on the chain it was sent on', async () => {
+		const { make, app, wagmi, clients, known } = await between();
+		const mining = held<typeof receipt>();
+		waitForTransactionReceipt.mockReturnValueOnce(mining.promise);
+		const transaction = make({ wagmi, send: async () => HASH });
+
+		const run = transaction.run();
+		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalled());
+		app.chain = 10;
+		mining.resolve(receipt);
+		await run;
+
+		expect(clients).toEqual([1]);
+		expect(known()).toEqual([
+			{ floor: 9_000n, nonces: [HASH] },
+			{ floor: null, nonces: [] }
+		]);
+	});
+
+	it('is looked for there by a run after its wait failed, and sent anew on the chain the app reads', async () => {
+		const { make, app, wagmi, clients } = await between();
+		waitForTransactionReceipt
+			.mockRejectedValueOnce(new Error('rpc down'))
+			.mockResolvedValueOnce({ ...receipt, status: 'reverted', logs: [] })
+			.mockResolvedValueOnce(receipt);
+		const send = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValueOnce(SECOND);
+		const transaction = make({ wagmi, send });
+		await expect(transaction.run()).rejects.toMatchObject({ reason: 'unconfirmed' });
+
+		app.chain = 10;
+		await expect(transaction.run()).rejects.toMatchObject({ reason: 'reverted' });
+		expect(getTransactionReceipt.mock.calls.map(([, asked]) => asked)).toEqual([
+			{ hash: HASH, chainId: 1 }
+		]);
+		expect(clients).toEqual([1, 1]);
+
+		getTransactionReceipt.mockResolvedValueOnce({ ...receipt, status: 'reverted', logs: [] });
+		await transaction.run();
+		expect(send).toHaveBeenCalledTimes(2);
+		expect(clients).toEqual([1, 1, 10]);
 	});
 });

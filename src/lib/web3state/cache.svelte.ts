@@ -6,9 +6,9 @@
 // on its own: a Web3Value asks.
 //
 // - Join or replace: a read in progress answers an ask only when it began
-//   after the latest transaction that changes what is asked for (`since`);
-//   one from before is replaced there and then, and what it brings later is
-//   dropped. An ask for the value as it is now (`anew`) is answered only by
+//   after the latest transaction that changes what is asked for (`since`),
+//   and since the app last changed chains; one from before is replaced there
+//   and then, and what it brings later is dropped. An ask for the value as it is now (`anew`) is answered only by
 //   a read that began in the turn it is asked in.
 // - An ask is answered by the read it started or joined, or, once that one is
 //   replaced, by the read that replaced it: whoever waits is never handed
@@ -28,7 +28,7 @@ import { config } from './config.js';
 import { report } from './contain.js';
 import { changeCount } from './invalidation.js';
 import { inThisTurn, thisTurn } from './turn.js';
-import { chainId, noteAsked, type Block, type Pin } from './position.js';
+import { chainChanges, noteAsked, type Block, type Pin } from './position.js';
 import { poll } from './poll.js';
 import { shareEqual } from './share.js';
 
@@ -137,11 +137,11 @@ export interface Holder {
 }
 
 // A read in progress: when it began (as a count of invalidations and drops,
-// and the turn) and on which chain, how to stop it, and what everyone waiting
-// on it waits for
+// one of changes of chain, and the turn), how to stop it, and what everyone
+// waiting on it waits for
 interface Reading<T> {
 	changes: number;
-	chainId: number;
+	chainChanges: number;
 	// What it asked the chain as it began (position.ts); null with nothing asked
 	pin: Pin | null;
 	turn: number;
@@ -202,7 +202,8 @@ export class Entry<T> {
 		const running = this.#inProgress;
 		if (!running) return this.#start(ask).outcome;
 		const asked = !ask.anew || inThisTurn(running.turn);
-		if (asked && running.changes >= ask.since) return running.outcome;
+		const onThisChain = running.chainChanges === chainChanges();
+		if (asked && onThisChain && running.changes >= ask.since) return running.outcome;
 		const next = this.#start(ask);
 		running.stop.abort(new Error(`Failed to ${ask.label}: replaced by a newer read`));
 		// Whoever waits on the read replaced waits for its replacement
@@ -266,7 +267,7 @@ export class Entry<T> {
 		const outcome = new Promise<Outcome<T>>((resolve) => (settle = resolve));
 		const reading: Reading<T> = {
 			changes: changeCount(),
-			chainId: chainId(),
+			chainChanges: chainChanges(),
 			pin: null,
 			turn: thisTurn(),
 			stop: new AbortController(),
@@ -292,10 +293,10 @@ export class Entry<T> {
 		withDeadline(read, ask.label, reading.stop).then(
 			(value) => {
 				if (this.#inProgress !== reading) return;
-				// The app turned to another chain while it ran: what it asked
-				// after that was asked of the other chain, so it is no value of
-				// the chain this key is kept under
-				if (chainId() !== reading.chainId) this.#stopReading('the chain changed');
+				// The app turned to another chain while it ran, and may be back:
+				// what it asked meanwhile was asked of the other chain, so it is
+				// no value of the chain this key is kept under
+				if (chainChanges() !== reading.chainChanges) this.#stopReading('the chain changed');
 				else this.#land(reading, value);
 			},
 			(error: unknown) => {

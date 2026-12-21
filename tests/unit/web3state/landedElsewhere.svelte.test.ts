@@ -6,7 +6,7 @@ import {
 	Web3Value
 } from '#lib/web3state/index.js';
 import { show } from '#lib/web3state/testing.svelte.js';
-import { blockAt } from '../../mocks/blocks.js';
+import { blockAt, headAt } from '../../mocks/blocks.js';
 import { tellSending } from '../../mocks/sending.js';
 import { settled } from '../../mocks/settled.js';
 
@@ -75,13 +75,13 @@ describe('what is read from an indexer once a transaction sent from elsewhere ha
 			invalidatedBy: ['loans']
 		});
 		const stop = show(() => [waitingTransactions.count, listing.current]);
-		chainHeadSeen(blockAt(100n));
+		chainHeadSeen(headAt(100n));
 		await settled();
 		expect(waitingTransactions.count).toBe(1);
 		expect(listing.current).toEqual([]);
 
 		chain.head = 101n;
-		chainHeadSeen(blockAt(101n));
+		chainHeadSeen(headAt(101n));
 		await settled();
 		expect(waitingTransactions.count).toBe(0);
 		// Not listed yet, and still to be asked: the indexer has not come to the block

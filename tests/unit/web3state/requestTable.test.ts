@@ -76,7 +76,7 @@ async function walk(
 		);
 	};
 	const mine = (block: number) => {
-		minedAt(blockAt(BigInt(block)));
+		minedAt(1, blockAt(BigInt(block)));
 		mined = block;
 	};
 

@@ -62,9 +62,31 @@ export interface Web3ChainSettings {
 	confirmsBlock?: (chainId: number) => boolean;
 }
 
+// The chain the app read when it was last asked for, and how many times it
+// was another than the time before
+let lastChain: number | null = null;
+let changes = 0;
+
 /** The chain the reads are on now */
 export function chainId(): number {
-	return config.chain.id();
+	const chain = config.chain.id();
+	if (chain !== lastChain) {
+		lastChain = chain;
+		changes++;
+	}
+	return chain;
+}
+
+/**
+ * How many times the app has changed the chain it reads: what a read notes as
+ * it begins. A higher count as it ends says that another chain was read
+ * meanwhile, also once the app is back on the first, when the id says nothing
+ * of it. No call goes to another chain uncounted, since each asks which it is
+ * (`chainId`)
+ */
+export function chainChanges(): number {
+	chainId();
+	return changes;
 }
 
 /** The block the calls made since the chain last moved are made at */
@@ -237,12 +259,11 @@ export function askHeadNow(chain: number): Promise<Block> | null {
 }
 
 /**
- * The head of the chain the app reads is `head`, as it was pushed: the calls
- * from now on are made at it, and none asks for the head while one is pushed
- * each block.
+ * The head of `chain` is `head`, as it was pushed: the calls from now on are
+ * made at it, and none asks for the head while one is pushed each block.
  */
-export function headPushed(head: Block): void {
-	learn(chainId(), head, 'pushed');
+export function headPushed(chain: number, head: Block): void {
+	learn(chain, head, 'pushed');
 }
 
 /**
@@ -255,9 +276,9 @@ export function floorOf(chain: number): Block | null {
 	return floors.get(chain) ?? null;
 }
 
-/** A transaction of the app's was mined in `block`: what is read from now on is read at it, or a later block */
-export function minedAt(block: Block): void {
-	learn(chainId(), block, 'mined');
+/** A transaction of the app's was mined in `block` of `chain`: what is read of it from now on is read at that block, or a later one */
+export function minedAt(chain: number, block: Block): void {
+	learn(chain, block, 'mined');
 }
 
 /**

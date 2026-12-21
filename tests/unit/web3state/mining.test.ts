@@ -47,7 +47,7 @@ describe('awaitMined', () => {
 		waitForTransactionReceipt.mockResolvedValue({ status: 'success' });
 		const { awaitMined } = await load();
 
-		const mined = await awaitMined(wagmi, HASH);
+		const mined = await awaitMined(wagmi, 1, HASH);
 
 		expect(waitForTransactionReceipt).toHaveBeenCalledWith(
 			CLIENT,
@@ -65,7 +65,14 @@ describe('awaitMined', () => {
 		const from = '0x1111111111111111111111111111111111111111' as const;
 		const to = '0x2222222222222222222222222222222222222222' as const;
 
-		await awaitMined(wagmi, HASH, { hash: HASH, from, nonce: 7, to, input: '0xabcd', value: 3n });
+		await awaitMined(wagmi, 1, HASH, {
+			hash: HASH,
+			from,
+			nonce: 7,
+			to,
+			input: '0xabcd',
+			value: 3n
+		});
 
 		expect(waitForTransactionReceipt.mock.calls[0]![1].replacement).toEqual({
 			from,
@@ -83,7 +90,7 @@ describe('awaitMined', () => {
 		});
 		const { awaitMined } = await load();
 
-		expect(await awaitMined(wagmi, HASH)).toEqual({
+		expect(await awaitMined(wagmi, 1, HASH)).toEqual({
 			receipt: { status: 'success' },
 			replacement: { reason: 'cancelled', hash: REPLACEMENT }
 		});
@@ -96,7 +103,7 @@ describe('awaitMined', () => {
 		waitForTransactionReceipt.mockRejectedValue(refused);
 		const { awaitMined } = await load();
 
-		const thrown = await awaitMined(wagmi, HASH).catch((error: unknown) => error);
+		const thrown = await awaitMined(wagmi, 1, HASH).catch((error: unknown) => error);
 
 		expect(thrown).toMatchObject({ name: 'Web3TransactionError', reason: 'unconfirmed' });
 		expect((thrown as Error).cause).toBe(refused);
@@ -274,12 +281,12 @@ describe('readsReachMinedBlock', () => {
 	it('waits until the reads have reached the highest block noted, asking once a second', async () => {
 		vi.useFakeTimers();
 		const { noteMinedBlock, readsReachMinedBlock } = await load();
-		noteMinedBlock({
+		noteMinedBlock(1, {
 			blockNumber: 100n,
 			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
 		});
 		// A lower one noted later moves nothing back
-		noteMinedBlock({
+		noteMinedBlock(1, {
 			blockNumber: 90n,
 			blockHash: '0x000000000000000000000000000000000000000000000000000000000000005a'
 		});
@@ -293,7 +300,7 @@ describe('readsReachMinedBlock', () => {
 		await waiting;
 
 		expect(getBlockNumber).toHaveBeenCalledTimes(3);
-		expect(getBlockNumber).toHaveBeenCalledWith(wagmi, { cacheTime: 0 });
+		expect(getBlockNumber).toHaveBeenCalledWith(wagmi, { chainId: 1, cacheTime: 0 });
 	});
 
 	// The block is a chain's: one mined on another chain holds nothing here
@@ -303,7 +310,7 @@ describe('readsReachMinedBlock', () => {
 		const before = config.chain;
 		let reading = 1;
 		configure({ chain: { id: () => reading } });
-		noteMinedBlock({
+		noteMinedBlock(1, {
 			blockNumber: 100n,
 			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
 		});
@@ -323,7 +330,7 @@ describe('readsReachMinedBlock', () => {
 		vi.useFakeTimers();
 		const { noteMinedBlock, readsReachMinedBlock } = await load();
 		const { config } = await import('#lib/web3state/config.js');
-		noteMinedBlock({
+		noteMinedBlock(1, {
 			blockNumber: 100n,
 			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
 		});

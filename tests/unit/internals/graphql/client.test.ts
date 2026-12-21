@@ -183,7 +183,7 @@ describe('the floor of a query', () => {
 				query: ANY
 			});
 		const mined = (number: bigint) =>
-			noteMinedBlock({
+			noteMinedBlock(1, {
 				blockNumber: number,
 				blockHash: `0x${number.toString(16).padStart(64, '0')}`
 			});

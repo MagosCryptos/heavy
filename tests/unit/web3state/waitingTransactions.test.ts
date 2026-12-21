@@ -130,7 +130,7 @@ describe('the count of waiting transactions', () => {
 		try {
 			getTransactionCount.mockClear();
 			getTransaction.mockResolvedValue({ nonce: 2 });
-			noteMinedTransaction(receiptOf(HASH));
+			noteMinedTransaction(10, receiptOf(HASH));
 			expect(await countWith({ pending: 3, mined: 3 })).toBe(0);
 			const asked = [...getTransactionCount.mock.calls, ...getTransaction.mock.calls];
 			expect(asked.map(([, request]) => request.chainId)).toEqual([10, 10, 10]);
@@ -211,7 +211,7 @@ describe('the count of waiting transactions', () => {
 			await countWith({ pending: 5, mined: 5 });
 			const { read, stop } = tagged();
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			noteMinedTransaction(receiptOf(HASH));
+			noteMinedTransaction(1, receiptOf(HASH));
 
 			await countWith({ pending: 6, mined: 6 });
 			await settled();
@@ -224,7 +224,7 @@ describe('the count of waiting transactions', () => {
 			await countWith({ pending: 5, mined: 5 });
 			const { read, stop } = tagged();
 			getTransaction.mockResolvedValue({ nonce: 6 });
-			noteMinedTransaction(receiptOf(HASH));
+			noteMinedTransaction(1, receiptOf(HASH));
 
 			await countWith({ pending: 7, mined: 7 });
 
@@ -238,7 +238,7 @@ describe('the count of waiting transactions', () => {
 			await countWith({ pending: 6, mined: 5 });
 			const { read, stop } = tagged();
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			noteMinedTransaction(receiptOf(HASH));
+			noteMinedTransaction(1, receiptOf(HASH));
 
 			// The app's own is mined, one more with it, and a third waits
 			await countWith({ pending: 8, mined: 7 });
@@ -253,7 +253,7 @@ describe('the count of waiting transactions', () => {
 		// that hadn't seen its block yet
 		it('does not count it, whatever a node behind says', async () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			noteMinedTransaction(receiptOf(HASH));
+			noteMinedTransaction(1, receiptOf(HASH));
 
 			expect(await countWith({ pending: 6, mined: 5 })).toBe(0);
 			expect(getTransaction).toHaveBeenCalledWith(
@@ -266,7 +266,7 @@ describe('the count of waiting transactions', () => {
 		// account in lower case
 		it('takes the account in either letter case as the same one', async () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			noteMinedTransaction(receiptOf(HASH, '0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD'));
+			noteMinedTransaction(1, receiptOf(HASH, '0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD'));
 			counts({ pending: 6, mined: 5 });
 
 			expect(await ask('0xabcdefabcdefabcdefabcdefabcdefabcdefabcd')).toBe(0);
@@ -274,7 +274,7 @@ describe('the count of waiting transactions', () => {
 
 		it('reads its nonce once', async () => {
 			getTransaction.mockResolvedValue({ nonce: 5 });
-			noteMinedTransaction(receiptOf(HASH));
+			noteMinedTransaction(1, receiptOf(HASH));
 
 			await countWith({ pending: 6, mined: 6 });
 			await countWith({ pending: 6, mined: 6 });
@@ -284,7 +284,7 @@ describe('the count of waiting transactions', () => {
 
 		it('counts without its nonce when that can’t be read, and reads it at the next count', async () => {
 			getTransaction.mockRejectedValueOnce(new Error('not found'));
-			noteMinedTransaction(receiptOf(HASH));
+			noteMinedTransaction(1, receiptOf(HASH));
 
 			expect(await countWith({ pending: 6, mined: 5 })).toBe(1);
 			getTransaction.mockResolvedValue({ nonce: 5 });

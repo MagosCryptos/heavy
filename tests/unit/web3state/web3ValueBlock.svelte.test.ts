@@ -235,7 +235,7 @@ describe('the block a Web3Value was read at', () => {
 		const asked = sent.getBlock.mock.calls.length;
 
 		const mined = blockAt(105n);
-		noteMinedBlock({ blockNumber: mined.number, blockHash: mined.hash });
+		noteMinedBlock(1, { blockNumber: mined.number, blockHash: mined.hash });
 		void invalidate([]);
 		await settled();
 

@@ -92,7 +92,7 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 		minedAt.set(++chain.head, truth.mined);
 		if (!heard) return;
 		truth.heard = truth.mined;
-		headPushed(blockAt(chain.head));
+		headPushed(1, blockAt(chain.head));
 	};
 	let counts = 0;
 	let rounds = 0;
@@ -125,7 +125,7 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 		return at === 'pending' ? answer.pending : answer.mined;
 	};
 	connected = ACCOUNT;
-	headPushed(blockAt(chain.head));
+	headPushed(1, blockAt(chain.head));
 	let flow: Web3Flow | null = null;
 	const stop = show(() => waitingTransactions.count);
 	await lands();
@@ -161,8 +161,8 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 			owns++;
 			blockLands(true);
 			// As the layer's transaction does once it is mined
-			noteMinedBlock({ blockNumber: chain.head, blockHash: blockAt(chain.head).hash });
-			noteMinedTransaction({ from: ACCOUNT, transactionHash: hash });
+			noteMinedBlock(1, { blockNumber: chain.head, blockHash: blockAt(chain.head).hash });
+			noteMinedTransaction(1, { from: ACCOUNT, transactionHash: hash });
 			void invalidate([]);
 		} else if (event === 'a flow is built') {
 			if (connected === ACCOUNT) {

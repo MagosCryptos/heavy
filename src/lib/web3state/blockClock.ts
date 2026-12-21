@@ -21,8 +21,8 @@ import { askHeadNow, chainId, floorOf, headPushed, type Block } from './position
 
 const ticks = new Set<() => void>();
 let stopTimer: (() => void) | undefined;
-// When a head was last pushed, in ms
-let pushedAt = -Infinity;
+// When a head of each chain was last pushed, in ms
+const pushedAt = new Map<number, number>();
 // The hash of the block each chain was last beaten for
 const beaten = new Map<number, string>();
 
@@ -62,7 +62,7 @@ function onTimer() {
 	// Learnt while nothing beat for it: pushed while the tab was hidden,
 	// asked for by a read, or the block a transaction was mined in
 	if (newBlock(chain)) return;
-	if (Date.now() - pushedAt < config.blockTimeMs) return;
+	if (Date.now() - (pushedAt.get(chain) ?? -Infinity) < config.blockTimeMs) return;
 	const asked = askHeadNow(chain);
 	if (!asked) return blindBeat();
 	asked.then(
@@ -89,24 +89,27 @@ export function everyBlock(tick: () => void): () => void {
 }
 
 /**
- * The head of the chain the app reads is `head` (its number and its hash),
- * as something that follows the chain says (a subscription to new heads).
- * Every call from now on is made at it, and a new block is the beat: one
- * later than any learnt before, or another block at a number already learnt
- * (the chain reorganised). Everything read once a block is read now, while
- * the page is visible.
+ * The head of a chain is `head` (the chain's id, and the block's number and
+ * hash), as something that follows that chain says (a subscription to new
+ * heads). Every call of it from now on is made at it, and a new block is the
+ * beat: one later than any learnt before, or another block at a number
+ * already learnt (the chain reorganised). Everything read once a block is
+ * read now, while the page is visible. A head of another chain than the app
+ * reads (its subscription not closed yet) is kept for a turn to that chain,
+ * and beats nothing.
  */
-export function chainHeadSeen(head: Block): void {
-	headPushed(head);
-	pushedAt = Date.now();
+export function chainHeadSeen(head: Block & { readonly chainId: number }): void {
+	const { chainId: chain, number, hash } = head;
+	headPushed(chain, { number, hash });
+	pushedAt.set(chain, Date.now());
 	// Nothing reads in a hidden tab: the calls made next are made at this
 	// head all the same, and it is beaten as the tab shows again
-	if (document.hidden) return;
-	newBlock(chainId());
+	if (document.hidden || chain !== chainId()) return;
+	newBlock(chain);
 }
 
 /** Forgets the blocks beaten: a test's chain starts over (`emptyCache`) */
 export function forgetBeats(): void {
 	beaten.clear();
-	pushedAt = -Infinity;
+	pushedAt.clear();
 }

@@ -6,7 +6,7 @@
 // itself, once a block.
 
 import { watchHeads } from '#lib/internals/web3/index.js';
-import { CHAIN_WS_URL } from '#lib/internals/web3/env.js';
+import { CHAIN_CONFIG, CHAIN_WS_URL } from '#lib/internals/web3/env.js';
 import { chainHeadSeen, Web3Subscription } from '#lib/web3state/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
@@ -24,7 +24,7 @@ class ChainHead {
 				CHAIN_WS_URL,
 				(head) => {
 					push(head.number);
-					chainHeadSeen(head);
+					chainHeadSeen({ chainId: CHAIN_CONFIG.id, ...head });
 				},
 				fail
 			)

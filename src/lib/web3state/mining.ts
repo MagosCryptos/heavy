@@ -103,7 +103,8 @@ const WAIT_WITHOUT_LIMIT = 0;
 /**
  * Wait for `hash` to mine, and say whether it was replaced on the way.
  *
- * The wait is viem's own, through the chain's client: it RESOLVES with the
+ * The wait is viem's own, through the client of the chain it was sent on
+ * (`chain`, wherever the app has turned since): it RESOLVES with the
  * receipt for a mined revert (wagmi's action of the same name throws for
  * one, with a reason it simulates, so a mined revert would look like a wait
  * that failed), and also when the transaction was REPLACED, handing back the
@@ -123,11 +124,16 @@ const WAIT_WITHOUT_LIMIT = 0;
  * Rejects when a request of the wait's fails, which says nothing of the
  * transaction: it is `unconfirmed`, and may be mined still.
  */
-export async function awaitMined(wagmi: Config, hash: Hash, sent: SentTransaction | null = null) {
+export async function awaitMined(
+	wagmi: Config,
+	chain: number,
+	hash: Hash,
+	sent: SentTransaction | null = null
+) {
 	// Assigned from a callback: a plain variable would be narrowed to null
 	const seen: { replacement: Replacement | null } = { replacement: null };
 	try {
-		const receipt = await waitForTransactionReceipt(wagmi.getClient(), {
+		const receipt = await waitForTransactionReceipt(wagmi.getClient({ chainId: chain }), {
 			hash,
 			confirmations: 1,
 			timeout: WAIT_WITHOUT_LIMIT,
@@ -242,12 +248,15 @@ export function reconcileSent(
 const HEAD_POLL_MS = 1_000;
 
 /**
- * A transaction of the app's was mined, as its receipt says where: what is
- * read from now on is read at that block or a later one (position.ts), and
- * nothing is sent before the reads have reached it
+ * A transaction of the app's was mined on `chain`, as its receipt says where:
+ * what is read of that chain from now on is read at that block or a later one
+ * (position.ts), and nothing is sent on it before the reads have reached it
  */
-export function noteMinedBlock(receipt: { blockNumber: bigint; blockHash: Hex }): void {
-	minedAt({ number: receipt.blockNumber, hash: receipt.blockHash });
+export function noteMinedBlock(
+	chain: number,
+	receipt: { blockNumber: bigint; blockHash: Hex }
+): void {
+	minedAt(chain, { number: receipt.blockNumber, hash: receipt.blockHash });
 }
 
 /**
@@ -258,11 +267,12 @@ export function noteMinedBlock(receipt: { blockNumber: bigint; blockHash: Hex })
  * simulation can still reach different nodes
  */
 export async function readsReachMinedBlock(wagmi: Config): Promise<void> {
-	const mined = minedFloor(chainId());
+	const chain = chainId();
+	const mined = minedFloor(chain);
 	if (!mined) return;
 	const deadline = Date.now() + config.blockTimeMs;
 	for (;;) {
-		const head = await getBlockNumber(wagmi, { cacheTime: 0 });
+		const head = await getBlockNumber(wagmi, { chainId: chain, cacheTime: 0 });
 		if (head >= mined.number) return;
 		if (Date.now() >= deadline) throw new Web3TransactionError('readsBehind');
 		await new Promise((resolve) => setTimeout(resolve, HEAD_POLL_MS));

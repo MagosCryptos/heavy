@@ -8,6 +8,11 @@ export function blockAt(number: bigint, branch = 0): { number: bigint; hash: Hex
 	return { number, hash: `0x${branch.toString(16)}${number.toString(16).padStart(63, '0')}` };
 }
 
+/** That block as the head of the chain the tests read, as the layer is told of one (`chainHeadSeen`) */
+export function headAt(number: bigint, branch = 0): { chainId: number; number: bigint; hash: Hex } {
+	return { chainId: 1, ...blockAt(number, branch) };
+}
+
 /**
  * The head of a chain that moves on a block each block time, by the clock: a
  * mock of wagmi's `getBlock` for a test that drives a value read once a

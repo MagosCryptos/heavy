@@ -106,21 +106,24 @@ export class Nonces {
 
 const accounts = new Map<string, Nonces>();
 
-/** The nonces of `account` on the chain the app reads, whatever the case it is written in */
-export function noncesOf(account: Address): Nonces {
-	const key = hashKey([chainId(), account]);
+/** The nonces of `account`, whatever the case it is written in, on `chain`: the one the app reads, when left out */
+export function noncesOf(account: Address, chain = chainId()): Nonces {
+	const key = hashKey([chain, account]);
 	let nonces = accounts.get(key);
 	if (!nonces) accounts.set(key, (nonces = new Nonces()));
 	return nonces;
 }
 
 /**
- * A transaction was mined, reverted or not: its sender's nonce is spent,
- * whatever a node that hasn't seen the block says. Its nonce is read at the
- * next count (a node that holds it as pending still knows it).
+ * A transaction was mined on `chain`, reverted or not: its sender's nonce is
+ * spent, whatever a node that hasn't seen the block says. Its nonce is read at
+ * the next count (a node that holds it as pending still knows it).
  */
-export function noteMinedTransaction(receipt: { from: Address; transactionHash: Hash }): void {
-	noncesOf(receipt.from).mined(receipt.transactionHash);
+export function noteMinedTransaction(
+	chain: number,
+	receipt: { from: Address; transactionHash: Hash }
+): void {
+	noncesOf(receipt.from, chain).mined(receipt.transactionHash);
 }
 
 /** Forgets what was seen of every account (the test kit) */

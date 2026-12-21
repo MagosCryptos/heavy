@@ -28,6 +28,7 @@ import {
 	type SentTransaction
 } from './mining.js';
 import { noteMinedTransaction } from './nonces.js';
+import { chainId } from './position.js';
 import type { WalletAnswer } from './write.js';
 import { Web3TransactionError } from './web3TransactionError.js';
 
@@ -102,6 +103,10 @@ export class Web3Transaction {
 	refreshed: Promise<void> = Promise.resolve();
 
 	readonly #options: Web3TransactionOptions;
+	// The chain it is sent on: the one the app reads as the wallet is asked.
+	// Whatever is asked, and noted, of it afterwards is of that chain, wherever
+	// the app has turned meanwhile
+	#chain = chainId();
 	// Which run is the current one: an earlier one touches nothing more
 	#runs = 0;
 	// Ends the current run's wait for a request to be resolved; null once it
@@ -185,7 +190,8 @@ export class Web3Transaction {
 		// What an earlier run sent, if anything
 		let receipt: TransactionReceipt | null = null;
 		if (this.hash) {
-			receipt = await getTransactionReceipt(wagmi, { hash: this.hash }).catch(() => null);
+			const sent = { hash: this.hash, chainId: this.#chain };
+			receipt = await getTransactionReceipt(wagmi, sent).catch(() => null);
 			if (stopped()) return 'stopped';
 			// Mined while nothing waited for it (its wait failed): the reads
 			// follow it now, unless a wait had them follow it already
@@ -257,7 +263,10 @@ export class Web3Transaction {
 	// on its way to the chain, and forgotten it would be sent a second time
 	#ask(): Promise<void> {
 		const { send, deferral } = this.#options;
-		this.#asking ??= (async () => send())()
+		this.#asking ??= (async () => {
+			this.#chain = chainId();
+			return send();
+		})()
 			.then((sent) => {
 				if (deferral) this.id = sent;
 				else this.hash = sent;
@@ -334,7 +343,7 @@ export class Web3Transaction {
 		if (lookUpSent && !deferral && this.#sent?.hash !== hash) {
 			this.#sent = await findSent(hash, lookUpSent);
 		}
-		return awaitMined(wagmi, hash, this.#sent);
+		return awaitMined(wagmi, this.#chain, hash, this.#sent);
 	}
 
 	// The reads follow each receipt of its own once, whichever comes upon it
@@ -346,8 +355,8 @@ export class Web3Transaction {
 	#minedOnce(receipt: TransactionReceipt) {
 		if (this.#followed.has(receipt.transactionHash)) return;
 		this.#followed.add(receipt.transactionHash);
-		noteMinedBlock(receipt);
-		noteMinedTransaction(receipt);
+		noteMinedBlock(this.#chain, receipt);
+		noteMinedTransaction(this.#chain, receipt);
 		this.refreshed = invalidate(receipt.status === 'success' ? this.#options.invalidates : []);
 	}
 }
