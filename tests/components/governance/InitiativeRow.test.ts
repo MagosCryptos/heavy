@@ -83,6 +83,24 @@ describe('InitiativeRow', () => {
 		unmount(component);
 	});
 
+	// Most have none this epoch, and read "Bribes:" with nothing after it
+	it('says nothing of bribes where there are none', () => {
+		const component = mountRow({
+			initiative: { ...initiative, isBribeInitiative: true },
+			bribe: {
+				address: initiative.address,
+				boldAmount: 0n,
+				tokenAmount: 0n,
+				tokenSymbol: 'CRV',
+				tokenDecimals: 18
+			}
+		});
+		flushSync();
+
+		expect(document.body.textContent).not.toContain('Bribes');
+		unmount(component);
+	});
+
 	// They were floats, which lose the wei and the every-digit hover
 	it('shows the bribes exactly, every digit on hover', () => {
 		const component = mountRow({

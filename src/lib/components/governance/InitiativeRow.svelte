@@ -93,7 +93,7 @@
 				<span class="initiative-status">{inactiveLabel}</span>
 			{/if}
 		</div>
-		{#if initiative.isBribeInitiative && bribe}
+		{#if bribe && (bribe.boldAmount > 0n || bribe.tokenAmount > 0n)}
 			<div class="bribe-info">
 				<span class="bribe-label">Bribes:</span>
 				{#if bribe.boldAmount > 0n}
