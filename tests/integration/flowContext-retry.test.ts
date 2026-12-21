@@ -381,9 +381,8 @@ describe('flowContext retry', () => {
 			expect(flowContext.flow?.error).toMatch(/account changed/i);
 		});
 
-		// wagmi passes viem `chain: null` when chainId is omitted, which disables
-		// viem's chain assertion — so nothing downstream would stop a call built
-		// for this deployment's addresses from submitting on another network.
+		// Said before the wallet is asked. A write of the layer's names its chain,
+		// so viem would refuse this one too, but with an error of its own words
 		it('refuses to submit on the wrong network', async () => {
 			const flowContext = await importContext();
 			walletMock.chainId = 999;

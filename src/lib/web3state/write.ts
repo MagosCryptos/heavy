@@ -116,9 +116,9 @@ function withErrors(abi: Abi, errors: Abi): Abi {
  * that doesn't declare it.
  *
  * The write is pinned to the chain the layer was told, whatever the caller
- * named: wagmi passes viem `chain: null` when `chainId` is omitted, which
- * disables viem's check that the wallet is on that chain, so a call built
- * from one deployment's addresses would otherwise be sent on another network.
+ * named: wagmi has viem check that the wallet is on the write's chain only for
+ * a write that names one (`assertChainId: !!chainId`), so a call built from
+ * one deployment's addresses would otherwise be sent on another network.
  * Simulation and write get the same parameters, so the wallet signs exactly
  * what was simulated, with gas for headroom over its estimate
  * (`gasWithHeadroom`) unless the caller set it. A call whose gas can grow by

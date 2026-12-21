@@ -88,9 +88,9 @@ describe('writeContract', () => {
 		);
 	});
 
-	// viem checks the wallet's chain against `chainId`, and wagmi passes it
-	// `chain: null` when there is none: a write that named no chain would go
-	// out on whichever the wallet is on. Every caller used to name it.
+	// viem checks the wallet's chain against `chainId`, and wagmi has it check
+	// only a write that names one: one that named none would go out on
+	// whichever chain the wallet is on. Every caller used to name it.
 	it('pins the chain the layer was told on a write that names none', async () => {
 		const { chainId: _named, ...unnamed } = params();
 
