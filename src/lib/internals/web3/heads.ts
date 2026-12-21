@@ -1,7 +1,7 @@
 // The chain's new blocks as the RPC pushes them over its WebSocket
-// (`eth_subscribe` to `newHeads`), for the chain-head state object. The app's one
-// subscription so far, a pilot: the footer shows the number, and nothing
-// reads it.
+// (`eth_subscribe` to `newHeads`), for the chain-head state object, the app's one
+// subscription: the footer shows the number, and the web3state layer reads
+// everything on screen at each head, as it comes (`chainHeadSeen`).
 
 import { createPublicClient, hexToBigInt, webSocket, type Hex } from 'viem';
 import { chain } from './config.js';
