@@ -11,7 +11,9 @@ import { readUserAllocations } from '#lib/internals/governance/userState.js';
 /**
  * The least gas over the estimate for a write that moves votes (allocateLQTY,
  * resetAllocations): each initiative's onAfterAllocateLQTY hook and the
- * snapshots at an epoch boundary can cost much more than was estimated.
+ * snapshots at an epoch boundary can cost much more than was estimated. The
+ * same vote cast past the next boundary took 27k and 124k more for two voters
+ * of mainnet, and the second failed on its bare estimate (2026-12-20).
  */
 export const VOTE_GAS_HEADROOM = 500000n;
 
