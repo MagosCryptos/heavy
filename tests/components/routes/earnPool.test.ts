@@ -22,6 +22,8 @@ let earnPositions: EarnPosition[];
 let earnError: Error | null;
 // What the pools state object says a change leaves (its arithmetic is in pools-state.test.ts)
 let mockPreviewChange: ReturnType<typeof vi.fn>;
+let spotApr: number | null;
+let averageApr: number | null;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -87,6 +89,8 @@ beforeEach(() => {
 	mockRefreshDeposits = vi.fn();
 	mockGoto = vi.fn();
 	poolParam = 'eth';
+	spotApr = null;
+	averageApr = null;
 	earnPositions = [];
 	earnError = null;
 	mockPreviewChange = vi.fn().mockReturnValue({
@@ -121,7 +125,7 @@ beforeEach(() => {
 					},
 					refresh: mockRefreshDeposits
 				},
-				liquityStats: { getSpApy: () => null },
+				liquityStats: { getSpApy: () => spotApr, getSpApy7d: () => averageApr },
 				pools: { previewChange: mockPreviewChange }
 			}) satisfies StateMock
 	);
@@ -144,7 +148,11 @@ describe('earn pool page: deposit amount', () => {
 			const cards = [...target.querySelectorAll('.stat-card')].map((card) =>
 				card.textContent?.replace(/\s+/g, ' ').trim()
 			);
-			expect(cards).toEqual(['Your Deposit —', 'Earned Rewards —', 'Pool APR —']);
+			expect(cards).toEqual([
+				'Your Deposit —',
+				'Earned Rewards —',
+				'Pool APR — Right now · 7d avg —'
+			]);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -264,6 +272,43 @@ describe('earn pool page: the position', () => {
 	);
 });
 
+// The list says a week's average, this page the rate at the moment, which can be
+// a third of it (7.2% and 2.2% for wstETH), and called it the pool's APR
+describe('earn pool page: the APR', () => {
+	async function aprCard() {
+		const target = await mountPage();
+		await settle();
+		const card = [...target.querySelectorAll('.stat-card')].find(
+			(el) => el.querySelector('.label')?.textContent?.trim() === 'Pool APR'
+		);
+		return card?.textContent?.replace(/\s+/g, ' ').trim();
+	}
+
+	it(
+		'says which figure is the rate now, and gives the average the list shows',
+		async () => {
+			spotApr = 2.2;
+			averageApr = 7.2;
+			expect(await aprCard()).toBe('Pool APR 2.2 % Right now · 7d avg 7.2%');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'shows — for a figure there is none of',
+		async () => {
+			spotApr = 2.2;
+			expect(await aprCard()).toBe('Pool APR 2.2 % Right now · 7d avg —');
+			cleanup?.();
+
+			spotApr = null;
+			averageApr = 7.2;
+			expect(await aprCard()).toBe('Pool APR — Right now · 7d avg 7.2%');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
 describe('earn pool page: withdraw', () => {
 	function setWithdraw(target: HTMLElement, value: string) {
 		setDeposit(target, value); // the open tab's amount field
@@ -322,6 +367,23 @@ describe('earn pool page: withdraw', () => {
 				amount: 1000n * WAD + 123n,
 				claimRewards: true
 			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'fills in the whole deposit on Max, to the wei, and takes it',
+		async () => {
+			earnPositions = [position()];
+			const target = await mountPage();
+			await settle();
+			await openTab(target, 'Withdraw');
+
+			button(target, 'Max').click();
+			await tick();
+
+			expect(depositInput(target).value).toBe('1000.000000000000000123');
+			expect(button(target, 'Withdraw BOLD').disabled).toBe(false);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

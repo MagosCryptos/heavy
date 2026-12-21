@@ -26,6 +26,7 @@
 	} from '#lib/state/account/balanceChecks.js';
 	import { formatEther } from 'viem';
 	import { parseDecimal, isInvalidNumber, INVALID_NUMBER_MESSAGE } from '#lib/utils/decimal.js';
+	import { formatAmount } from '#lib/utils/format.js';
 
 	const flowContext = getFlowContext();
 
@@ -71,8 +72,14 @@
 	// Get real position data if available
 	const userPosition = $derived(positions.earnPositions.find((p) => p.symbol === pool));
 	const poolData = $derived({
-		// null when the stats API has no figure; shown as "—", not 0%
+		// null when the stats API has no figure; shown as "—", not 0%. The rate
+		// now moves with what is deposited and what the loans pay, and is often far
+		// from the week's average, which is all the Earn list shows: both, named
 		apr: liquityStats.getSpApy(pool as CollateralSymbol),
+		averageApr: formatAmount(liquityStats.getSpApy7d(pool as CollateralSymbol), {
+			decimals: 1,
+			suffix: '%'
+		}),
 		// Collateral gains are in the pool's collateral; yield gains are BOLD
 		yourDeposit: userPosition?.deposit ?? 0n,
 		earnedRewards: userPosition?.collGain ?? 0n,
@@ -251,7 +258,7 @@
 					<span class="unknown">—</span>
 				{/if}
 			</StatCard>
-			<StatCard label="Pool APR">
+			<StatCard label="Pool APR" secondary="Right now · 7d avg {poolData.averageApr}">
 				<span class="apr">
 					{#if poolData.apr === null}
 						—

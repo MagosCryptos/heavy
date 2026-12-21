@@ -49,8 +49,8 @@ export async function readPoolStats(): Promise<PoolStats[]> {
 
 // Svelte 5 runes-based pools state object
 class Pools {
-	// Read while something shows the pools (the redemption-shielded banner
-	// does on every page) and again every five blocks: no form acts on them
+	// Read while a page shows the pools (the dashboard, the Earn list, a pool's
+	// own) and again every five blocks: no form acts on them
 	#poolStats = new Web3Value({
 		label: 'fetch pool stats',
 		read: readPoolStats,

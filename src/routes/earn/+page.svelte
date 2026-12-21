@@ -5,52 +5,41 @@
 	import { EarnPositionsError } from '#lib/components/earn/index.js';
 	import { TokenIcon } from '#lib/components/ui/index.js';
 	import { liquityStats, pools as poolsState, positions, sbold } from '#lib/state/index.js';
-	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/state/deployment/deployment.js';
-	import type { CollateralSymbol } from '#lib/types/index.js';
+	import {
+		isSboldEnabled,
+		isYboldEnabled,
+		payoutSymbol,
+		yboldLink
+	} from '#lib/state/deployment/deployment.js';
 	import { formatTvl } from '#lib/utils/format.js';
 
 	// Pool configuration
 	const poolConfigs = [
-		{ symbol: 'ETH' as CollateralSymbol, name: 'ETH Stability Pool' },
-		{ symbol: 'RETH' as CollateralSymbol, name: 'rETH Stability Pool' },
-		{ symbol: 'WSTETH' as CollateralSymbol, name: 'wstETH Stability Pool' }
-	];
+		{ symbol: 'ETH', name: 'ETH Stability Pool' },
+		{ symbol: 'RETH', name: 'rETH Stability Pool' },
+		{ symbol: 'WSTETH', name: 'wstETH Stability Pool' }
+	] as const;
 
 	// Feature flags
 	const showSbold = isSboldEnabled();
 	const showYbold = isYboldEnabled();
 
-	// Get APY for a pool (using 7-day average if available, otherwise current)
-	function getApy(symbol: CollateralSymbol): number | null {
-		const apy7d = liquityStats.getSpApy7d(symbol);
-		if (apy7d !== null) return apy7d;
-		return liquityStats.getSpApy(symbol);
-	}
-
-	// Get user deposit for a pool
-	function getUserDeposit(symbol: CollateralSymbol): bigint {
-		const position = positions.getEarnPosition(symbol);
-		return position?.deposit ?? 0n;
-	}
-
-	// Get TVL for a pool
-	function getTvl(symbol: CollateralSymbol): bigint | null {
-		const branchStats = liquityStats.stats?.branch[symbol];
-		return branchStats?.spDeposits ?? null;
-	}
-
-	// Reactive pools data
+	// Each pool's average APR (the stats API's), what is deposited in it (the
+	// chain's, as on the dashboard) and the account's part. A deposit withdrawn
+	// without the claim, or used up by liquidations, can leave collateral to claim
 	const pools = $derived(
-		poolConfigs.map((config) => ({
-			...config,
-			apr: getApy(config.symbol),
-			tvl: formatTvl(getTvl(config.symbol)),
-			yourDeposit: getUserDeposit(config.symbol)
-		}))
+		poolConfigs.map((config) => {
+			const position = positions.getEarnPosition(config.symbol);
+			return {
+				...config,
+				apr: liquityStats.getSpApy7d(config.symbol),
+				tvl: formatTvl(poolsState.getPool(config.symbol)?.totalDeposits),
+				yourDeposit: position?.deposit ?? 0n,
+				toClaim: position?.collGain ?? 0n,
+				payout: position ? payoutSymbol(position.branchId) : ''
+			};
+		})
 	);
-
-	// Loading state
-	const isLoading = $derived(liquityStats.loading || poolsState.loading);
 
 	// yBOLD's figures and link, from the stats API
 	const ybold = $derived(liquityStats.stats?.yBOLD ?? null);
@@ -72,10 +61,10 @@
 					<div class="stat">
 						<span class="stat-label">APR (7d avg)</span>
 						<span class="stat-value apr">
-							{#if isLoading}
-								<span class="loading">...</span>
-							{:else if pool.apr !== null}
+							{#if pool.apr !== null}
 								<Amount value={pool.apr} decimals={1} suffix="%" />
+							{:else if liquityStats.loading}
+								<span class="loading">...</span>
 							{:else}
 								—
 							{/if}
@@ -84,7 +73,7 @@
 					<div class="stat">
 						<span class="stat-label">TVL</span>
 						<span class="stat-value">
-							{#if isLoading}
+							{#if poolsState.loading}
 								<span class="loading">...</span>
 							{:else}
 								{pool.tvl}
@@ -101,10 +90,19 @@
 							{/if}
 						</span>
 					</div>
+					{#if pool.toClaim > 0n}
+						<div class="stat">
+							<span class="stat-label">To Claim</span>
+							<span class="stat-value">
+								<Amount value={pool.toClaim} decimals={4} rounding="down" />
+								{pool.payout}
+							</span>
+						</div>
+					{/if}
 				</div>
 				<!-- Styled like a button, but the card is the link: one focus stop per card -->
 				<span class="card-action secondary">
-					{pool.yourDeposit > 0n ? 'Manage' : 'Deposit'}
+					{pool.yourDeposit > 0n || pool.toClaim > 0n ? 'Manage' : 'Deposit'}
 				</span>
 			</a>
 		{/each}
