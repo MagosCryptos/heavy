@@ -87,7 +87,7 @@
 			<div class="stat">
 				<span class="stat-label">Staked LQTY</span>
 				<span class="stat-value">
-					<Amount value={governance.userState.stakedLQTY} decimals={2} />
+					<Amount value={governance.userState.stakedLQTY} decimals={2} rounding="down" />
 				</span>
 			</div>
 			<div class="stat">

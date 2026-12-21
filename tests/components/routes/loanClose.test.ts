@@ -205,6 +205,26 @@ describe('close loan tab', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// Short by less than a cent, it named the same figure twice
+	it(
+		'names the BOLD needed rounded up and the BOLD held rounded down',
+		async () => {
+			// 10,030.024004 needed
+			mockGetLatestTroveData.mockResolvedValue({
+				...latestTroveData,
+				entireDebt: 10_020_004n * 10n ** 15n
+			});
+			boldBalance = 10_030_019n * 10n ** 15n;
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Insufficient BOLD balance'));
+			expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
+				'0.1% more than the debt: 10,030.03 BOLD. Your wallet holds 10,030.01 BOLD.'
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The close tab is the only one a shut-down branch leaves open, and its
 	// loans owe no more interest: a wallet that held the debt was turned away
 	it(

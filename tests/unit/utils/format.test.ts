@@ -66,6 +66,20 @@ describe('formatAmount', () => {
 		expect(formatAmount(-1_500n * WAD, { decimals: 1 })).toBe('-1,500.0');
 	});
 
+	// A wallet of 100.996 LQTY read "101.00", and 101 was then refused
+	it('rounds what is held down and what is needed up, exact amounts neither way', () => {
+		const milli = 10n ** 15n;
+		expect(formatAmount(100_996n * milli, { rounding: 'down' })).toBe('100.99');
+		expect(formatAmount(10_010_004n * milli, { rounding: 'up' })).toBe('10,010.01');
+		for (const rounding of ['down', 'up'] as const) {
+			expect(formatAmount(100_990n * milli, { rounding })).toBe('100.99');
+			expect(formatAmount(0n, { rounding })).toBe('0.00');
+		}
+		// Dust is still named: never "0.00" for something, nor "0.01" for less
+		expect(formatAmount(6n * milli, { rounding: 'down' })).toBe('<0.01');
+		expect(formatAmount(4n * milli, { rounding: 'up' })).toBe('0.01');
+	});
+
 	it('reads other units: a 1e18 fraction as a percentage at 16', () => {
 		expect(formatAmount(55_000000000000000n, { units: 16, suffix: '%' })).toBe('5.50%');
 	});

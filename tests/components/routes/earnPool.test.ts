@@ -709,6 +709,23 @@ describe('earn pool page: before → after', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The withdrawal field refuses more than the deposit
+	it(
+		'never shows a larger deposit than there is, here or in the list’s card',
+		async () => {
+			earnPositions = [position({ deposit: 99_999_996n * 10n ** 13n })];
+			const target = await mountPage();
+			setDeposit(target, '500');
+
+			await vi.waitFor(() => expect(row(target, 'Your Deposit', 'before')).toBe('999.99BOLD'));
+			const card = [...target.querySelectorAll('.stat-card')].find(
+				(el) => el.querySelector('.label')?.textContent?.trim() === 'Your Deposit'
+			);
+			expect(card?.textContent?.replace(/\s+/g, ' ')).toContain('999.9999 BOLD');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'asks for a withdrawal that claims by default, and one that keeps the yield when unticked',
 		async () => {

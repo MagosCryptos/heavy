@@ -135,6 +135,20 @@ describe('PositionCard', () => {
 		});
 	});
 
+	// The pages the cards lead to show them rounded down, beside their fields
+	it('shows no more than is held of a deposit, a stake or sBOLD', () => {
+		const held = 100_996n * 10n ** 15n;
+		for (const [props, label, shown] of [
+			[{ ...earn, depositAmount: held }, 'Deposited', '100.99 BOLD'],
+			[{ type: 'stake', staked: held }, 'Staked', '100.99 LQTY'],
+			[{ type: 'sbold', shares: held }, 'Shares', '100.99 sBOLD']
+		] as const) {
+			const { stats, done } = render(props);
+			expect(stats[label]).toBe(shown);
+			done();
+		}
+	});
+
 	it('is a link only when given an href', () => {
 		const linked = render({ ...borrow, href: '/loan/?coll=1&trove=123' });
 		expect(linked.target.querySelector('a.position-card')?.getAttribute('href')).toBe(

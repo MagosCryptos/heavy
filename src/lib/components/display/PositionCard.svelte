@@ -132,7 +132,7 @@
 				<div class="values">
 					<span class="label">Deposited</span>
 					<span class="value">
-						<Amount value={depositAmount} decimals={2} /> BOLD
+						<Amount value={depositAmount} decimals={2} rounding="down" /> BOLD
 					</span>
 				</div>
 			</div>
@@ -160,7 +160,7 @@
 				<TokenIcon symbol="LQTY" size="lg" />
 				<div class="values">
 					<span class="label">Staked</span>
-					<span class="value"><Amount value={staked} decimals={2} /> LQTY</span>
+					<span class="value"><Amount value={staked} decimals={2} rounding="down" /> LQTY</span>
 				</div>
 			</div>
 			<div class="stats">
@@ -193,7 +193,9 @@
 			<div class="stats">
 				<div class="stat">
 					<span class="stat-label">Shares</span>
-					<span class="stat-value"><Amount value={shares} decimals={2} /> sBOLD</span>
+					<span class="stat-value">
+						<Amount value={shares} decimals={2} rounding="down" /> sBOLD
+					</span>
 				</div>
 			</div>
 		{/if}

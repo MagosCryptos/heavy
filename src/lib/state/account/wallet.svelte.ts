@@ -12,7 +12,7 @@ import {
 } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { Web3Value } from '#lib/web3state/index.js';
-import { shortAddress as short } from '#lib/utils/format.js';
+import { formatAmount, shortAddress as short } from '#lib/utils/format.js';
 
 // Svelte 5 runes-based wallet state object
 class Wallet {
@@ -91,7 +91,9 @@ class Wallet {
 
 	get formattedEthBalance(): string | undefined {
 		const balance = this.ethBalance;
-		return balance !== undefined ? (Number(balance) / 1e18).toFixed(4) : undefined;
+		return balance !== undefined
+			? formatAmount(balance, { decimals: 4, rounding: 'down' })
+			: undefined;
 	}
 
 	// Subscribers notified when the signer or network actually changes.

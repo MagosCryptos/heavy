@@ -46,6 +46,12 @@ interface AmountFormat {
 	units?: number;
 	/** Show a positive value that rounds to zero as <0.01 rather than 0.00; default true */
 	dust?: boolean;
+	/**
+	 * Which way a bigint's digits past `decimals` go; default to the nearest.
+	 * What an account holds, or may take at most, is shown rounded down, and
+	 * what it must have rounded up, so no page names an amount and refuses it.
+	 */
+	rounding?: 'down' | 'up';
 }
 
 /** "1234567" → "1,234,567" */
@@ -53,8 +59,13 @@ function groupThousands(digits: string): string {
 	return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
 }
 
-/** A fixed-point bigint rounded half up to `decimals`, exactly: no float on the way */
-function formatFixed(value: bigint, units: number, decimals: number): string {
+/** A fixed-point bigint rounded to `decimals`, half up unless told, exactly: no float on the way */
+function formatFixed(
+	value: bigint,
+	units: number,
+	decimals: number,
+	rounding: AmountFormat['rounding']
+): string {
 	const negative = value < 0n;
 	const abs = negative ? -value : value;
 	let scaled: bigint;
@@ -62,7 +73,8 @@ function formatFixed(value: bigint, units: number, decimals: number): string {
 		scaled = abs * 10n ** BigInt(decimals - units);
 	} else {
 		const divisor = 10n ** BigInt(units - decimals);
-		scaled = (abs + divisor / 2n) / divisor;
+		const carry = rounding === 'down' ? 0n : rounding === 'up' ? divisor - 1n : divisor / 2n;
+		scaled = (abs + carry) / divisor;
 	}
 	const scale = 10n ** BigInt(decimals);
 	const whole = groupThousands((scaled / scale).toString());
@@ -77,11 +89,13 @@ function formatFixed(value: bigint, units: number, decimals: number): string {
  */
 export function formatAmountParts(
 	value: bigint | number,
-	{ decimals = 2, units = 18, dust = true }: AmountFormat = {}
+	{ decimals = 2, units = 18, dust = true, rounding }: AmountFormat = {}
 ): { text: string; dust: boolean } {
 	if (typeof value === 'number' && Number.isNaN(value)) return { text: '—', dust: false };
 	const text =
-		typeof value === 'bigint' ? formatFixed(value, units, decimals) : formatNumber(value, decimals);
+		typeof value === 'bigint'
+			? formatFixed(value, units, decimals, rounding)
+			: formatNumber(value, decimals);
 	const positive = typeof value === 'bigint' ? value > 0n : value > 0;
 	if (dust && decimals > 0 && positive && /^0\.0+$/.test(text)) {
 		return { text: `0.${'0'.repeat(decimals - 1)}1`, dust: true };

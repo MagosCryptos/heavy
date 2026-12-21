@@ -231,6 +231,25 @@ describe('sBOLD page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// 1.99996 read "2.0000", beside a field that refused 2
+	it(
+		'never shows more sBOLD than is held, or than the vault redeems',
+		async () => {
+			Object.assign(sbold, {
+				sboldBalance: 199_996n * 10n ** 13n,
+				redeemable: 149_996n * 10n ** 13n
+			});
+			const target = await mountPage();
+			await tick();
+
+			expect(statValue(target, 'sBOLD Balance')).toBe('1.9999 sBOLD');
+			expect(target.textContent?.replace(/\s+/g, ' ')).toContain(
+				'redeems at most 1.4999 sBOLD of yours'
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'says nothing of a vault that redeems all the sBOLD held',
 		async () => {
@@ -517,6 +536,31 @@ describe('sBOLD page', () => {
 				await vi.waitFor(() => expect(row(target, 'sBOLD Balance', 'after')).toBe('30.0000sBOLD'));
 				expect(row(target, 'BOLD Value', 'after')).toBe('~33.00BOLD');
 				expect(row(target, 'You will receive', 'after')).toBe('11.00BOLD');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it.each([
+			['Deposit', '~2.9999sBOLD'],
+			['Redeem', '0.9999sBOLD']
+		])(
+			'never shows more sBOLD than is held, before or after: %s',
+			async (tab, after) => {
+				Object.assign(sbold, { sboldBalance: 199_996n * 10n ** 13n });
+				previewDeposit.mockResolvedValue({
+					boldAmount: WAD,
+					sboldAmount: WAD,
+					feeAmount: 0n,
+					isFeeNegligible: true
+				});
+				previewRedeem.mockResolvedValue({ sboldAmount: WAD, boldAmount: WAD });
+				const target = await mountPage();
+				button(target, tab).click();
+				await tick();
+				setAmount(target, '1');
+
+				await vi.waitFor(() => expect(row(target, 'sBOLD Balance', 'after')).toBe(after));
+				expect(row(target, 'sBOLD Balance', 'before')).toBe('1.9999sBOLD');
 			},
 			MOUNT_TEST_TIMEOUT
 		);

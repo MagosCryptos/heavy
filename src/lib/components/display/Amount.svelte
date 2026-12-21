@@ -10,17 +10,27 @@
 		value: bigint | number | null | undefined;
 		units?: number | null;
 		decimals?: number;
+		/** "down" for what an account holds or may take at most, "up" for what it needs; default nearest */
+		rounding?: 'down' | 'up';
 		prefix?: string;
 		suffix?: string;
 		size?: 'sm' | 'md' | 'lg';
 	}
 
-	let { value, units = 18, decimals = 2, prefix = '', suffix = '', size = 'md' }: Props = $props();
+	let {
+		value,
+		units = 18,
+		decimals = 2,
+		rounding,
+		prefix = '',
+		suffix = '',
+		size = 'md'
+	}: Props = $props();
 
 	const parts = $derived(
 		value === null || value === undefined || units === null
 			? null
-			: formatAmountParts(value, { decimals, units })
+			: formatAmountParts(value, { decimals, units, rounding })
 	);
 	// A positive value that rounds to zero reads "<0.01" (or "<$0.01")
 	const shownPrefix = $derived(parts?.dust && prefix ? `<${prefix}` : prefix);

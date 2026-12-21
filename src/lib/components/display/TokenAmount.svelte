@@ -5,12 +5,14 @@
 	interface Props {
 		/** A raw bigint (18 decimals) is formatted exactly, to four places; see Amount */
 		value: bigint | number | null | undefined;
+		/** As Amount takes it: "down" for what an account holds */
+		rounding?: 'down' | 'up';
 		symbol: string;
 		showIcon?: boolean;
 		size?: 'sm' | 'md' | 'lg';
 	}
 
-	let { value, symbol, showIcon = true, size = 'md' }: Props = $props();
+	let { value, rounding, symbol, showIcon = true, size = 'md' }: Props = $props();
 
 	const iconSize = $derived(size === 'lg' ? 'md' : 'sm');
 </script>
@@ -20,7 +22,7 @@
 		{#if showIcon}
 			<TokenIcon {symbol} size={iconSize} />
 		{/if}
-		<Amount {value} decimals={4} {size} />
+		<Amount {value} {rounding} decimals={4} {size} />
 		<span class="symbol">{symbol}</span>
 	</div>
 </div>

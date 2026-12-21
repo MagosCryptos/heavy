@@ -31,6 +31,7 @@ let userState: {
 		vetoOffset: bigint;
 	}[];
 };
+let lqtyBalance: bigint;
 let voteEffect: 'none' | 'reset' | 'recast' | 'unknown';
 let unstakeVoteEffect: ReturnType<typeof vi.fn<(amount: bigint) => string>>;
 let refreshUserState: ReturnType<typeof vi.fn>;
@@ -77,6 +78,7 @@ describe('StakeActionForm', () => {
 		userStateError = null;
 		refreshUserState = vi.fn();
 		userState = { stakedLQTY: 300n * WAD, unallocatedLQTY: 300n * WAD, allocations: [] };
+		lqtyBalance = 1000n * WAD;
 		// What the state object would say about the votes: its own tests decide it
 		voteEffect = 'none';
 		unstakeVoteEffect = vi.fn(() => voteEffect);
@@ -88,7 +90,7 @@ describe('StakeActionForm', () => {
 				chainId: 1,
 				connect: vi.fn(),
 				onContextChange: () => () => {},
-				lqtyBalance: 1000n * WAD
+				lqtyBalance
 			},
 			governance: {
 				refresh: vi.fn(),
@@ -258,6 +260,26 @@ describe('StakeActionForm', () => {
 				expect(row(target, 'Staked', 'before')).toBe('300.00LQTY');
 				expect(row(target, 'Staked', 'after')).toBe('500.00LQTY');
 				expect(target.textContent).not.toContain('Currently Staked');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// It read "101.00" over a field that refused 101
+		it(
+			'never shows more than there is, in the wallet or staked',
+			async () => {
+				lqtyBalance = 100_996n * 10n ** 15n;
+				userState = {
+					stakedLQTY: 50_996n * 10n ** 15n,
+					unallocatedLQTY: 50_996n * 10n ** 15n,
+					allocations: []
+				};
+				const target = await mountForm('stake');
+				setAmount(target, '100');
+				await vi.waitFor(() => expect(row(target, 'In Wallet', 'after')).toBe('0.99LQTY'));
+				expect(row(target, 'In Wallet', 'before')).toBe('100.99LQTY');
+				expect(row(target, 'Staked', 'before')).toBe('50.99LQTY');
+				expect(row(target, 'Staked', 'after')).toBe('150.99LQTY');
 			},
 			MOUNT_TEST_TIMEOUT
 		);

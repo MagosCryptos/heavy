@@ -16,8 +16,7 @@
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { CloseLoanForm } from '#lib/state/loans/closeLoan.svelte.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { toFloat } from '#lib/utils/decimal.js';
-	import { formatNumber } from '#lib/utils/format.js';
+	import { formatAmount } from '#lib/utils/format.js';
 
 	const flowContext = getFlowContext();
 
@@ -201,12 +200,12 @@
 	{#if form.boldShort && form.boldNeeded !== null && form.boldBalance !== null}
 		<Alert variant="error" title="Insufficient BOLD balance">
 			{#if form.shutDown}
-				Closing repays the whole debt: {formatNumber(toFloat(form.boldNeeded))} BOLD.
+				Closing repays the whole debt: {formatAmount(form.boldNeeded, { rounding: 'up' })} BOLD.
 			{:else}
 				Closing repays the whole debt, and interest adds to it until the transaction lands, so keep
-				0.1% more than the debt: {formatNumber(toFloat(form.boldNeeded))} BOLD.
+				0.1% more than the debt: {formatAmount(form.boldNeeded, { rounding: 'up' })} BOLD.
 			{/if}
-			Your wallet holds {formatNumber(toFloat(form.boldBalance))} BOLD.
+			Your wallet holds {formatAmount(form.boldBalance, { rounding: 'down' })} BOLD.
 			{#if form.leverable === true}Or repay from collateral instead.{/if}
 		</Alert>
 	{/if}

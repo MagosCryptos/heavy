@@ -167,18 +167,18 @@
 	<UpdateBox title={isStake ? 'After Staking' : 'After Unstaking'}>
 		<ValueUpdate label="Staked">
 			{#snippet before()}
-				<Amount value={knownStake} decimals={2} suffix=" LQTY" />
+				<Amount value={knownStake} decimals={2} rounding="down" suffix=" LQTY" />
 			{/snippet}
 			{#snippet after()}
-				<Amount value={newStake} decimals={2} suffix=" LQTY" />
+				<Amount value={newStake} decimals={2} rounding="down" suffix=" LQTY" />
 			{/snippet}
 		</ValueUpdate>
 		<ValueUpdate label="In Wallet">
 			{#snippet before()}
-				<Amount value={wallet.lqtyBalance} decimals={2} suffix=" LQTY" />
+				<Amount value={wallet.lqtyBalance} decimals={2} rounding="down" suffix=" LQTY" />
 			{/snippet}
 			{#snippet after()}
-				<Amount value={newWalletBalance} decimals={2} suffix=" LQTY" />
+				<Amount value={newWalletBalance} decimals={2} rounding="down" suffix=" LQTY" />
 			{/snippet}
 		</ValueUpdate>
 		{#if isStake}

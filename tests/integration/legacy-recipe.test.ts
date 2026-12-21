@@ -186,6 +186,12 @@ describe('legacy close', () => {
 			closing(trove({ shutDown: true }), { boldBalance: 5n * WAD }),
 			'Closing it repays 6.00 legacy BOLD, and this account has 5.00.'
 		],
+		// Short by a wei, it named the same figure twice
+		[
+			'legacy BOLD a wei short of the debt',
+			closing(trove({ shutDown: true }), { boldBalance: 6n * WAD - 1n }),
+			'Closing it repays 6.00 legacy BOLD, and this account has 5.99.'
+		],
 		[
 			'another account’s trove',
 			closing(trove({}), { owner: OTHER }),

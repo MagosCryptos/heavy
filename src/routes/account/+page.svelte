@@ -380,7 +380,12 @@
 							{#if token.balance === null}
 								<span class="balance-unknown">—</span>
 							{:else}
-								<TokenAmount value={token.balance} symbol={token.symbol} showIcon={false} />
+								<TokenAmount
+									value={token.balance}
+									rounding="down"
+									symbol={token.symbol}
+									showIcon={false}
+								/>
 							{/if}
 						</div>
 					{/each}

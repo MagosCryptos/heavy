@@ -617,6 +617,16 @@ describe('Wallet Connection Integration', () => {
 			expect(wallet.formattedEthBalance).toBe('1.0000');
 		});
 
+		it('shows no more ETH than there is', async () => {
+			vi.resetModules();
+			const { getBalance } = await import('@wagmi/core');
+			vi.mocked(getBalance).mockResolvedValueOnce({ value: 1_999_960n * 10n ** 12n } as never);
+			const wallet = await loadWalletShown();
+
+			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
+			await vi.waitFor(() => expect(wallet.formattedEthBalance).toBe('1.9999'));
+		});
+
 		it('returns undefined for formatted balance when not connected', async () => {
 			vi.resetModules();
 			const wallet = await loadWallet();

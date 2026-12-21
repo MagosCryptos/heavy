@@ -124,7 +124,7 @@ beforeEach(async () => {
 		{ symbol: 'ETH', name: 'Ethereum', balance: 2n * WAD },
 		{ symbol: 'wstETH', name: 'Lido Staked ETH', balance: 3n * WAD },
 		{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: null },
-		{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: 1500n * WAD },
+		{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: 1500n * WAD - 1n },
 		{ symbol: 'LQTY', name: 'LQTY Token', balance: 0n }
 	]);
 	getCollateralSurplus = vi.fn<(branchId: number) => Promise<bigint>>().mockResolvedValue(0n);
@@ -229,6 +229,8 @@ describe('account page: the connected wallet', () => {
 			expect(rows.rETH).toMatch(/—$/);
 			expect(rows.rETH).not.toMatch(/\d/);
 			expect(rows.wstETH).toContain('3');
+			// Rounded to nearest it read 1,500.0000, which it is not
+			expect(rows.BOLD).toMatch(/1,499\.9999 BOLD$/);
 			expect(rows.LQTY).toMatch(/0(\.0+)? LQTY$/);
 			expect(readTokenBalances).toHaveBeenCalledWith(OWN);
 		},

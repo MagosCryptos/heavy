@@ -51,7 +51,7 @@
 		<StakeStateError />
 		<div class="stake-stats">
 			<StatCard label="Your Stake">
-				<TokenAmount value={staked} symbol="LQTY" size="lg" />
+				<TokenAmount value={staked} rounding="down" symbol="LQTY" size="lg" />
 			</StatCard>
 			<StatCard label="Voting Power">
 				<!-- A share of all staked voting power, as upstream shows it; the raw

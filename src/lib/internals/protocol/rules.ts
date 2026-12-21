@@ -1024,7 +1024,8 @@ export function legacyCloseBlocker(
 	}
 	if (boldBalance < closeBoldNeeded(trove.debt, trove.shutDown)) {
 		const interest = trove.shutDown ? '' : ' and the interest until it lands, 0.1% more';
-		return `Closing it repays ${formatAmount(trove.debt)} legacy BOLD${interest}, and this account has ${formatAmount(boldBalance)}.`;
+		const debt = formatAmount(trove.debt, { rounding: 'up' });
+		return `Closing it repays ${debt} legacy BOLD${interest}, and this account has ${formatAmount(boldBalance, { rounding: 'down' })}.`;
 	}
 	return null;
 }

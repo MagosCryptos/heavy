@@ -167,7 +167,12 @@
 						</ul>
 						<p class="note">
 							Your legacy BOLD:
-							<TokenAmount value={positions.boldBalance} symbol="Legacy BOLD" showIcon={false} />
+							<TokenAmount
+								value={positions.boldBalance}
+								rounding="down"
+								symbol="Legacy BOLD"
+								showIcon={false}
+							/>
 						</p>
 					{/if}
 				</section>

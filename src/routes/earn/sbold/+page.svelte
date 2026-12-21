@@ -160,8 +160,8 @@
 			{:else}
 				<Alert variant="warning" title="The vault pays out only part of your sBOLD right now">
 					It holds less BOLD than your sBOLD is worth, and redeems at most
-					<Amount value={sbold.redeemable} decimals={4} /> sBOLD of yours until it has swapped its collateral
-					back to BOLD.
+					<Amount value={sbold.redeemable} decimals={4} rounding="down" /> sBOLD of yours until it has
+					swapped its collateral back to BOLD.
 				</Alert>
 			{/if}
 		{/if}
@@ -181,7 +181,7 @@
 					<span class="stat-label">sBOLD Balance</span>
 					<span class="stat-value">
 						{#if sbold.hasPosition}
-							<Amount value={sbold.sboldBalance} decimals={4} /> sBOLD
+							<Amount value={sbold.sboldBalance} decimals={4} rounding="down" /> sBOLD
 						{:else if sbold.positionLoading}
 							<span class="loading">...</span>
 						{:else}
@@ -276,7 +276,7 @@
 							{/if}
 							<ValueUpdate label="sBOLD Balance">
 								{#snippet before()}
-									<Amount value={sbold.sboldBalance} decimals={4} suffix=" sBOLD" />
+									<Amount value={sbold.sboldBalance} decimals={4} rounding="down" suffix=" sBOLD" />
 								{/snippet}
 								{#snippet after()}
 									<Amount
@@ -284,6 +284,7 @@
 											? null
 											: sbold.sboldBalance + preview.sboldAmount}
 										decimals={4}
+										rounding="down"
 										prefix="~"
 										suffix=" sBOLD"
 									/>
@@ -353,7 +354,7 @@
 							</ValueUpdate>
 							<ValueUpdate label="sBOLD Balance">
 								{#snippet before()}
-									<Amount value={sbold.sboldBalance} decimals={4} suffix=" sBOLD" />
+									<Amount value={sbold.sboldBalance} decimals={4} rounding="down" suffix=" sBOLD" />
 								{/snippet}
 								{#snippet after()}
 									<Amount
@@ -361,6 +362,7 @@
 											? null
 											: sbold.sboldBalance - preview.sboldAmount}
 										decimals={4}
+										rounding="down"
 										suffix=" sBOLD"
 									/>
 								{/snippet}

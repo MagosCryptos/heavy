@@ -211,10 +211,10 @@
 	<UpdateBox>
 		<ValueUpdate label="Your Deposit">
 			{#snippet before()}
-				<Amount value={userPosition?.deposit ?? null} decimals={2} suffix=" BOLD" />
+				<Amount value={userPosition?.deposit ?? null} decimals={2} rounding="down" suffix=" BOLD" />
 			{/snippet}
 			{#snippet after()}
-				<Amount value={preview?.newDeposit ?? null} decimals={2} suffix=" BOLD" />
+				<Amount value={preview?.newDeposit ?? null} decimals={2} rounding="down" suffix=" BOLD" />
 			{/snippet}
 		</ValueUpdate>
 		<ValueUpdate label="Pool Share">
@@ -239,7 +239,7 @@
 			<StatCard label="Your Deposit">
 				<!-- No position means not loaded or not readable, which isn't a zero -->
 				{#if userPosition}
-					<TokenAmount value={poolData.yourDeposit} symbol="BOLD" size="lg" />
+					<TokenAmount value={poolData.yourDeposit} rounding="down" symbol="BOLD" size="lg" />
 				{:else}
 					<span class="unknown">—</span>
 				{/if}
