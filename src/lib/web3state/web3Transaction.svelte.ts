@@ -18,7 +18,6 @@ import { invalidate, type Tag } from './invalidation.js';
 import {
 	awaitMined,
 	findSent,
-	isReceiptWaitFailure,
 	judgeReplacement,
 	noteMinedBlock,
 	readsReachMinedBlock,
@@ -136,7 +135,8 @@ export class Web3Transaction {
 
 		this.error = null;
 		this.unmined = false;
-		if (this.status === 'error') this.status = 'idle';
+		// With something sent, it is on its way from here on, not yet to begin
+		if (this.status === 'error') this.status = this.hash || this.id ? 'confirming' : 'idle';
 
 		try {
 			return await this.#see(stopped, abort.signal);
@@ -145,7 +145,8 @@ export class Web3Transaction {
 			this.error = error;
 			this.status = 'error';
 			// A request not yet carried out is kept by whoever holds it
-			this.unmined = !this.#options.deferral && isReceiptWaitFailure(error);
+			const lost = error instanceof Web3TransactionError && error.reason === 'unconfirmed';
+			this.unmined = !this.#options.deferral && lost;
 			throw error;
 		}
 	}
@@ -163,7 +164,8 @@ export class Web3Transaction {
 	 * Stop following it: the run in progress touches nothing more. The
 	 * transaction itself can't be recalled, and one that is mined later still
 	 * has its reads follow. With `error`, it has failed with it, and counts as
-	 * `unmined` when it was sent.
+	 * `unmined` when it was sent, until it is mined: having done its work, it
+	 * is a success after all.
 	 */
 	stop(error?: unknown): void {
 		this.#runs++;
@@ -281,7 +283,9 @@ export class Web3Transaction {
 	// - what it can still do is kept: a repricing is the transaction from now
 	//   on, and what a cancellation or another transaction replaced is
 	//   cleared, so the next run sends anew rather than waiting on a
-	//   transaction that will never do this one's work.
+	//   transaction that will never do this one's work;
+	// - one stopped with a failure that did its work is a success, which no run
+	//   is left to say.
 	// A run that awaits it only says how it ended.
 	#landed(hash: Hash): Promise<Landed> {
 		if (this.#landing?.hash === hash) return this.#landing.ended;
@@ -294,6 +298,13 @@ export class Web3Transaction {
 			// A request stands: the transaction that was to carry it out was
 			// replaced, not the request, which is resolved again
 			if (verdict) this.hash = verdict.kind === 'follow' ? verdict.hash : null;
+			// Whether a request was carried out only its own judgement says
+			const didItsWork =
+				this.hash !== null && mined.receipt.status === 'success' && !this.#options.deferral;
+			if (this.status === 'error' && didItsWork) {
+				this.status = 'success';
+				this.error = null;
+			}
 			return {
 				receipt: mined.receipt,
 				abandoned: verdict?.kind === 'abandon' ? verdict.reason : null

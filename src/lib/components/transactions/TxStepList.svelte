@@ -4,7 +4,7 @@
 	import { getTxExplorerUrl } from '#lib/state/deployment/explorer.js';
 
 	/** What the list draws of a step */
-	type Step = Pick<Web3FlowStep, 'id' | 'label' | 'status' | 'hash'>;
+	type Step = Pick<Web3FlowStep, 'id' | 'label' | 'status' | 'hash' | 'requestId' | 'unmined'>;
 
 	interface Props {
 		steps: Step[];
@@ -13,12 +13,22 @@
 
 	let { steps, currentIndex }: Props = $props();
 
+	/**
+	 * What still stands of a step that is no longer followed: the transaction
+	 * may be mined yet, and a Safe holds its proposal. Null for one that failed
+	 */
+	function whatStands(step: Step): string | null {
+		if (step.status !== 'error') return null;
+		if (step.unmined) return 'Sent, not confirmed yet';
+		return step.requestId && !step.hash ? 'Proposed in your Safe' : null;
+	}
+
 	function getStepIcon(step: Step, index: number): string {
 		switch (step.status) {
 			case 'success':
 				return '✓';
 			case 'error':
-				return '✕';
+				return whatStands(step) ? '…' : '✕';
 			default:
 				return (index + 1).toString();
 		}
@@ -29,7 +39,7 @@
 			case 'success':
 				return 'step-success';
 			case 'error':
-				return 'step-error';
+				return whatStands(step) ? 'step-stands' : 'step-error';
 			case 'pending':
 			case 'confirming':
 				return 'step-active';
@@ -53,10 +63,13 @@
 				<span class="step-label">{step.label}</span>
 				{#if step.status === 'confirming'}
 					<span class="step-subtitle">Waiting for confirmation…</span>
+				{:else if whatStands(step)}
+					<span class="step-subtitle">{whatStands(step)}</span>
 				{:else if step.status === 'error'}
 					<!-- The reason is shown once, in the modal's status message -->
 					<span class="step-error-message">Failed</span>
-				{:else if step.hash}
+				{/if}
+				{#if step.hash}
 					<a
 						href={getTxExplorerUrl(step.hash)}
 						target="_blank"
@@ -165,6 +178,15 @@
 
 	.step-error .step-number {
 		color: white;
+	}
+
+	.step-stands .step-indicator {
+		background-color: var(--color-warning-surface);
+		border-color: var(--color-warning);
+	}
+
+	.step-stands .step-number {
+		color: var(--color-warning-text);
 	}
 
 	.step-active .step-indicator {

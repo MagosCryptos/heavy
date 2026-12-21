@@ -9,12 +9,15 @@
  * - `unanswered`: the wallet handed back no transaction
  * - `readsBehind`: not sent: the node read from doesn't hold the block the
  *   last transaction was mined in yet
+ * - `unconfirmed`: sent, and lost sight of: a request of the wait for it to be
+ *   mined failed (`cause`), so it may be mined still. Run again, it is waited for
  */
 export class Web3TransactionError extends Error {
-	readonly reason: 'reverted' | 'cancelled' | 'replaced' | 'unanswered' | 'readsBehind';
+	readonly reason:
+		'reverted' | 'cancelled' | 'replaced' | 'unanswered' | 'readsBehind' | 'unconfirmed';
 
-	constructor(reason: Web3TransactionError['reason']) {
-		super(`Transaction: ${reason}`);
+	constructor(reason: Web3TransactionError['reason'], options?: ErrorOptions) {
+		super(`Transaction: ${reason}`, options);
 		this.name = 'Web3TransactionError';
 		this.reason = reason;
 	}

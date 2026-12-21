@@ -13,6 +13,9 @@
 	const isOpen = $derived(flowContext.isOpen);
 	const isComplete = $derived(flow?.status === 'success');
 	const hasError = $derived(flow?.status === 'error');
+	// What it sent may be mined yet: the wait for it failed, or the wallet
+	// changed meanwhile. As while it is mined, Escape doesn't let go of it
+	const isUnconfirmed = $derived(hasError && flow?.inFlight === true);
 	const isQueued = $derived(flow?.isQueued === true);
 	const isMining = $derived(flow?.isMining === true);
 	const isReview = $derived(flow?.status === 'review');
@@ -71,7 +74,12 @@
 		open={isOpen}
 		title={flow.label}
 		onclose={handleClose}
-		dismissible={isComplete || hasError || isQueued || isReview || isHeld || isChecking}
+		dismissible={isComplete ||
+			(hasError && !isUnconfirmed) ||
+			isQueued ||
+			isReview ||
+			isHeld ||
+			isChecking}
 	>
 		<div class="tx-modal-content">
 			{#if isReview && flowContext.review}
@@ -98,6 +106,14 @@
 							{flowContext.successMessage ?? 'Transaction completed successfully!'}
 						</span>
 					</div>
+				{:else if isUnconfirmed}
+					<div class="status-message unconfirmed">
+						<span class="status-text">{flow.error}</span>
+					</div>
+					<p class="status-hint">
+						The app keeps no record of it: once you close this, follow it in your wallet or with the
+						link above.
+					</p>
 				{:else if hasError}
 					<div class="status-message error">
 						<span class="status-icon" aria-hidden="true">✕</span>
@@ -195,7 +211,7 @@
 	}
 
 	.status-hint {
-		margin: 0;
+		margin: var(--space-8) 0 0;
 		font-size: var(--text-sm);
 		color: var(--color-content-alt);
 	}
@@ -255,6 +271,12 @@
 	.status-message.error {
 		background-color: color-mix(in srgb, var(--color-negative) 10%, transparent);
 		border: 1px solid var(--color-negative);
+	}
+
+	.status-message.unconfirmed {
+		background-color: var(--color-warning-surface);
+		border: 1px solid var(--color-warning);
+		color: var(--color-warning-text);
 	}
 
 	.status-message.pending {

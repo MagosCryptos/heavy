@@ -159,7 +159,7 @@ describe('flowContext: a superseded run', () => {
 	});
 
 	describe('while it waits for the transaction to mine', () => {
-		it('does not mark the step done after the wallet changed', async () => {
+		it('does not finish the flow after the wallet changed, though what it sent is mined', async () => {
 			const flowContext = await importContext();
 			const mined = deferred<{ status: string; logs: []; blockNumber: bigint }>();
 			mockWaitForReceipt.mockReturnValueOnce(mined.promise);
@@ -178,11 +178,12 @@ describe('flowContext: a superseded run', () => {
 			await starting;
 			await settle();
 
-			// The flow shows why it stopped; the transaction's success is not its outcome
+			// The flow shows why it stopped, which its transaction's success is no
+			// answer to. The step it was is done: "Failed" beside it would be wrong
 			expect(flowContext.flow?.status).toBe('error');
 			expect(flowContext.flow?.error).toBe(stopped);
-			expect(flowContext.flow?.steps[0]!.status).toBe('error');
-			expect(flowContext.flow?.steps[0]!.error?.name).toBe('ContextChanged');
+			expect(flowContext.flow?.steps[0]!.status).toBe('success');
+			expect(flowContext.flow?.inFlight).toBe(false);
 		});
 	});
 

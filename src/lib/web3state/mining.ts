@@ -29,15 +29,6 @@ export interface Deferral {
 	judge: (logs: TransactionReceipt['logs'], id: Hash) => { message: string; spent: boolean } | null;
 }
 
-// The errors of receipt waits that failed: the transaction may still be
-// waiting to be mined
-const receiptWaitFailures = new WeakSet<object>();
-
-/** Whether `error` is the failure of `awaitMined`'s wait, so not a mined outcome */
-export function isReceiptWaitFailure(error: unknown): boolean {
-	return typeof error === 'object' && error !== null && receiptWaitFailures.has(error);
-}
-
 /** What viem reports through onReplaced when a pending transaction is replaced. */
 interface Replacement {
 	reason: string;
@@ -124,6 +115,9 @@ const WAIT_WITHOUT_LIMIT = 0;
  * (`findSent`), tells viem where to look all the same: in the nonce slot,
  * where the node has `eth_getTransactionBySenderAndNonce`, and in each block
  * from the one the wait began at.
+ *
+ * Rejects when a request of the wait's fails, which says nothing of the
+ * transaction: it is `unconfirmed`, and may be mined still.
  */
 export async function awaitMined(wagmi: Config, hash: Hash, sent: SentTransaction | null = null) {
 	// Assigned from a callback: a plain variable would be narrowed to null
@@ -147,9 +141,8 @@ export async function awaitMined(wagmi: Config, hash: Hash, sent: SentTransactio
 			}
 		});
 		return { receipt, replacement: seen.replacement };
-	} catch (error) {
-		if (typeof error === 'object' && error !== null) receiptWaitFailures.add(error);
-		throw error;
+	} catch (cause) {
+		throw new Web3TransactionError('unconfirmed', { cause });
 	}
 }
 

@@ -36,7 +36,10 @@
 			{#if isComplete}
 				<div class="status success">{flowContext.successMessage ?? 'Transaction completed.'}</div>
 			{:else if hasError}
-				<div class="status error">{flow.error ?? 'Transaction failed.'}</div>
+				<!-- What it sent may be mined yet, which is no failure -->
+				<div class="status {flow.inFlight ? 'unconfirmed' : 'error'}">
+					{flow.error ?? 'Transaction failed.'}
+				</div>
 				{#if flow.spent}
 					<Button variant="primary" onclick={startAgain}>Start again</Button>
 				{:else}
@@ -103,6 +106,12 @@
 	.status.error {
 		background-color: color-mix(in srgb, var(--color-negative) 10%, transparent);
 		border: 1px solid var(--color-negative);
+	}
+
+	.status.unconfirmed {
+		background-color: var(--color-warning-surface);
+		border: 1px solid var(--color-warning);
+		color: var(--color-warning-text);
 	}
 
 	.status.pending {

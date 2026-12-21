@@ -87,14 +87,17 @@ describe('awaitMined', () => {
 		});
 	});
 
-	it('lets a failed wait reject, and marks it as a wait that failed', async () => {
-		const timeout = new Error('timeout waiting for receipt');
-		waitForTransactionReceipt.mockRejectedValue(timeout);
-		const { awaitMined, isReceiptWaitFailure } = await load();
+	// What failed is a request to the node read from, which says nothing of the
+	// transaction: whoever sent it is told that one, not the node's sentence
+	it('rejects a wait that failed as a transaction not confirmed, with what failed it', async () => {
+		const refused = new Error('HTTP request failed.');
+		waitForTransactionReceipt.mockRejectedValue(refused);
+		const { awaitMined } = await load();
 
-		await expect(awaitMined(wagmi, HASH)).rejects.toBe(timeout);
-		expect(isReceiptWaitFailure(timeout)).toBe(true);
-		expect(isReceiptWaitFailure(new Error('timeout waiting for receipt'))).toBe(false);
+		const thrown = await awaitMined(wagmi, HASH).catch((error: unknown) => error);
+
+		expect(thrown).toMatchObject({ name: 'Web3TransactionError', reason: 'unconfirmed' });
+		expect((thrown as Error).cause).toBe(refused);
 	});
 });
 

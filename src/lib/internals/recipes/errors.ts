@@ -146,7 +146,9 @@ const TRANSACTION_MESSAGES: Record<Web3TransactionError['reason'], string> = {
 	replaced: 'Transaction was replaced by a different one from your wallet.',
 	unanswered: 'Transaction hash unavailable',
 	readsBehind:
-		"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment."
+		"Your connection to the chain hasn't caught up with the block your last step was mined in. Retry in a moment.",
+	unconfirmed:
+		'Your transaction was sent, but the connection to the chain failed before it was seen mined. Retry looks for it again and sends nothing.'
 };
 
 /**

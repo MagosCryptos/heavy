@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { makeFlowContext } from '../../mocks/flowContext.js';
 import FlowContextHost from '../../mocks/FlowContextHost.svelte';
 import { mount, unmount, flushSync } from 'svelte';
-import { BaseError, ContractFunctionRevertedError } from 'viem';
+import { BaseError, ContractFunctionRevertedError, HttpRequestError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import { blockAt } from '../../mocks/blocks.js';
 
@@ -30,7 +30,7 @@ const waitForSafe = vi.fn(mocks.waitForSafe);
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
-	waitForTransactionReceipt: mocks.waitForReceipt
+	waitForTransactionReceipt: () => mocks.waitForReceipt()
 }));
 vi.mock('@wagmi/core', () => ({
 	getClient: () => undefined,
@@ -305,6 +305,69 @@ describe('TxModal dismissal', () => {
 
 		expect(flowContext.isOpen).toBe(false);
 		expect(send).not.toHaveBeenCalled();
+	});
+});
+
+// The request for the receipt failed (a network switched, a tab put to sleep):
+// the modal said "HTTP request failed." over a step that had "Failed", with no
+// link, and Escape let go of a transaction that was on its way
+describe('TxModal once it has lost sight of a transaction it sent', () => {
+	const neverMined = mocks.waitForReceipt;
+
+	afterEach(() => {
+		flowContext.dismiss();
+		if (component) unmount(component);
+		component = null;
+		mocks.waitForReceipt = neverMined;
+	});
+
+	async function lostSight() {
+		const target = document.createElement('div');
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
+		mocks.waitForReceipt = () =>
+			Promise.reject(new HttpRequestError({ url: 'https://rpc.example', status: 429 }));
+		const send = vi.fn(async () => TX_HASH);
+		start(send);
+		await vi.waitFor(() => expect(flowContext.flow?.status).toBe('error'));
+		flushSync();
+		mocks.waitForReceipt = neverMined;
+		return { target, send };
+	}
+
+	it('says it was sent, and links to it', async () => {
+		const { target } = await lostSight();
+
+		expect(statusText(target)).toContain('Your transaction was sent');
+		expect(target.textContent).not.toContain('HTTP request failed');
+		expect(target.textContent).not.toContain('Failed');
+		expect(target.querySelector<HTMLAnchorElement>('.step-tx-link')?.href).toContain(TX_HASH);
+	});
+
+	it('is closed by its button alone, which says what that means', async () => {
+		const { target } = await lostSight();
+
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		target.querySelector<HTMLElement>('.modal-backdrop')?.click();
+		flushSync();
+		expect(flowContext.flow).not.toBeNull();
+		expect(target.querySelector('.close-button')).toBeNull();
+		expect(target.querySelector('.status-hint')?.textContent).toContain('keeps no record of it');
+
+		button(target, 'Close')!.click();
+		flushSync();
+		expect(flowContext.flow).toBeNull();
+	});
+
+	it('waits for it again on Retry, and asks the wallet nothing', async () => {
+		const { target, send } = await lostSight();
+
+		button(target, 'Retry')!.click();
+		await vi.waitFor(() => expect(flowContext.flow?.isMining).toBe(true));
+		flushSync();
+
+		expect(statusText(target)).toBe('Waiting for confirmation…');
+		expect(target.querySelector('.status-hint')).toBeNull();
+		expect(send).toHaveBeenCalledTimes(1);
 	});
 });
 
