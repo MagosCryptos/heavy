@@ -38,6 +38,8 @@
 
 	.alert-content {
 		line-height: 1.5;
+		/* What it says can quote a hash or an address */
+		overflow-wrap: anywhere;
 	}
 
 	.alert-content :global(ul) {

@@ -16,6 +16,7 @@ export {
 	overrideState,
 	passHeads,
 	branchAboveCcr,
+	collateralHeld,
 	type TypedData
 } from './wallet';
 
