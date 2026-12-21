@@ -116,8 +116,8 @@ Scenario(
 		I.click('Interest Rate', TABS);
 
 		// Manual, the batch's rate kept: free, whenever the last change was
+		I.waitForText('Leaving your delegate at its current rate is free', LIVE_READS_SEC, 'main');
 		I.see('No upfront fee', 'main');
-		I.see('Leaving your delegate at its current rate is free', 'main');
 		I.waitForButtonEnabled('Remove Delegate', LIVE_READS_SEC);
 		I.seeWalletNotAsked();
 		I.click('Remove Delegate', 'main');

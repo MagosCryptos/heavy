@@ -167,9 +167,8 @@
 		join — so in delegate mode the cooldown says nothing about the fee.
 
 		Leaving a batch at its own rate is free regardless of the cooldown. That
-		is only known once the live read has landed (cooldown.known is false
-		until then): before it, the rate in hand is the subgraph's, which can
-		trail a recent change by the delegate.
+		is only known once the live read has landed: before it, the rate in hand
+		is the subgraph's, which can trail a recent change by the delegate.
 	-->
 	{#if form.belowBatchFloor}
 		<Alert variant="error" title="Not enough collateral for a batch">
@@ -194,7 +193,7 @@
 			Joining or switching a delegate always charges an upfront fee of about a week's interest on
 			your whole debt, regardless of when you last changed your rate.
 		</Alert>
-	{:else if form.isInBatch && form.keepingRate && form.cooldown.known && !form.isZombie}
+	{:else if form.leavesAtCurrentRate && form.liveFigures && !form.isZombie}
 		<Alert variant="success" title="No upfront fee">
 			Leaving your delegate at its current rate is free at any time. The loan keeps the rate it has
 			now, and you manage it yourself from here on.

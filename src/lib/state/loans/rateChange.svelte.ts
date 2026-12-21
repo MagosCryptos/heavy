@@ -179,6 +179,14 @@ export class RateChangeForm extends LoanTab {
 		return (difference < 0n ? -difference : difference) <= KEEP_RATE_TOLERANCE;
 	});
 
+	/**
+	 * The loan leaves its delegate at the rate it has now, which charges
+	 * nothing whenever it lands: it turns on no time
+	 */
+	readonly leavesAtCurrentRate = $derived(
+		this.rateMode === 'manual' && this.isInBatch && this.keepingRate
+	);
+
 	readonly #isValidManualChange = $derived(
 		wallet.isConnected &&
 			this.#manualRateFraction !== null &&
@@ -264,7 +272,7 @@ export class RateChangeForm extends LoanTab {
 	readonly #chargesFee = $derived(
 		this.rateMode === 'delegate'
 			? this.#joining !== null
-			: this.#isValidManualChange && this.cooldown.running && !(this.isInBatch && this.keepingRate)
+			: this.#isValidManualChange && this.cooldown.running && !this.leavesAtCurrentRate
 	);
 	readonly ccrBlock = $derived(
 		this.hasTrove && !this.isZombie && this.#chargesFee
@@ -315,8 +323,8 @@ export class RateChangeForm extends LoanTab {
 			this.liveFigures &&
 			!this.isZombie &&
 			(this.rateMode === 'manual'
-				? // Whether it is charged the fee is known by the chain's time
-					this.#isValidManualChange && this.cooldown.known
+				? // Whether another rate is charged the fee is known by the chain's time
+					this.#isValidManualChange && (this.leavesAtCurrentRate || this.cooldown.known)
 				: this.#isValidDelegateChange) &&
 			this.ccrBlock === null
 	);

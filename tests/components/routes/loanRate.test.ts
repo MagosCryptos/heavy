@@ -654,6 +654,46 @@ describe('loan rate page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// Free whenever it lands, so it turns on no time. The page had the word of
+		// it, and the button, wait for the chain's, which only another rate needs
+		it(
+			'says the exit is free, and sends it, with the chain’s time unread',
+			async () => {
+				readBlockTime = () => new Promise(() => {});
+				const target = await mountPage(batchedTrove());
+				await tick();
+				expect(target.textContent).toContain('Leaving your delegate at its current rate is free');
+
+				setRate(target, '6');
+				await tick();
+				expect(target.textContent).not.toContain('No upfront fee');
+				expect(submitButton(target).disabled).toBe(true);
+
+				setRate(target, '5.51');
+				await submitted(target);
+				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
+					recipeId: 'removeFromBatch',
+					newInterestRate: batchRate,
+					noFee: true
+				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// Until then the rate in hand is the subgraph's, which can trail the
+		// delegate's own change of it
+		it(
+			'calls no exit free before the loan’s on-chain figures are in',
+			async () => {
+				const target = await mountPage(batchedTrove(), { liveFigures: false });
+				await settle();
+
+				expect(target.textContent).not.toContain('is free at any time');
+				expect(submitButton(target).disabled).toBe(true);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
 		it(
 			'sends the entered rate when leaving at a new one',
 			async () => {
@@ -683,6 +723,20 @@ describe('loan rate page', () => {
 				await tick();
 
 				expect(submitButton(target).disabled).toBe(true);
+				expect(target.textContent).not.toContain('Leaving your delegate');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'offers a zombie loan no exit, free or not',
+			async () => {
+				const target = await mountPage({ ...batchedTrove(), isZombie: true });
+				await tick();
+
+				expect(submitButton(target).disabled).toBe(true);
+				expect(target.textContent).toContain('Interest rate locked');
+				expect(target.textContent).not.toContain('Leaving your delegate');
 			},
 			MOUNT_TEST_TIMEOUT
 		);
