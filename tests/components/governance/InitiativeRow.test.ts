@@ -28,6 +28,39 @@ describe('InitiativeRow', () => {
 		});
 	}
 
+	// The names come from a file, by address: a wrong one sent votes to
+	// another initiative, with nothing on the page to tell, and two the file
+	// doesn't name read the same
+	it('says which contract the initiative is, linked to the explorer', () => {
+		const component = mountRow();
+		flushSync();
+
+		const link = document.querySelector<HTMLAnchorElement>('.initiative-header a.address-link');
+		expect(link?.textContent).toBe('0x1111…1111');
+		expect(link?.title).toBe(initiative.address);
+		expect(link?.href).toBe(`https://etherscan.io/address/${initiative.address}`);
+		unmount(component);
+	});
+
+	it('links the name to the initiative’s own page, where it has one', () => {
+		const component = mountRow({ initiative: { ...initiative, url: 'https://example.com/' } });
+		flushSync();
+
+		const link = document.querySelector<HTMLAnchorElement>('.initiative-name a');
+		expect([link?.textContent, link?.href, link?.rel]).toEqual([
+			'Test Initiative',
+			'https://example.com/',
+			'noopener noreferrer'
+		]);
+		unmount(component);
+
+		const without = mountRow();
+		flushSync();
+		expect(document.querySelector('.initiative-name')?.textContent).toBe('Test Initiative');
+		expect(document.querySelector('.initiative-name a')).toBeNull();
+		unmount(without);
+	});
+
 	// A token's own symbol() can claim to be any token; the address says which
 	it('names a bribe token by its address as well as its symbol', () => {
 		const token = '0x00000000000000000000000000000000000000aa' as const;
@@ -43,7 +76,7 @@ describe('InitiativeRow', () => {
 		});
 		flushSync();
 
-		const link = document.querySelector<HTMLAnchorElement>('.bribe-info a.token-address');
+		const link = document.querySelector<HTMLAnchorElement>('.bribe-info a.address-link');
 		expect(document.querySelector('.bribe-info')?.textContent).toContain('USDC');
 		expect(link?.href).toBe(`https://etherscan.io/address/${token}`);
 		expect(link?.textContent).toBe('0x0000…00aa');

@@ -5,7 +5,7 @@
 		InitiativeBribe,
 		Vote
 	} from '#lib/types/index.js';
-	import { Amount, TokenLabel } from '#lib/components/display/index.js';
+	import { AddressLink, Amount, TokenLabel } from '#lib/components/display/index.js';
 	import { Button, Slider } from '#lib/components/ui/index.js';
 
 	interface Props {
@@ -77,7 +77,15 @@
 <div class={['initiative-row', { active: userVote !== null }]}>
 	<div class="initiative-info">
 		<div class="initiative-header">
-			<span class="initiative-name">{initiative.name}</span>
+			<span class="initiative-name">
+				{#if initiative.url}
+					<a href={initiative.url} target="_blank" rel="noopener noreferrer">{initiative.name}</a>
+				{:else}
+					{initiative.name}
+				{/if}
+			</span>
+			<!-- The name is a file's word for it; two the file lacks read the same -->
+			<AddressLink address={initiative.address} />
 			{#if initiative.group}
 				<span class="initiative-group">{initiative.group}</span>
 			{/if}
@@ -194,8 +202,9 @@
 
 	.initiative-header {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-8);
+		gap: var(--space-4) var(--space-8);
 	}
 
 	.initiative-name {

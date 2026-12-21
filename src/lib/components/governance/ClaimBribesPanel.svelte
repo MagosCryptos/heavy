@@ -4,7 +4,7 @@
 	import type { ClaimableBribe } from '#lib/state/governance/bribeScan.js';
 	import { valueOfWalletClaimableBribes } from '#lib/state/governance/walletClaimableBribes.svelte.js';
 	import { Button, Alert, LoadingSpinner, RetryButton } from '#lib/components/ui/index.js';
-	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
+	import { AddressLink, Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import { getFlowContext, type ClaimBribesRequest } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 
@@ -117,6 +117,7 @@
 				<div class="bribe-item">
 					<div class="bribe-info">
 						<span class="bribe-initiative">{bribe.initiativeName}</span>
+						<AddressLink address={bribe.initiative} />
 						<span class="bribe-epoch">Epoch {bribe.epoch.toString()}</span>
 					</div>
 					<div class="bribe-amounts">
@@ -232,6 +233,7 @@
 	.bribe-info {
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
 		gap: var(--space-2);
 		flex: 1;
 	}

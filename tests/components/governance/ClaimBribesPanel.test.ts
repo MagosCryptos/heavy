@@ -345,7 +345,7 @@ describe('ClaimBribesPanel scan', () => {
 			const { target } = await mountPanel();
 
 			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(2));
-			const links = [...target.querySelectorAll<HTMLAnchorElement>('.bribe-item a.token-address')];
+			const links = [...target.querySelectorAll<HTMLAnchorElement>('.bribe-item .token-label a')];
 			expect(links.map((a) => a.title)).toEqual([TOKEN_A, TOKEN_B]);
 			expect(target.querySelector('.bribes-summary')?.textContent).not.toContain('Total Tokens');
 		},
@@ -434,6 +434,10 @@ describe('ClaimBribesPanel scan', () => {
 			);
 			const { target } = await mountPanel();
 			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
+
+			// Which initiative owes it, by more than a name from a file
+			const owes = target.querySelector<HTMLAnchorElement>('.bribe-item .bribe-info a')!;
+			expect(owes.href).toBe(`https://etherscan.io/address/${INITIATIVE}`);
 
 			const owed = target.querySelector('.bribe-item .token-amount')!;
 			expect(owed.querySelector('.amount')?.textContent?.trim()).toBe('5.0000');

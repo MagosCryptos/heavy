@@ -1,11 +1,9 @@
 <script lang="ts">
 	import type { Address } from '#lib/types/index.js';
-	import { getAddressExplorerUrl } from '#lib/state/deployment/explorer.js';
-	import { shortAddress } from '#lib/utils/format.js';
+	import AddressLink from './AddressLink.svelte';
 
 	// A token named by its own symbol() alone can pass for another: anyone
-	// can deploy a token whose symbol reads "USDC". The address, linked to the
-	// explorer, says which token it really is.
+	// can deploy a token whose symbol reads "USDC"
 	interface Props {
 		symbol?: string;
 		address?: Address;
@@ -16,17 +14,7 @@
 
 <span class="token-label">
 	<span class="token-symbol">{symbol ?? 'Unknown token'}</span>
-	{#if address}
-		<a
-			class="token-address"
-			href={getAddressExplorerUrl(address)}
-			target="_blank"
-			rel="noopener noreferrer"
-			title={address}
-		>
-			{shortAddress(address)}
-		</a>
-	{/if}
+	{#if address}<AddressLink {address} />{/if}
 </span>
 
 <style>
@@ -34,11 +22,5 @@
 		display: inline-flex;
 		align-items: baseline;
 		gap: var(--space-4);
-	}
-
-	.token-address {
-		font-family: var(--font-mono);
-		font-size: var(--text-xs);
-		color: var(--color-content-alt);
 	}
 </style>

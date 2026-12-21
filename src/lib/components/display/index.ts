@@ -1,3 +1,4 @@
+export { default as AddressLink } from './AddressLink.svelte';
 export { default as Amount } from './Amount.svelte';
 export { default as PositionCard } from './PositionCard.svelte';
 export { default as RiskBadge } from './RiskBadge.svelte';
