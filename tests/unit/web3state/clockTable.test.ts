@@ -193,7 +193,7 @@ describe('the table of the block clock', () => {
 			}
 		}
 		expect(rule.slice(0, 6).join('\n')).toBe('');
-	});
+	}, 60_000);
 
 	it('is printed, for sequences of two events, as clockTable.md says', async () => {
 		const lines = sequencesOf(2).map(

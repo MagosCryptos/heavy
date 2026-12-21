@@ -196,8 +196,15 @@ function next(m: Model): Block {
 
 /** What `event` makes of `before` */
 export function step(before: Model, event: Event): Model {
-	const m: Model = structuredClone(before);
-	m.asksNow = 0;
+	// What an event changes in place is copied, and nothing deeper: a walk takes
+	// hundreds of thousands of steps
+	const m: Model = {
+		...before,
+		chain: { ...before.chain },
+		learnt: { ...before.learnt },
+		beats: [...before.beats],
+		asksNow: 0
+	};
 	switch (event) {
 		case 'pushed the next block':
 			push(m, next(m));
