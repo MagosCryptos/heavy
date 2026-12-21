@@ -176,7 +176,7 @@
 				<Button
 					variant="primary"
 					onclick={handleSubmit}
-					disabled={!form.canSubmit || submit.isSubmitting || form.hasCutoffError}
+					disabled={!form.canSubmit || submit.isSubmitting}
 				>
 					{#if submit.isSubmitting}
 						Submitting...

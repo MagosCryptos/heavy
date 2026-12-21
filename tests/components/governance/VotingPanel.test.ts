@@ -515,6 +515,30 @@ describe('VotingPanel allocations', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// "Reset Votes" clears the form; this is what takes the votes back on the chain
+	it(
+		'offers to withdraw every vote once all are cleared, and sends a vote on nothing',
+		async () => {
+			stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 60n * WAD)] };
+			const target = await mountPanel();
+			await vi.waitFor(() => expect(castButton(target).disabled).toBe(false));
+			const button = (label: string) =>
+				[...target.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+
+			button('Reset Votes')!.click();
+			await vi.waitFor(() => expect(button('Withdraw All Votes')?.disabled).toBe(false));
+			expect(button('Cast Votes')).toBeUndefined();
+
+			button('Withdraw All Votes')!.click();
+			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0]![0]).toMatchObject({
+				initiativesToReset: [INITIATIVES[0].address],
+				allocations: []
+			});
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// Percentages as floats summed to 100.00000000000001 for this split
 	it(
 		'casts a full allocation of 14%, 55% and 31%',

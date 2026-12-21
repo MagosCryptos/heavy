@@ -137,6 +137,87 @@ describe('VotingForm', () => {
 		});
 	});
 
+	// The contract refuses a whole vote that names one: whoever still had votes
+	// on it could cast none
+	it('keeps a vote on an initiative that takes none out of what is counted and sent', () => {
+		held.statuses = { [ALPHA]: 'claimable', [BETA]: 'disabled', [GAMMA]: 'claimed' };
+		stake({ [ALPHA]: { for: 60n }, [BETA]: { for: 40n } });
+		const form = create();
+		form.change(GAMMA, 'against', 40);
+		flushSync();
+
+		expect(form.totalBps).toBe(10_000);
+		expect(form.canSubmit).toBe(true);
+		expect(form.allocationsFor(100n * WAD)).toEqual([
+			{ initiative: ALPHA, vote: 'for', amount: 60n * WAD },
+			{ initiative: GAMMA, vote: 'against', amount: 40n * WAD }
+		]);
+	});
+
+	it.each([
+		[100, true],
+		[101, false]
+	])('casts no more than the whole stake: %i%% of it', (percent, castable) => {
+		const form = create();
+		form.change(ALPHA, 'for', 60);
+		form.change(BETA, 'for', percent - 60);
+		flushSync();
+
+		expect(form.canSubmit).toBe(castable);
+	});
+
+	it('withdraws every vote when all are cleared, and offers nothing where there are none', () => {
+		stake({ [ALPHA]: { for: 60n } });
+		const form = create();
+		expect([form.isResettingAll, form.canSubmit]).toEqual([false, true]);
+
+		form.reset();
+		flushSync();
+		expect([form.isResettingAll, form.canSubmit]).toEqual([true, true]);
+		expect(form.allocationsFor(100n * WAD)).toEqual([]);
+
+		stake({});
+		flushSync();
+		expect([form.isResettingAll, form.canSubmit]).toEqual([false, false]);
+	});
+
+	// Governance takes no new or larger upvote in the epoch's last day
+	describe('during the cutoff', () => {
+		beforeEach(() => stake({ [ALPHA]: { for: 60n }, [BETA]: { against: 10n } }));
+
+		it.each([
+			['a larger upvote', ALPHA, 'for', 61, false],
+			['a new upvote', GAMMA, 'for', 1, false],
+			['an upvote in a downvote’s place', BETA, 'for', 10, false],
+			['the upvote as it is', ALPHA, 'for', 60, true],
+			['a smaller upvote', ALPHA, 'for', 59, true],
+			['a downvote in an upvote’s place', ALPHA, 'against', 90, true],
+			['a larger downvote', BETA, 'against', 40, true]
+		] as const)('%s: can it be cast', (_, initiative, vote, percent, castable) => {
+			const form = create();
+			form.change(initiative, vote, percent);
+			flushSync();
+			const row = () => form.rows.find((each) => each.initiative.address === initiative);
+			expect([form.canSubmit, row()?.cutoffError]).toEqual([true, false]);
+
+			held.period = 'cutoff';
+			flushSync();
+			expect([form.canSubmit, row()?.cutoffError]).toEqual([castable, !castable]);
+		});
+
+		// What is sent leaves it out
+		it('a larger upvote on an initiative that has died since holds up nothing', () => {
+			const form = create();
+			form.change(ALPHA, 'for', 61);
+			held.period = 'cutoff';
+			held.statuses = { ...held.statuses, [ALPHA]: 'disabled' };
+			flushSync();
+
+			expect(form.canSubmit).toBe(true);
+			expect(form.allocationsFor(100n * WAD).map((a) => a.initiative)).toEqual([BETA]);
+		});
+	});
+
 	// No row shows it, so nothing on the page would say that it is voted on
 	it('neither counts nor sends an edit on an initiative that has left the list', () => {
 		const form = create();

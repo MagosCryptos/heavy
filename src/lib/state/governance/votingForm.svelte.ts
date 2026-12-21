@@ -176,22 +176,17 @@ export class VotingForm {
 		});
 	});
 
-	/** Any submittable allocation that is an illegal cutoff upvote blocks submit */
-	hasCutoffError = $derived.by(() => {
-		if (!this.isCutoff) return false;
-		for (const [address, allocation] of Object.entries(this.submittable)) {
-			if (
+	// Any submittable allocation that is an illegal cutoff upvote blocks submit
+	#hasCutoffError = $derived(
+		this.isCutoff &&
+			Object.entries(this.submittable).some(([address, allocation]) =>
 				isCutoffIllegalUpvote(
 					this.#onchain[address as Address],
-					allocation?.vote ?? null,
-					allocation?.basisPoints ?? 0
+					allocation.vote,
+					allocation.basisPoints
 				)
-			) {
-				return true;
-			}
-		}
-		return false;
-	});
+			)
+	);
 
 	// Clearing every allocation is itself a valid submission: allocateLQTY is
 	// called with the on-chain initiatives to reset and no new votes, which
@@ -211,11 +206,13 @@ export class VotingForm {
 	/** The submission withdraws every vote */
 	isResettingAll = $derived(this.#nonZeroCount === 0 && this.#hasOnchainAllocations);
 
+	/** The votes as edited can be sent, as far as the page knows what the contract takes */
 	canSubmit = $derived(
 		wallet.isConnected &&
 			governance.userState &&
 			governance.userState.stakedLQTY > 0n &&
 			!this.statusesUnread &&
+			!this.#hasCutoffError &&
 			this.totalBps <= FULL_STAKE_BPS &&
 			(this.#nonZeroCount > 0 || this.isResettingAll)
 	);
