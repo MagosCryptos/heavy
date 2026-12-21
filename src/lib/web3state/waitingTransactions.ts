@@ -62,40 +62,35 @@ async function countWaiting(account: Address): Promise<number> {
 	return waiting;
 }
 
-const LABEL = 'check for transactions waiting to be mined';
-
 /**
- * The count for an account: one value, whoever makes it. It has no period,
- * being two requests that no multicall carries: it is read as it comes to be
- * shown, after a transaction, and by whoever asks
+ * The count for an account: one value, whoever makes it, read once a block
+ * while it is shown unless `every` says otherwise
  */
-export function valueOfWaiting(of: () => Address | null | undefined): Web3Value<number> {
+export function valueOfWaiting(
+	of: () => Address | null | undefined,
+	every?: number
+): Web3Value<number> {
 	return new Web3Value({
-		label: LABEL,
+		label: 'check for transactions waiting to be mined',
 		read: countWaiting,
 		of: () => {
 			const account = of();
 			return account ? [account] : null;
 		},
-		every: Infinity
+		every
 	});
 }
 
 class WaitingTransactions {
 	// The connected account, as the app says it (`configure({ flows })`)
 	#account = () => config.flows?.signer.account();
-	#count = valueOfWaiting(this.#account);
+	// With no period, being two requests that no multicall carries: read as it
+	// comes to be shown, after a transaction, and by whoever asks
+	#count = valueOfWaiting(this.#account, Infinity);
 
 	// The same count once a block, while some are waiting: a second value of
 	// the reader for the account, which reads for nobody while nothing waits
-	#recount = new Web3Value({
-		label: LABEL,
-		read: countWaiting,
-		of: () => {
-			const account = this.#account();
-			return account && (this.#count.current ?? 0) > 0 ? [account] : null;
-		}
-	});
+	#recount = valueOfWaiting(() => ((this.#count.current ?? 0) > 0 ? this.#account() : null));
 
 	/** How many are waiting; 0 until a count lands. Reading it shows the count, as a `Web3Value` is shown */
 	get count(): number {

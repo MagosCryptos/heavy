@@ -154,7 +154,9 @@ export class Web3Flow {
 	readonly #options: Web3FlowOptions;
 
 	// The account's transactions waiting to be mined: the count every other
-	// `waitingTransactions` of the account's shows
+	// `waitingTransactions` of the account's shows. Once a block, as the flow
+	// counts them while it is held, so one just made to decide the hold is not
+	// made again as the held flow comes to be shown
 	readonly #waiting = valueOfWaiting(() => this.account);
 	// Settles once those it may be held behind have landed, from the count
 	// that decides the hold on (`#countBeforeHold`)

@@ -26,12 +26,12 @@ import {
 /**
  * The table of an account's waiting transactions: the real count, shown as a
  * banner shows it, and a real flow held behind it, or retried after its
- * wallet gave no answer, walked through every sequence of up to four events
- * over a chain the test keeps, must show what the model says
- * (waitingModel.ts), ask for no more counts than it says, have everything
- * read again as often, and ask the wallet as often. What the sentences of the
- * rule say is checked of every walk as well, against the chain itself and
- * whatever the model says.
+ * wallet gave no answer, whose own count is shown as a modal shows it, walked
+ * through every sequence of up to four events over a chain the test keeps,
+ * must show what the model says (waitingModel.ts), ask for no more counts than
+ * it says, have everything read again as often, and ask the wallet as often.
+ * What the sentences of the rule say is checked of every walk as well, against
+ * the chain itself and whatever the model says.
  *
  * The app hears of a block as its head is pushed. Where it is asked for,
  * whoever acts asks anew, so it is heard of sooner (positionTable.test.ts).
@@ -69,7 +69,10 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 }));
 
 let connected = $state<`0x${string}`>(ACCOUNT);
-let signerChanged: () => void = () => {};
+// The flow a modal is up for
+let onScreen = $state.raw<Web3Flow | null>(null);
+// What watches the wallet: the flow on screen, and one being built
+const signerWatches = new Set<() => void>();
 // Called as everything is read again
 let round: () => void = () => {};
 
@@ -125,9 +128,10 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 		return at === 'pending' ? answer.pending : answer.mined;
 	};
 	connected = ACCOUNT;
+	onScreen = null;
 	headPushed(1, blockAt(chain.head));
-	let flow: Web3Flow | null = null;
-	const stop = show(() => waitingTransactions.count);
+	const leaveBanner = show(() => waitingTransactions.count);
+	const leaveModal = show(() => onScreen?.waiting);
 	await lands();
 
 	const seen: {
@@ -166,8 +170,7 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 			void invalidate([]);
 		} else if (event === 'a flow is built') {
 			if (connected === ACCOUNT) {
-				flow?.stop();
-				flow = new Web3Flow({
+				const flow = new Web3Flow({
 					label: 'Deposit',
 					account: ACCOUNT,
 					steps: async () => [
@@ -184,29 +187,33 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 					invalidates: [],
 					review: true
 				});
+				await flow.build();
+				// On screen from then on, in place of the one before
+				onScreen?.stop();
+				onScreen = flow;
 				void flow.run();
 				builtAt = clearedBy = truth.sent;
 			}
 		} else if (event === 'the flow’s ask goes unanswered') {
 			// Sent anyway from a hold, it goes on to its review
-			if (flow?.status === 'held') {
-				flow.confirm();
+			if (onScreen?.status === 'held') {
+				onScreen.confirm();
 				clearedBy = truth.sent;
 				await lands();
 			}
-			if (flow?.status === 'review') flow.confirm();
+			if (onScreen?.status === 'review') onScreen.confirm();
 		} else if (event === 'the flow is retried') {
-			if (flow?.status === 'error' && !flow.spent) void flow.retry();
+			if (onScreen?.status === 'error' && !onScreen.spent) void onScreen.retry();
 		} else if (event === 'the wallet switches') {
 			connected = connected === ACCOUNT ? ANOTHER : ACCOUNT;
 			flushSync();
-			signerChanged();
+			for (const changed of [...signerWatches]) changed();
 		} else {
 			blockLands(true);
 			for (const beat of [...beats]) beat();
 		}
 		await lands();
-		const status = flow?.status;
+		const status = onScreen?.status;
 		seen.push({
 			real: {
 				count: waitingTransactions.count,
@@ -216,11 +223,11 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 						: status === 'review'
 							? 'on its review'
 							: status === 'error'
-								? flow!.spent
+								? onScreen!.spent
 									? 'spent'
 									: 'failed'
 								: (status as Seen['flow']),
-				heldBehind: flow?.waiting ?? null,
+				heldBehind: onScreen?.waiting ?? null,
 				counts,
 				rounds,
 				from,
@@ -234,8 +241,9 @@ async function walk(truthAtFirst: Truth, events: readonly Event[]) {
 			clearedBy
 		});
 	}
-	flow?.stop();
-	stop();
+	onScreen?.stop();
+	leaveModal();
+	leaveBanner();
 	emptyCache();
 	return seen;
 }
@@ -264,8 +272,8 @@ describe('the table of an account’s waiting transactions', () => {
 				account: () => connected,
 				chainId: () => 1,
 				onChange: (changed) => {
-					signerChanged = changed;
-					return () => (signerChanged = () => {});
+					signerWatches.add(changed);
+					return () => signerWatches.delete(changed);
 				}
 			}
 		})
