@@ -9,11 +9,9 @@ import { erc20Abi } from 'viem';
 import { graphQuery } from '#lib/internals/graphql/client.js';
 import {
 	GOVERNANCE_GLOBAL_DATA,
-	GOVERNANCE_INITIATIVES_REGISTERED,
 	USER_ALLOCATION_HISTORY,
 	TOTAL_ALLOCATION_HISTORY,
 	type GovernanceGlobalDataResponse,
-	type GovernanceInitiativesRegisteredResponse,
 	type UserAllocationHistoryResponse,
 	type TotalAllocationHistoryResponse
 } from '#lib/internals/graphql/queries/governance.js';
@@ -100,50 +98,19 @@ export async function fetchKnownInitiatives(): Promise<Record<string, KnownIniti
 	}
 }
 
-/** The initiatives, each with its registration flag */
-export async function fetchInitiativeAddresses(): Promise<
-	Array<{ address: Address; registered: boolean }>
-> {
-	// Try governance API first (curated list: everything it lists is registered)
+/** Every initiative there is, registered or not: which of them take votes is told by their state on the chain */
+export async function fetchInitiativeAddresses(): Promise<Address[]> {
 	if (LIQUITY_GOVERNANCE_URL) {
 		try {
-			const data = await fetchApiInitiatives();
-			return Object.keys(data).map((address) => ({
-				address: address as Address,
-				registered: true
-			}));
+			return Object.keys(await fetchApiInitiatives()) as Address[];
 		} catch (error) {
 			console.error('Failed to fetch from governance API:', error);
 		}
 	}
 
-	// Fall back to subgraph, with registration flags
-	try {
-		const data = await graphQuery<GovernanceInitiativesRegisteredResponse>(
-			GOVERNANCE_INITIATIVES_REGISTERED
-		);
-		return data.governanceInitiatives.map((i) => ({
-			address: i.id as Address,
-			registered: i.registered
-		}));
-	} catch (error) {
-		// Older subgraph deployments predate the `registered` field — fall
-		// back to the id-only query and treat everything as registered
-		// (fail open to visible) rather than hiding all initiatives
-		console.error('Failed to fetch registration flags from subgraph:', error);
-	}
-
-	try {
-		const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
-		return data.governanceInitiatives.map((i) => ({
-			address: i.id as Address,
-			registered: true
-		}));
-	} catch (error) {
-		// Not "no initiatives": every source failed
-		console.error('Failed to fetch from subgraph:', error);
-		throw error;
-	}
+	// A failure here is every source's, and not "no initiatives"
+	const data = await graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA);
+	return data.governanceInitiatives.map((i) => i.id as Address);
 }
 
 /** Which of the initiatives are bribe initiatives, and the token each bribes in */

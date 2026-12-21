@@ -213,9 +213,6 @@ export interface Initiative {
 	name: string;
 	group?: string;
 	url?: string;
-	// Initiatives can be unregistered via governance; unregistered ones stay
-	// visible only while the user has votes on them
-	registered: boolean;
 	isBribeInitiative: boolean;
 	bribeToken?: Address;
 }

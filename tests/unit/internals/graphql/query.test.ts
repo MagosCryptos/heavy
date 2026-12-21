@@ -49,7 +49,7 @@ describe('the queries of the app', () => {
 	}
 
 	it('are all found', () => {
-		expect(queries.length).toBeGreaterThanOrEqual(6);
+		expect(queries.length).toBeGreaterThanOrEqual(5);
 	});
 
 	it.each(queries)('%s declares the floor and names it on _meta', (_name, query) => {

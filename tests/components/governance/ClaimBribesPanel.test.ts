@@ -37,7 +37,6 @@ function governanceState(epoch: bigint): GovernanceState {
 const initiative: Initiative = {
 	address: INITIATIVE,
 	name: 'Bribes',
-	registered: true,
 	isBribeInitiative: true
 };
 

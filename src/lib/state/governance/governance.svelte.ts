@@ -18,7 +18,6 @@ import {
 	fetchInitiativeAddresses,
 	fetchKnownInitiatives,
 	fetchTotalStake,
-	fetchUserAllocationHistory,
 	readCurrentEpochBribes,
 	readGovernanceState,
 	readInitiativeStates,
@@ -29,30 +28,17 @@ import { readBlockTime } from '#lib/internals/web3/index.js';
 import { invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
 
-// Initiatives the user has ever allocated to (lowercased): these stay
-// visible even when unregistered so the votes can still be cleared
-async function userVotedInitiatives(account: Address): Promise<Set<string>> {
-	const { rows } = await fetchUserAllocationHistory(account);
-	return new Set(rows.map((a) => a.initiative.toLowerCase()));
-}
-
-// The initiatives to list: the registered ones plus any the account has voted
-// on (upstream useVisibleInitiatives). An unregistered initiative with the
-// account's votes must stay visible so those votes can be cleared.
-async function readVisibleInitiatives(account: Address | null): Promise<Initiative[]> {
-	const [initiativeAddresses, knownInitiatives, userVoted] = await Promise.all([
+// Every initiative there is, registered or not. Which of them the vote page
+// shows goes by their state on the chain and by the account's votes
+// (VotingForm.rows), so the list waits for nothing of the account's
+async function readInitiatives(): Promise<Initiative[]> {
+	const [addresses, knownInitiatives] = await Promise.all([
 		fetchInitiativeAddresses(),
-		fetchKnownInitiatives(),
-		account ? userVotedInitiatives(account) : Promise.resolve(new Set<string>())
+		fetchKnownInitiatives()
 	]);
+	const bribeInfo = await checkBribeInitiatives(addresses);
 
-	const visible = initiativeAddresses.filter(
-		(i) => i.registered || userVoted.has(i.address.toLowerCase())
-	);
-
-	const bribeInfo = await checkBribeInitiatives(visible.map((i) => i.address));
-
-	return visible.map(({ address, registered }) => {
+	return addresses.map((address) => {
 		const known = knownInitiatives[address.toLowerCase()];
 		const bribe = bribeInfo[address];
 
@@ -61,7 +47,6 @@ async function readVisibleInitiatives(account: Address | null): Promise<Initiati
 			name: known?.name ?? 'Unknown Initiative',
 			group: known?.group,
 			url: known?.url,
-			registered,
 			isBribeInitiative: bribe?.isBribeInitiative ?? false,
 			bribeToken: bribe?.bribeToken
 		};
@@ -83,8 +68,8 @@ class Governance {
 	// for the initiatives wait for the list, with no order of reads written here.
 	#initiatives = new Web3Value({
 		label: 'fetch initiatives',
-		read: readVisibleInitiatives,
-		of: () => [wallet.address ?? null],
+		read: readInitiatives,
+		of: () => [],
 		// The subgraph's and the API's: as a page comes to show them, and after
 		// a transaction that changes the stake
 		every: Infinity,
@@ -281,9 +266,9 @@ class Governance {
 	}
 
 	/**
-	 * Read all the governance data again, as the account sees it, without
-	 * waiting: an alert's Retry. What is read for the list reads again by
-	 * itself if the list comes back changed.
+	 * Read all the governance data again, without waiting: an alert's Retry.
+	 * What is read for the list reads again by itself if the list comes back
+	 * changed.
 	 */
 	refresh(): void {
 		for (const value of [

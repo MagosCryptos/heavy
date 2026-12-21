@@ -62,10 +62,7 @@ vi.mock('#lib/internals/graphql/client.js', () => ({
 
 // Mock graphql queries
 vi.mock('#lib/internals/graphql/queries/governance.js', () => ({
-	GOVERNANCE_GLOBAL_DATA: 'GOVERNANCE_GLOBAL_DATA',
-	GOVERNANCE_INITIATIVES_REGISTERED: 'GOVERNANCE_INITIATIVES_REGISTERED',
-	USER_ALLOCATION_HISTORY: 'USER_ALLOCATION_HISTORY',
-	TOTAL_ALLOCATION_HISTORY: 'TOTAL_ALLOCATION_HISTORY'
+	GOVERNANCE_GLOBAL_DATA: 'GOVERNANCE_GLOBAL_DATA'
 }));
 
 // Mock BribeInitiative ABI
@@ -98,11 +95,20 @@ const multicalls = {
 	lqtyAllocatedByUserToInitiative: vi.fn()
 };
 const subgraph = {
-	GOVERNANCE_INITIATIVES_REGISTERED: vi.fn(),
-	/** The id-only initiative list, and the total stake */
-	GOVERNANCE_GLOBAL_DATA: vi.fn(),
-	USER_ALLOCATION_HISTORY: vi.fn()
+	/** The initiatives, and the total stake */
+	GOVERNANCE_GLOBAL_DATA: vi.fn()
 };
+
+/** The subgraph lists these initiatives from now on, and has no total stake */
+function subgraphLists(...initiatives: string[]) {
+	subgraph.GOVERNANCE_GLOBAL_DATA.mockReset().mockResolvedValue({
+		governanceInitiatives: initiatives.map((id) => ({ id })),
+		governanceVotingPower: null
+	});
+}
+
+/** What the chain says of an initiative the account has no votes on */
+const NO_VOTES = { status: 'success', result: [0n, 0n, 0n, 0n] };
 
 /** What the governance state's multicall answers */
 function stateResults(epoch: bigint, epochStart = 0n, counted: [bigint, bigint] = [0n, 0n]) {
@@ -211,10 +217,7 @@ async function listInitiatives(
 	);
 	mockFetch.mockImplementation(async (url: string) => ({
 		ok: true,
-		json: () =>
-			Promise.resolve(
-				url.endsWith('/initiatives.json') ? listed : url.includes('/allocation/') ? [] : {}
-			)
+		json: () => Promise.resolve(url.endsWith('/initiatives.json') ? listed : {})
 	}));
 	await readAll(governance);
 	await settled();
@@ -264,22 +267,15 @@ describe('governance', () => {
 				}
 			);
 		mockReadContract.mockReset().mockResolvedValue([0n, 0n, 0n, 0n]);
-		subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockReset().mockResolvedValue({
-			governanceInitiatives: []
-		});
-		subgraph.GOVERNANCE_GLOBAL_DATA.mockReset().mockResolvedValue({
-			governanceInitiatives: [],
-			governanceVotingPower: null
-		});
-		subgraph.USER_ALLOCATION_HISTORY.mockReset().mockResolvedValue({ governanceAllocations: [] });
+		subgraphLists();
 		mockGraphqlRequest
 			.mockReset()
 			.mockImplementation((query: keyof typeof subgraph, variables: unknown) =>
 				subgraph[query](variables)
 			);
-		mockFetch.mockReset().mockImplementation(async (url: string) => ({
+		mockFetch.mockReset().mockImplementation(async () => ({
 			ok: true,
-			json: () => Promise.resolve(url.includes('/allocation/') ? [] : {})
+			json: () => Promise.resolve({})
 		}));
 	});
 
@@ -317,35 +313,33 @@ describe('governance', () => {
 	});
 
 	describe('the initiatives', () => {
-		// The list had no guard: a slow fetch for the previous account landed
-		// over the current one's, with the wrong voted-on initiatives listed
-		it("ignores the previous account's fetch that lands after the current one's", async () => {
+		// The voting history was read with the list and failed with it: an
+		// account that never voted has no file in the API's, so with the
+		// subgraph down it had nothing to cast a first vote on
+		it('lists every one there is, whatever can be said of the account', async () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-
-			let releaseFirst!: (value: unknown) => void;
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockReturnValueOnce(
-				new Promise((resolve) => (releaseFirst = resolve))
-			).mockResolvedValueOnce({ governanceInitiatives: [{ id: INITIATIVE_2, registered: true }] });
-			multicalls.bribeToken.mockResolvedValue([
-				{ status: 'failure', error: new Error('not a bribe initiative') }
-			]);
+			await listInitiatives(governance, [{ address: INITIATIVE_1 }, { address: INITIATIVE_2 }]);
+			mockGraphqlRequest.mockRejectedValue(new Error('subgraph down'));
+			multicalls.lqtyAllocatedByUserToInitiative.mockResolvedValue([NO_VOTES, NO_VOTES]);
+			const files = mockFetch.getMockImplementation()!;
+			mockFetch.mockImplementation(async (url: string) =>
+				url.includes('/allocation/') ? { ok: false, status: 404 } : files(url)
+			);
 
 			await readAll(governance, USER_ADDRESS);
-			await readAll(governance, OTHER_USER_ADDRESS);
-			await settled();
-			releaseFirst({ governanceInitiatives: [{ id: INITIATIVE_1, registered: true }] });
 			await settled();
 
-			expect(governance.initiatives.map((i) => i.address)).toEqual([INITIATIVE_2]);
-			expect(governance.initiativesLoading).toBe(false);
+			expect(governance.initiatives.map((i) => i.address)).toEqual([INITIATIVE_1, INITIATIVE_2]);
+			expect(governance.initiativesError).toBe(null);
+			expect(governance.userState).not.toBe(null);
 		});
 
-		it('combines registered and known initiatives', async () => {
+		it('names the ones the repository knows', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			mockKnownInitiativesUrl = 'https://known.example.com';
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
-			// Mock fetchRegisteredInitiatives
+			// The API's list
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
 				json: () =>
@@ -355,7 +349,7 @@ describe('governance', () => {
 					})
 			});
 
-			// Mock fetchKnownInitiatives
+			// The repository's names
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
 				json: () =>
@@ -389,12 +383,12 @@ describe('governance', () => {
 			const promise = new Promise((resolve) => {
 				resolveRequest = resolve;
 			});
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockReturnValueOnce(promise);
+			subgraph.GOVERNANCE_GLOBAL_DATA.mockReturnValue(promise);
 
 			await readAll(governance);
 			expect(governance.initiativesLoading).toBe(true);
 
-			resolveRequest!({ governanceInitiatives: [] });
+			resolveRequest!({ governanceInitiatives: [], governanceVotingPower: null });
 			await settled();
 
 			expect(governance.initiativesLoading).toBe(false);
@@ -406,8 +400,6 @@ describe('governance', () => {
 			mockGovernanceUrl = '';
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
-			// The registered query, then the id-only fallback
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockRejectedValueOnce(new Error('Fetch failed'));
 			subgraph.GOVERNANCE_GLOBAL_DATA.mockRejectedValue(new Error('Fetch failed'));
 
 			await readAll(governance);
@@ -421,15 +413,12 @@ describe('governance', () => {
 		it('keeps the last list when a later fetch fails, and clears the error once one succeeds', async () => {
 			mockGovernanceUrl = '';
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
-				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
-			});
+			subgraphLists(INITIATIVE_1);
 			multicalls.bribeToken.mockResolvedValueOnce([{ status: 'failure' }]);
 			await readAll(governance);
 			await settled();
 			expect(governance.initiatives).toHaveLength(1);
 
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockRejectedValue(new Error('Fetch failed'));
 			subgraph.GOVERNANCE_GLOBAL_DATA.mockRejectedValue(new Error('Fetch failed'));
 			await readAll(governance);
 			await settled();
@@ -437,85 +426,12 @@ describe('governance', () => {
 			expect(governance.initiatives).toHaveLength(1);
 			expect(governance.initiativesError?.message).toBe('Fetch failed');
 
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockReset().mockResolvedValueOnce({
-				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
-			});
+			subgraphLists(INITIATIVE_1);
 			multicalls.bribeToken.mockResolvedValueOnce([{ status: 'failure' }]);
 			await readAll(governance);
 			await settled();
 
 			expect(governance.initiativesError).toBe(null);
-		});
-
-		// Without the voted-on set an unregistered initiative with the user's
-		// votes would be hidden, and the votes could not be cleared
-		it('says so when the account’s voting history can’t be read', async () => {
-			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-			subgraph.USER_ALLOCATION_HISTORY.mockRejectedValue(new Error('history down'));
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValue({
-				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
-			});
-
-			await readAll(governance, USER_ADDRESS);
-			await settled();
-
-			expect(governance.initiatives).toEqual([]);
-			expect(governance.initiativesError?.message).toBe('history down');
-		});
-
-		it('hides unregistered initiatives from the visible list', async () => {
-			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
-				governanceInitiatives: [
-					{ id: INITIATIVE_1, registered: true },
-					{ id: INITIATIVE_2, registered: false }
-				]
-			});
-			// checkBribeInitiatives multicall for the single visible initiative
-			multicalls.bribeToken.mockResolvedValueOnce([{ status: 'failure' }]);
-
-			await readAll(governance);
-			await settled();
-
-			expect(governance.initiatives).toHaveLength(1);
-			expect(governance.initiatives[0]?.address).toBe(INITIATIVE_1);
-			expect(governance.initiatives[0]?.registered).toBe(true);
-		});
-
-		it('keeps an unregistered initiative visible when the user has voted on it', async () => {
-			mockGovernanceUrl = '';
-			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValue({
-				governanceInitiatives: [
-					{ id: INITIATIVE_1, registered: true },
-					{ id: INITIATIVE_2, registered: false }
-				]
-			});
-			subgraph.USER_ALLOCATION_HISTORY.mockResolvedValue({
-				governanceAllocations: [
-					{
-						epoch: '1',
-						initiative: { id: INITIATIVE_2.toLowerCase() },
-						voteLQTY: '100',
-						vetoLQTY: '0',
-						voteOffset: '0',
-						vetoOffset: '0'
-					}
-				]
-			});
-			// checkBribeInitiatives multicall for the two visible initiatives
-			multicalls.bribeToken.mockResolvedValueOnce([{ status: 'failure' }, { status: 'failure' }]);
-
-			await readAll(governance, USER_ADDRESS);
-			await settled();
-
-			expect(governance.initiatives).toHaveLength(2);
-			const unregistered = governance.initiatives.find((i) => i.address === INITIATIVE_2);
-			expect(unregistered?.registered).toBe(false);
 		});
 	});
 
@@ -759,14 +675,7 @@ describe('governance', () => {
 
 		it('shows the states of the list it was last asked for, not an earlier one’s', async () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
-				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
-			}).mockResolvedValueOnce({
-				governanceInitiatives: [
-					{ id: INITIATIVE_1, registered: true },
-					{ id: INITIATIVE_2, registered: true }
-				]
-			});
+			subgraphLists(INITIATIVE_1);
 			let releaseFirst!: (value: unknown) => void;
 			multicalls.getInitiativeState
 				.mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
@@ -778,6 +687,7 @@ describe('governance', () => {
 			// The first refresh waits on the states of the one initiative it listed
 			await readAll(governance);
 			await settled();
+			subgraphLists(INITIATIVE_1, INITIATIVE_2);
 			await readAll(governance);
 			await settled();
 			releaseFirst([{ status: 'success', result: [2, 0n, 0n] }]);
@@ -1266,18 +1176,17 @@ describe('governance', () => {
 					unallocatedLQTY: '1',
 					unallocatedOffset: '0'
 				}
-			}).mockResolvedValueOnce({
-				governanceInitiatives: [],
-				governanceVotingPower: null
 			});
 			await showTotalStake(governance);
 			await settled();
+			expect(governance.totalStake).toEqual({ lqty: 4n, offset: 0n });
 
 			// A refresh reads it again
+			subgraph.GOVERNANCE_GLOBAL_DATA.mockClear();
 			governance.refresh();
 			await settled();
 
-			expect(subgraph.GOVERNANCE_GLOBAL_DATA).toHaveBeenCalledTimes(2);
+			expect(subgraph.GOVERNANCE_GLOBAL_DATA).toHaveBeenCalled();
 			expect(governance.totalStake).toEqual({ lqty: 4n, offset: 0n });
 		});
 
@@ -1439,9 +1348,7 @@ describe('governance', () => {
 		// refresh goes on with it
 		it('reads the states, votes and bribes of the initiatives shown when the list can’t be read again', async () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValueOnce({
-				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
-			});
+			subgraphLists(INITIATIVE_1);
 			multicalls.bribeToken.mockResolvedValueOnce([
 				{ status: 'success', result: '0xAAAAaaaaAAAAaaaaAAAAaaaaAAAAaaaaAAAAaaaa' }
 			]);
@@ -1449,7 +1356,6 @@ describe('governance', () => {
 			await settled();
 			expect(governance.initiatives.map((i) => i.isBribeInitiative)).toEqual([true]);
 
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockRejectedValue(new Error('Fetch failed'));
 			subgraph.GOVERNANCE_GLOBAL_DATA.mockRejectedValue(new Error('Fetch failed'));
 			multicalls.getInitiativeState.mockResolvedValueOnce([
 				{ status: 'success', result: [3, 4n, 1000n] }
@@ -1468,57 +1374,31 @@ describe('governance', () => {
 			expect(governance.initiativeBribes[INITIATIVE_1]?.boldAmount).toBe(5n);
 		});
 
-		// The stake is read for the account in its key: A's read, however slow
-		// the reads before it, lands under A's key and is never shown for B.
-		it('a slow earlier refresh reads nothing more and fetches no user state after a newer one', async () => {
+		// The stake is asked about the initiatives listed, so it waits for the
+		// list, and is then read for the account connected as the list lands
+		it.each([
+			['the account a wallet switched to', USER_ADDRESS, [[USER_ADDRESS]]],
+			['nobody, once the wallet has disconnected', undefined, []]
+		])('reads the stake of %s while the initiatives were read', async (_name, account, read) => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockResolvedValue({
-				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
-			});
 
-			// Hold the first refresh inside its opening round of requests: the
-			// initiatives as its account sees them
+			multicalls.lqtyAllocatedByUserToInitiative.mockResolvedValue([NO_VOTES]);
+
 			let release: () => void = () => {};
 			const gate = new Promise<void>((resolve) => (release = resolve));
-			subgraph.USER_ALLOCATION_HISTORY.mockImplementation(async ({ user }: { user: string }) => {
-				if (user === OTHER_USER_ADDRESS.toLowerCase()) await gate;
-				return { governanceAllocations: [] };
+			subgraph.GOVERNANCE_GLOBAL_DATA.mockImplementation(async () => {
+				await gate;
+				return { governanceInitiatives: [{ id: INITIATIVE_1 }], governanceVotingPower: null };
 			});
 
 			await readAll(governance, OTHER_USER_ADDRESS);
-			await readAll(governance, USER_ADDRESS);
-			await settled();
-
+			await connect(account);
 			release();
 			await settled();
 
-			expect(multicalls.getInitiativeState).toHaveBeenCalledTimes(1);
-			expect(mockReadContract).toHaveBeenCalledTimes(1);
-			expect(mockReadContract).toHaveBeenCalledWith(
-				expect.anything(),
-				expect.objectContaining({ functionName: 'userStates', args: [USER_ADDRESS] })
-			);
-		});
-
-		// The stake is asked about the initiatives listed, so it waits for the
-		// list: one that lands once the wallet has gone starts no read of a stake
-		it('reads no stake for an account that disconnected while the initiatives were read', async () => {
-			const { governance } = await import('#lib/state/governance/governance.svelte.js');
-
-			let release: () => void = () => {};
-			const gate = new Promise<void>((resolve) => (release = resolve));
-			subgraph.GOVERNANCE_INITIATIVES_REGISTERED.mockImplementation(async () => {
-				await gate;
-				return { governanceInitiatives: [] };
-			});
-
-			await readAll(governance, USER_ADDRESS);
-			await connect(undefined); // e.g. wallet disconnected
-			release();
-			await settled();
-
-			expect(mockReadContract).not.toHaveBeenCalled();
-			expect(governance.userState).toBeNull();
+			expect(governance.initiatives.map((i) => i.address)).toEqual([INITIATIVE_1]);
+			expect(mockReadContract.mock.calls.map(([, call]) => call.args)).toEqual(read);
+			expect(governance.userState === null).toBe(account === undefined);
 		});
 
 		it('fetches user state when account provided', async () => {
@@ -1547,16 +1427,14 @@ describe('governance', () => {
 			await settled();
 			mockReadContracts.mockClear();
 			mockReadContract.mockClear();
-			subgraph.USER_ALLOCATION_HISTORY.mockClear();
+			subgraph.GOVERNANCE_GLOBAL_DATA.mockClear();
 
 			await invalidate(['stake']);
 
-			// The epoch, the initiatives as the account sees them, and its stake,
-			// all read by the time the invalidation resolves
+			// The epoch, the initiatives and all staked LQTY, and the account's
+			// stake, all read by the time the invalidation resolves
 			expect(multicallsAsked()).toContain('epoch');
-			expect(subgraph.USER_ALLOCATION_HISTORY).toHaveBeenCalledWith({
-				user: USER_ADDRESS.toLowerCase()
-			});
+			expect(subgraph.GOVERNANCE_GLOBAL_DATA).toHaveBeenCalledTimes(2);
 			expect(mockReadContract).toHaveBeenCalledWith(
 				expect.anything(),
 				expect.objectContaining({ functionName: 'userStates', args: [USER_ADDRESS] })

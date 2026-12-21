@@ -29,7 +29,6 @@ function allocation(voteLQTY: bigint, vetoLQTY: bigint) {
 function mockSubgraph({
 	globalInitiatives = [] as string[],
 	historyInitiatives = [] as string[],
-	unregisteredInitiatives = [] as string[],
 	fail = false
 } = {}) {
 	mockGraphqlRequest.mockImplementation(async (query: unknown) => {
@@ -37,10 +36,7 @@ function mockSubgraph({
 		const q = String(query);
 		if (q.includes('GovernanceGlobalData')) {
 			return {
-				governanceInitiatives: globalInitiatives.map((id) => ({
-					id,
-					registered: !unregisteredInitiatives.includes(id)
-				})),
+				governanceInitiatives: globalInitiatives.map((id) => ({ id })),
 				governanceVotingPower: null
 			};
 		}
@@ -155,11 +151,9 @@ describe('Allocate Voting Power Flow Integration', () => {
 		]);
 	});
 
-	it('resets a registered:false initiative with a non-zero allocation (display filtering must never leak into the reset path)', async () => {
-		// The state object may hide unregistered initiatives from the UI, but the
-		// reset-candidate union must keep including them or allocateLQTY
-		// reverts on-chain — the exact bug fixed in the drift window
-		mockSubgraph({ globalInitiatives: [INIT_A, INIT_B], unregisteredInitiatives: [INIT_B] });
+	// The subgraph lists the unregistered ones too, which the page may hide
+	it('resets an allocation on an initiative the subgraph lists and the page did not name', async () => {
+		mockSubgraph({ globalInitiatives: [INIT_A, INIT_B] });
 		mockReadContracts.mockResolvedValueOnce([allocation(0n, 0n), allocation(200n, 0n)]);
 
 		const call = await executeAllocate();

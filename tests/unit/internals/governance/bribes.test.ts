@@ -279,7 +279,6 @@ describe('scanClaimableBribes', () => {
 	const initiative = (address: Address, name: string, bribeToken?: Address): Initiative => ({
 		address,
 		name,
-		registered: true,
 		isBribeInitiative: true,
 		bribeToken
 	});

@@ -48,7 +48,6 @@ vi.mock('#lib/internals/graphql/client.js', () => ({
 // Mock graphql queries
 vi.mock('#lib/internals/graphql/queries/governance.js', () => ({
 	GOVERNANCE_GLOBAL_DATA: 'GOVERNANCE_GLOBAL_DATA',
-	GOVERNANCE_INITIATIVES_REGISTERED: 'GOVERNANCE_INITIATIVES_REGISTERED',
 	USER_ALLOCATION_HISTORY: 'USER_ALLOCATION_HISTORY',
 	TOTAL_ALLOCATION_HISTORY: 'TOTAL_ALLOCATION_HISTORY'
 }));
@@ -155,86 +154,44 @@ describe('governance readers', () => {
 	});
 
 	describe('fetchInitiativeAddresses', () => {
-		it('fetches from governance API when URL is configured (all registered)', async () => {
+		it('lists the governance API’s, and asks the subgraph for nothing', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const readers = await import('#lib/internals/governance/readers.js');
-
 			mockFetch.mockResolvedValueOnce({
 				ok: true,
-				json: () =>
-					Promise.resolve({
-						[INITIATIVE_1]: {},
-						[INITIATIVE_2]: {}
-					})
+				json: () => Promise.resolve({ [INITIATIVE_1]: {}, [INITIATIVE_2]: {} })
 			});
 
-			const result = await readers.fetchInitiativeAddresses();
-
+			expect(await readers.fetchInitiativeAddresses()).toEqual([INITIATIVE_1, INITIATIVE_2]);
 			expect(mockFetch).toHaveBeenCalledWith(`${mockGovernanceUrl}/initiatives.json`, {
 				signal: expect.any(AbortSignal)
 			});
-			expect(result).toContainEqual({ address: INITIATIVE_1, registered: true });
-			expect(result).toContainEqual({ address: INITIATIVE_2, registered: true });
+			expect(mockGraphqlRequest).not.toHaveBeenCalled();
 		});
 
-		it('falls back to subgraph with registration flags when governance API fails', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
+		it.each([
+			['the API is down', 'https://governance.example.com'],
+			['no API is configured', '']
+		])('lists the subgraph’s when %s', async (_name, url) => {
+			mockGovernanceUrl = url;
 			const readers = await import('#lib/internals/governance/readers.js');
-
-			mockFetch.mockRejectedValueOnce(new Error('API error'));
+			mockFetch.mockRejectedValue(new Error('API error'));
 			mockGraphqlRequest.mockResolvedValueOnce({
-				governanceInitiatives: [
-					{ id: INITIATIVE_1, registered: true },
-					{ id: INITIATIVE_2, registered: false }
-				]
+				governanceInitiatives: [{ id: INITIATIVE_1 }, { id: INITIATIVE_2 }]
 			});
 
-			const result = await readers.fetchInitiativeAddresses();
-
-			expect(mockGraphqlRequest).toHaveBeenCalledWith('GOVERNANCE_INITIATIVES_REGISTERED');
-			expect(result).toContainEqual({ address: INITIATIVE_1, registered: true });
-			expect(result).toContainEqual({ address: INITIATIVE_2, registered: false });
-		});
-
-		it('uses subgraph directly when governance URL not configured', async () => {
-			mockGovernanceUrl = '';
-			const readers = await import('#lib/internals/governance/readers.js');
-
-			mockGraphqlRequest.mockResolvedValueOnce({
-				governanceInitiatives: [{ id: INITIATIVE_1, registered: true }]
-			});
-
-			const result = await readers.fetchInitiativeAddresses();
-
-			expect(result).toEqual([{ address: INITIATIVE_1, registered: true }]);
-		});
-
-		it('falls back to the id-only query when the registered field is unavailable', async () => {
-			// Older subgraph deployments predate the field: the whole
-			// registered query errors; everything falls open to registered
-			mockGovernanceUrl = '';
-			const readers = await import('#lib/internals/governance/readers.js');
-
-			mockGraphqlRequest.mockRejectedValueOnce(new Error('Unknown field registered'));
-			mockGraphqlRequest.mockResolvedValueOnce({
-				governanceInitiatives: [{ id: INITIATIVE_1 }]
-			});
-
-			const result = await readers.fetchInitiativeAddresses();
-
-			expect(mockGraphqlRequest).toHaveBeenNthCalledWith(1, 'GOVERNANCE_INITIATIVES_REGISTERED');
-			expect(mockGraphqlRequest).toHaveBeenNthCalledWith(2, 'GOVERNANCE_GLOBAL_DATA');
-			expect(result).toEqual([{ address: INITIATIVE_1, registered: true }]);
+			expect(await readers.fetchInitiativeAddresses()).toEqual([INITIATIVE_1, INITIATIVE_2]);
+			expect(mockGraphqlRequest).toHaveBeenCalledExactlyOnceWith('GOVERNANCE_GLOBAL_DATA');
+			expect(mockFetch).toHaveBeenCalledTimes(url ? 1 : 0);
 		});
 
 		// "No initiatives" is a different answer from "couldn't ask": the vote
 		// page showed an empty list and no message
-		it('throws when the API and both subgraph queries fail', async () => {
+		it('throws when the API and the subgraph fail', async () => {
 			mockGovernanceUrl = 'https://governance.example.com';
 			const readers = await import('#lib/internals/governance/readers.js');
 
 			mockFetch.mockRejectedValueOnce(new Error('API error'));
-			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
 
 			await expect(readers.fetchInitiativeAddresses()).rejects.toThrow('Subgraph error');
@@ -554,7 +511,7 @@ describe('governance readers', () => {
 			const readers = await import('#lib/internals/governance/readers.js');
 
 			const bribes = await readers.readCurrentEpochBribes(
-				[{ address: INITIATIVE_1, name: 'A', registered: true, isBribeInitiative: true }],
+				[{ address: INITIATIVE_1, name: 'A', isBribeInitiative: true }],
 				7n
 			);
 

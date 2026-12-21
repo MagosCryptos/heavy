@@ -6,7 +6,6 @@ import type { Initiative } from '#lib/types/index.js';
 const initiative: Initiative = {
 	address: '0x1111111111111111111111111111111111111111',
 	name: 'Test Initiative',
-	registered: true,
 	isBribeInitiative: false
 };
 
