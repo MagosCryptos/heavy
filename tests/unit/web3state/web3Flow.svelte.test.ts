@@ -520,8 +520,11 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(flow.status).toBe('success');
 		expect(watching.size).toBe(0);
 	});
+
 	it('asks the wallet once when it is retried under a prompt still open, and keeps watching the signer', async () => {
 		const answer = held<`0x${string}`>();
+		const receipt = held<ReturnType<typeof mined>>();
+		vi.mocked(waitForTransactionReceipt).mockReturnValue(receipt.promise as never);
 		const deposit = step('deposit', vi.fn().mockReturnValueOnce(answer.promise));
 		const flow = flowOf([deposit]);
 		const run = flow.run();
@@ -537,6 +540,9 @@ describe('Web3Flow: the signer it was made for', () => {
 		// transaction for the same deposit
 		answer.resolve(HASH);
 		expect(await run).toBe(false);
+		await vi.waitFor(() => expect(flow.isMining).toBe(true));
+		expect(watching.size).toBe(1);
+		receipt.resolve(mined());
 		await retry;
 
 		expect(deposit.send).toHaveBeenCalledTimes(1);
