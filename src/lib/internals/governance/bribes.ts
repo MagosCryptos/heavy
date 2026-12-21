@@ -7,10 +7,10 @@
 // that predecessor against its own list, so the total's is confirmed there
 // before it is named (`epochsWithNoTotal`).
 
-import { parseAbi } from 'viem';
+import { erc20Abi, parseAbi } from 'viem';
 import { readContracts } from '#lib/web3state/index.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
-import type { Address, Initiative } from '#lib/types/index.js';
+import type { Address, BribeToken, Initiative } from '#lib/types/index.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { AllocationHistory, TotalAllocationRow, UserAllocationRow } from './readers.js';
 import { EPOCH_DURATION, votingPower } from '#lib/internals/protocol/rules.js';
@@ -18,14 +18,12 @@ import { EPOCH_DURATION, votingPower } from '#lib/internals/protocol/rules.js';
 /** How many completed epochs back a scan looks; matches the reference frontend's window */
 export const BRIBING_CHECK_EPOCH_LIMIT = 52;
 
-export interface ClaimableBribe {
+export interface ClaimableBribe extends BribeToken {
 	initiative: Address;
 	initiativeName: string;
 	epoch: bigint;
 	boldAmount: bigint;
 	tokenAmount: bigint;
-	tokenSymbol?: string;
-	tokenAddress?: Address;
 	prevLQTYAllocationEpoch: bigint;
 	prevTotalLQTYAllocationEpoch: bigint;
 }
@@ -36,6 +34,23 @@ export interface ClaimableBribe {
 const TOTAL_AT_EPOCH = parseAbi([
 	'function totalLQTYAllocatedByEpoch(uint256 epoch) view returns (uint256 lqty, uint256 offset)'
 ]);
+
+/** What a bribe token says it is; what it doesn't answer is left out */
+export async function readBribeToken(address: Address | undefined): Promise<BribeToken> {
+	if (!address) return { tokenDecimals: null };
+	const [symbol, decimals] = await readContracts(wagmiConfig, {
+		contracts: [
+			{ abi: erc20Abi, address, functionName: 'symbol' },
+			{ abi: erc20Abi, address, functionName: 'decimals' }
+		],
+		allowFailure: true
+	});
+	return {
+		tokenAddress: address,
+		tokenSymbol: symbol.result,
+		tokenDecimals: decimals.result ?? null
+	};
+}
 
 /** What a scan found: what the account can claim, and the initiatives whose bribes could not be read */
 export interface BribeScan {
@@ -218,8 +233,6 @@ export async function scanClaimableBribes(scan: {
 	epochStart: bigint;
 	readUserHistory: (account: Address) => Promise<AllocationHistory<UserAllocationRow>>;
 	readTotalHistory: (initiative: Address) => Promise<AllocationHistory<TotalAllocationRow>>;
-	/** The symbol of an initiative's bribe token, when it is known */
-	tokenSymbolOf: (initiative: Address) => string | undefined;
 	/** A newer scan has begun: stop reading */
 	signal: AbortSignal;
 }): Promise<BribeScan | null> {
@@ -235,14 +248,17 @@ export async function scanClaimableBribes(scan: {
 	if (signal.aborted) return null;
 
 	// An initiative the account never voted for owes it nothing
-	const votedFor = scan.initiatives.flatMap((initiative) => {
-		const userAllocs = userHistory.rows
-			.filter((a) => a.initiative.toLowerCase() === initiative.address.toLowerCase())
-			.sort((a, b) => b.epoch - a.epoch);
-		return userAllocs.some((a) => a.voteLQTY > 0n) ? [{ initiative, userAllocs }] : [];
-	});
-	const totalHistories = await Promise.all(
-		votedFor.map(({ initiative }) => scan.readTotalHistory(initiative.address))
+	const votedFor = await Promise.all(
+		scan.initiatives.flatMap((initiative) => {
+			const userAllocs = userHistory.rows
+				.filter((a) => a.initiative.toLowerCase() === initiative.address.toLowerCase())
+				.sort((a, b) => b.epoch - a.epoch);
+			if (!userAllocs.some((a) => a.voteLQTY > 0n)) return [];
+			return Promise.all([
+				scan.readTotalHistory(initiative.address),
+				readBribeToken(initiative.bribeToken)
+			]).then(([totalHistory, token]) => ({ initiative, userAllocs, totalHistory, token }));
+		})
 	);
 	if (signal.aborted) return null;
 
@@ -251,8 +267,7 @@ export async function scanClaimableBribes(scan: {
 	let failure: unknown;
 
 	// Check past epochs for each of them
-	for (const [index, { initiative, userAllocs }] of votedFor.entries()) {
-		const totalHistory = totalHistories[index]!;
+	for (const { initiative, userAllocs, totalHistory, token } of votedFor) {
 		// Past the last epoch a history covers, its newest row may not be the
 		// predecessor the contract asks for
 		const end = Math.min(
@@ -299,8 +314,7 @@ export async function scanClaimableBribes(scan: {
 							initiative: initiative.address,
 							initiativeName: initiative.name,
 							...claim,
-							tokenSymbol: scan.tokenSymbolOf(initiative.address),
-							tokenAddress: initiative.bribeToken
+							...token
 						});
 					}
 					break;

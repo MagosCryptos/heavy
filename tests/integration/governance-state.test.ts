@@ -89,7 +89,7 @@ const multicalls = {
 	bribeToken: vi.fn(),
 	/** Each bribe initiative's bribe for the epoch */
 	bribeByEpoch: vi.fn(),
-	/** The bribe tokens' symbols */
+	/** A bribe token's symbol, then its decimals */
 	symbol: vi.fn(),
 	/** The account's votes on each initiative */
 	lqtyAllocatedByUserToInitiative: vi.fn()
@@ -740,7 +740,7 @@ describe('governance', () => {
 			return governance;
 		}
 
-		it("reads each bribe initiative's bribe for the epoch, with its token's symbol", async () => {
+		it("reads each bribe initiative's bribe for the epoch, and its token", async () => {
 			const governance = await governanceWith([
 				bribeInitiative(INITIATIVE_1, TOKEN_1),
 				bribeInitiative('0x3333333333333333333333333333333333333333', TOKEN_2)
@@ -749,9 +749,9 @@ describe('governance', () => {
 				{ status: 'success', result: [5n * WAD, 40n * WAD, 7n] },
 				{ status: 'success', result: [1n * WAD, 2n * WAD, 7n] }
 			]);
-			multicalls.symbol.mockResolvedValueOnce([
-				{ status: 'success', result: 'WETH' },
-				{ status: 'success', result: 'USDC' }
+			multicalls.symbol.mockImplementation(async ([{ address }]: [{ address: string }]) => [
+				{ status: 'success', result: address === TOKEN_1 ? 'WETH' : 'USDC' },
+				{ status: 'success', result: address === TOKEN_1 ? 18 : 6 }
 			]);
 
 			await readAll(governance);
@@ -770,19 +770,21 @@ describe('governance', () => {
 					boldAmount: 5n * WAD,
 					tokenAmount: 40n * WAD,
 					tokenAddress: TOKEN_1,
-					tokenSymbol: 'WETH'
+					tokenSymbol: 'WETH',
+					tokenDecimals: 18
 				},
 				'0x3333333333333333333333333333333333333333': {
 					address: '0x3333333333333333333333333333333333333333',
 					boldAmount: 1n * WAD,
 					tokenAmount: 2n * WAD,
 					tokenAddress: TOKEN_2,
-					tokenSymbol: 'USDC'
+					tokenSymbol: 'USDC',
+					tokenDecimals: 6
 				}
 			});
 		});
 
-		it('calls a token whose symbol cannot be read Unknown, and a bribe with no token has none', async () => {
+		it('leaves out what a token does not say, and a bribe with no token has none', async () => {
 			const governance = await governanceWith([
 				bribeInitiative(INITIATIVE_1, TOKEN_1),
 				bribeInitiative('0x3333333333333333333333333333333333333333')
@@ -792,13 +794,21 @@ describe('governance', () => {
 				{ status: 'success', result: [3n * WAD, 0n, 7n] }
 			]);
 			multicalls.symbol.mockResolvedValueOnce([
-				{ status: 'failure', error: new Error('no symbol()') }
+				{ status: 'failure', error: new Error('no symbol()') },
+				{ status: 'failure', error: new Error('no decimals()') }
 			]);
 
 			await readAll(governance);
 			await settled();
 
-			expect(governance.initiativeBribes[INITIATIVE_1]?.tokenSymbol).toBe('Unknown');
+			expect(governance.initiativeBribes[INITIATIVE_1]).toEqual({
+				address: INITIATIVE_1,
+				boldAmount: 5n * WAD,
+				tokenAmount: 40n * WAD,
+				tokenAddress: TOKEN_1,
+				tokenSymbol: undefined,
+				tokenDecimals: null
+			});
 			const tokenless = governance.initiativeBribes['0x3333333333333333333333333333333333333333'];
 			expect(tokenless?.boldAmount).toBe(3n * WAD);
 			expect(tokenless?.tokenAddress).toBeUndefined();

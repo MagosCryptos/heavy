@@ -232,12 +232,18 @@ export interface InitiativeVoteTotals {
 	vetoOffset: bigint;
 }
 
-export interface InitiativeBribe {
+/** The token an initiative bribes in beside BOLD, as the token itself tells it */
+export interface BribeToken {
+	tokenAddress?: Address;
+	tokenSymbol?: string;
+	/** Null when the token doesn't say: what an amount of it comes to is then unknown */
+	tokenDecimals: number | null;
+}
+
+export interface InitiativeBribe extends BribeToken {
 	address: Address;
 	boldAmount: bigint;
 	tokenAmount: bigint;
-	tokenAddress?: Address;
-	tokenSymbol?: string;
 }
 
 export interface UserAllocation {

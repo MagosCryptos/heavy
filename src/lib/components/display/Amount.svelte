@@ -4,10 +4,11 @@
 	interface Props {
 		/**
 		 * A bigint is formatted exactly, from `units` decimals (18 for tokens);
-		 * pass it raw rather than converting it first. null shows "—".
+		 * pass it raw rather than converting it first. null shows "—", and so do
+		 * units of null: a token whose decimals couldn't be read.
 		 */
 		value: bigint | number | null | undefined;
-		units?: number;
+		units?: number | null;
 		decimals?: number;
 		prefix?: string;
 		suffix?: string;
@@ -17,7 +18,9 @@
 	let { value, units = 18, decimals = 2, prefix = '', suffix = '', size = 'md' }: Props = $props();
 
 	const parts = $derived(
-		value === null || value === undefined ? null : formatAmountParts(value, { decimals, units })
+		value === null || value === undefined || units === null
+			? null
+			: formatAmountParts(value, { decimals, units })
 	);
 	// A positive value that rounds to zero reads "<0.01" (or "<$0.01")
 	const shownPrefix = $derived(parts?.dust && prefix ? `<${prefix}` : prefix);
@@ -26,7 +29,9 @@
 	);
 	// Every digit of a bigint, for the hover
 	const title = $derived(
-		typeof value === 'bigint' ? `${prefix}${formatFullAmount(value, units)}${suffix}` : undefined
+		typeof value === 'bigint' && units !== null
+			? `${prefix}${formatFullAmount(value, units)}${suffix}`
+			: undefined
 	);
 </script>
 

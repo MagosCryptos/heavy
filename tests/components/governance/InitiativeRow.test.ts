@@ -70,7 +70,26 @@ describe('InitiativeRow', () => {
 		unmount(component);
 	});
 
-	it('still shows a token bribe whose symbol couldn’t be read', () => {
+	// Read as 18 decimals, a bribe of 1,000 USDC was "<0.01"
+	it('shows a token bribe in the token’s own decimals', () => {
+		const component = mountRow({
+			initiative: { ...initiative, isBribeInitiative: true },
+			bribe: {
+				address: initiative.address,
+				boldAmount: 0n,
+				tokenAmount: 1_000_000_000n,
+				tokenSymbol: 'USDC',
+				tokenDecimals: 6
+			}
+		});
+		flushSync();
+
+		const amount = document.querySelector('.bribe-info .amount');
+		expect(amount?.textContent?.trim()).toBe('1,000.00');
+		unmount(component);
+	});
+
+	it('still shows a token bribe the token says nothing of, and no figure for it', () => {
 		const token = '0x00000000000000000000000000000000000000aa' as const;
 		const component = mountRow({
 			initiative: { ...initiative, isBribeInitiative: true, bribeToken: token },
@@ -78,12 +97,14 @@ describe('InitiativeRow', () => {
 				address: initiative.address,
 				boldAmount: 0n,
 				tokenAmount: 25n * 10n ** 18n,
-				tokenAddress: token
+				tokenAddress: token,
+				tokenDecimals: null
 			}
 		});
 		flushSync();
 
 		expect(document.querySelector('.bribe-info')?.textContent).toContain('Unknown token');
+		expect(document.querySelector('.bribe-info .amount')?.textContent?.trim()).toBe('—');
 		unmount(component);
 	});
 

@@ -53,6 +53,8 @@ let mockReadContracts: Mock<
 >;
 let mockUserHistory: ReturnType<typeof vi.fn>;
 let mockTotalHistory: ReturnType<typeof vi.fn>;
+/** What the bribe token says of itself: its symbol, then its decimals */
+let bribeToken: [string, number];
 let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
@@ -122,6 +124,7 @@ describe('ClaimBribesPanel scan', () => {
 		// The account votes for the initiative: one it never voted for is not scanned
 		mockUserHistory = vi.fn(async () => whole([{ epoch: 1, initiative: INITIATIVE, ...VOTES }]));
 		mockTotalHistory = vi.fn(async () => whole([{ epoch: 1, ...VOTES }]));
+		bribeToken = ['TKN', 18];
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
@@ -132,11 +135,18 @@ describe('ClaimBribesPanel scan', () => {
 			}),
 			getClient: () => undefined,
 			// The initiative's own list holds every total the history names:
-			// the scan asks, in a batch of its own, before a claim names one
-			readContracts: async (config: unknown, batch: { contracts: { functionName: string }[] }) =>
-				batch.contracts.every((c) => c.functionName === 'totalLQTYAllocatedByEpoch')
-					? succeeded(batch.contracts.map(() => [1n, 0n]))
-					: succeeded(await mockReadContracts(config, batch))
+			// the scan asks, in a batch of its own, before a claim names one,
+			// and the token what it is
+			readContracts: async (config: unknown, batch: { contracts: { functionName: string }[] }) => {
+				const asked = batch.contracts[0]?.functionName;
+				return succeeded(
+					asked === 'totalLQTYAllocatedByEpoch'
+						? batch.contracts.map(() => [1n, 0n])
+						: asked === 'symbol'
+							? bribeToken
+							: await mockReadContracts(config, batch)
+				);
+			}
 		}));
 
 		wallet = createReactiveWallet(ACCOUNT);
@@ -402,6 +412,31 @@ describe('ClaimBribesPanel scan', () => {
 				.click();
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(2));
 			expect(mockUserHistory.mock.calls.length).toBe(scans);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Read as 18 decimals, 5 USDC was "<0.0001"; and its name was known only
+	// after a visit to the vote page
+	it(
+		'shows what is owed of a token in its own decimals, under its own name',
+		async () => {
+			bribeToken = ['USDC', 6];
+			stateObject.initiatives = [
+				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
+			];
+			owe(INITIATIVE);
+			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
+				contracts.map((_, i) =>
+					i % 2 === 0 ? false : [0n, i === contracts.length - 1 ? 10_000_000n : 0n, 0n]
+				)
+			);
+			const { target } = await mountPanel();
+			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
+
+			const owed = target.querySelector('.bribe-item .token-amount')!;
+			expect(owed.querySelector('.amount')?.textContent?.trim()).toBe('5.0000');
+			expect(owed.textContent).toContain('USDC');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

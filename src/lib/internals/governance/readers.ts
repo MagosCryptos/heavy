@@ -5,7 +5,6 @@
 // showing.
 
 import { readContracts } from '#lib/web3state/index.js';
-import { erc20Abi } from 'viem';
 import { graphQuery } from '#lib/internals/graphql/client.js';
 import {
 	GOVERNANCE_GLOBAL_DATA,
@@ -31,6 +30,7 @@ import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { fetchApiInitiatives, fetchLatestCompletedEpoch } from './api.js';
+import { readBribeToken } from './bribes.js';
 import { EPOCH_DURATION, initiativeStatusFromNumber } from '#lib/internals/protocol/rules.js';
 
 // The votes of an allocation as its source sends them: decimal strings, and an
@@ -294,77 +294,34 @@ export async function readInitiativeVoteTotals(
 }
 
 /**
- * What each bribe initiative has on offer for the epoch, and its token's
- * symbol ('Unknown' when that can't be read). An initiative whose bribe
- * couldn't be read is left out.
+ * What each bribe initiative has on offer for the epoch, and the token it is
+ * in beside BOLD. An initiative whose bribe couldn't be read is left out.
  */
 export async function readCurrentEpochBribes(
 	bribeInitiatives: Initiative[],
 	epoch: bigint
 ): Promise<Record<Address, InitiativeBribe>> {
-	// Get bribe amounts
-	const bribeResults = await readContracts(wagmiConfig, {
-		contracts: bribeInitiatives.map(({ address }) => ({
-			abi: BribeInitiative,
-			address,
-			functionName: 'bribeByEpoch',
-			args: [epoch]
-		})),
-		allowFailure: true
-	});
-
-	// Get token symbols
-	const tokenSymbolContracts = bribeInitiatives
-		.filter((i) => i.bribeToken)
-		.map(({ bribeToken }) => ({
-			abi: erc20Abi,
-			address: bribeToken!,
-			functionName: 'symbol' as const
-		}));
-
-	const symbolResults =
-		tokenSymbolContracts.length > 0
-			? await readContracts(wagmiConfig, {
-					contracts: tokenSymbolContracts,
-					allowFailure: true
-				})
-			: [];
-
-	// Build symbol map
-	const symbolMap: Record<string, string> = {};
-	let symbolIndex = 0;
-	for (const initiative of bribeInitiatives) {
-		if (initiative.bribeToken) {
-			const result = symbolResults[symbolIndex];
-			if (result?.status === 'success') {
-				symbolMap[initiative.bribeToken.toLowerCase()] = result.result as string;
-			}
-			symbolIndex++;
-		}
-	}
+	const [results, tokens] = await Promise.all([
+		readContracts(wagmiConfig, {
+			contracts: bribeInitiatives.map(({ address }) => ({
+				abi: BribeInitiative,
+				address,
+				functionName: 'bribeByEpoch' as const,
+				args: [epoch] as const
+			})),
+			allowFailure: true
+		}),
+		Promise.all(bribeInitiatives.map(({ bribeToken }) => readBribeToken(bribeToken)))
+	]);
 
 	const bribes: Record<Address, InitiativeBribe> = {};
-
-	for (let i = 0; i < bribeInitiatives.length; i++) {
-		const initiative = bribeInitiatives[i]!;
-		const result = bribeResults[i];
-
-		if (result?.status === 'success' && result.result) {
-			const data = result.result as unknown as [bigint, bigint, bigint];
-			const [remainingBold, remainingBribeToken] = data;
-
-			bribes[initiative.address] = {
-				address: initiative.address,
-				boldAmount: remainingBold,
-				tokenAmount: remainingBribeToken,
-				tokenAddress: initiative.bribeToken,
-				tokenSymbol: initiative.bribeToken
-					? (symbolMap[initiative.bribeToken.toLowerCase()] ?? 'Unknown')
-					: undefined
-			};
-		}
+	for (const [index, { address }] of bribeInitiatives.entries()) {
+		const bribe = results[index]?.result;
+		const token = tokens[index];
+		if (!bribe || !token) continue;
+		const [boldAmount, tokenAmount] = bribe;
+		bribes[address] = { address, boldAmount, tokenAmount, ...token };
 	}
-
 	return bribes;
 }
 

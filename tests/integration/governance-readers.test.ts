@@ -506,7 +506,7 @@ describe('governance readers', () => {
 			});
 		});
 
-		it('readCurrentEpochBribes does not ask for symbols when no bribe has a token', async () => {
+		it('readCurrentEpochBribes asks no token when no bribe has one', async () => {
 			mockReadContracts.mockResolvedValueOnce([{ status: 'success', result: [1n, 2n, 3n] }]);
 			const readers = await import('#lib/internals/governance/readers.js');
 

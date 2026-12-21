@@ -125,7 +125,7 @@
 						{/if}
 						{#if bribe.tokenAmount > 0n}
 							<span class="token-amount">
-								<Amount value={bribe.tokenAmount} decimals={4} />
+								<Amount value={bribe.tokenAmount} units={bribe.tokenDecimals} decimals={4} />
 								<TokenLabel symbol={bribe.tokenSymbol} address={bribe.tokenAddress} />
 							</span>
 						{/if}

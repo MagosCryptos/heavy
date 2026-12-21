@@ -27,7 +27,6 @@ async function scan(
 		initiatives,
 		epoch,
 		epochStart,
-		tokenSymbolOf: (initiative) => governance.initiativeBribes[initiative]?.tokenSymbol,
 		signal
 	});
 	if (found === null) throw signal.reason;

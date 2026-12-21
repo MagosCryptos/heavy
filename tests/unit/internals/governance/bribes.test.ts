@@ -308,9 +308,15 @@ describe('scanClaimableBribes', () => {
 		)
 	});
 
+	/** Two that take bribes, and the account voted for each */
+	const both = [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')];
+	const votesOnBoth = () => votes({ [INITIATIVE_A]: [[1, 100n]], [INITIATIVE_B]: [[1, 100n]] });
+
 	// What readContracts answers for each epoch asked, by epoch
 	let bribeAt: (initiative: Address, epoch: bigint) => [bigint, bigint, bigint];
 	let claimedAt: (epoch: bigint) => boolean;
+	// What a token answers of itself, by the call; nothing for one it lacks
+	let tokenSays: (token: Address) => { symbol?: string; decimals?: number };
 	// What the initiative's own list holds for an epoch: the votes and their offset
 	let totalAt: (initiative: Address, epoch: bigint) => [bigint, bigint];
 
@@ -324,6 +330,7 @@ describe('scanClaimableBribes', () => {
 		bribeAt = () => [1000n, 2000n, 0n];
 		claimedAt = () => false;
 		totalAt = () => [400n, 0n];
+		tokenSays = () => ({ symbol: 'TKN', decimals: 18 });
 		readContracts
 			.mockReset()
 			.mockImplementation(
@@ -338,7 +345,9 @@ describe('scanClaimableBribes', () => {
 							? claimedAt(c.args[1]!)
 							: c.functionName === 'totalLQTYAllocatedByEpoch'
 								? totalAt(c.address, c.args[0]!)
-								: bribeAt(c.address, c.args[0]!)
+								: c.functionName === 'symbol' || c.functionName === 'decimals'
+									? tokenSays(c.address)[c.functionName]
+									: bribeAt(c.address, c.args[0]!)
 					)
 			);
 		readUserHistory = vi.fn(async () => votes({ [INITIATIVE_A]: [[1, 100n]] }));
@@ -354,10 +363,16 @@ describe('scanClaimableBribes', () => {
 			epochStart: EPOCH_START,
 			readUserHistory,
 			readTotalHistory,
-			tokenSymbolOf: () => 'TKN',
 			signal: controller.signal,
 			...overrides
 		});
+
+	/** The epochs the scan called `functionName` for, in turn */
+	const asked = (functionName: string) =>
+		readContracts.mock.calls
+			.flatMap(([, { contracts }]) => contracts as Array<{ functionName: string; args: bigint[] }>)
+			.filter((c) => c.functionName === functionName)
+			.map((c) => c.args.at(-1));
 
 	it('lists what can be claimed from each completed epoch', async () => {
 		const found = await scan();
@@ -369,8 +384,9 @@ describe('scanClaimableBribes', () => {
 				epoch,
 				boldAmount: 250n,
 				tokenAmount: 500n,
-				tokenSymbol: 'TKN',
 				tokenAddress: TOKEN,
+				tokenSymbol: 'TKN',
+				tokenDecimals: 18,
 				prevLQTYAllocationEpoch: 1n,
 				prevTotalLQTYAllocationEpoch: 1n
 			}))
@@ -380,15 +396,8 @@ describe('scanClaimableBribes', () => {
 	it('reads the window’s epochs, and no others', async () => {
 		await scan({ epoch: 4n });
 
-		const { contracts } = readContracts.mock.calls[0]![1];
-		expect(contracts.map((c: { args: bigint[] }) => c.args.at(-1))).toEqual([
-			1n,
-			1n,
-			2n,
-			2n,
-			3n,
-			3n
-		]);
+		expect(asked('claimedBribeAtEpoch')).toEqual([1n, 2n, 3n]);
+		expect(asked('bribeByEpoch')).toEqual([1n, 2n, 3n]);
 	});
 
 	it('skips an epoch already claimed', async () => {
@@ -435,13 +444,7 @@ describe('scanClaimableBribes', () => {
 		it('asks the contract once for each total named', async () => {
 			await scan({ epoch: 6n });
 
-			const asked = readContracts.mock.calls
-				.flatMap(
-					([, { contracts }]) => contracts as Array<{ functionName: string; args: bigint[] }>
-				)
-				.filter((c) => c.functionName === 'totalLQTYAllocatedByEpoch')
-				.map((c) => c.args[0]);
-			expect(asked).toEqual([1n, 3n, 5n]);
+			expect(asked('totalLQTYAllocatedByEpoch')).toEqual([1n, 3n, 5n]);
 		});
 
 		it('is none, and there is no claim, where the contract holds no total at all', async () => {
@@ -596,19 +599,26 @@ describe('scanClaimableBribes', () => {
 		]);
 	});
 
-	it('reports the token symbol of the initiative’s bribe, where it is known', async () => {
+	// Its name was the vote page's to read, so a visit straight to the claims
+	// showed "Unknown token", and its decimals nobody's: 5 USDC was "<0.0001"
+	it('reads what each initiative bribes in from the token', async () => {
+		const other: Address = '0xCCccCCccCCccCCccCCccCCccCCccCCccCCccCCcC';
+		readUserHistory.mockResolvedValue(votesOnBoth());
+		tokenSays = (token) => (token === other ? {} : { symbol: 'USDC', decimals: 6 });
+
 		const found = await scan({
-			tokenSymbolOf: (address) => (address === INITIATIVE_A ? 'ABC' : undefined)
+			epoch: 2n,
+			initiatives: [
+				initiative(INITIATIVE_A, 'Alpha', TOKEN),
+				initiative(INITIATIVE_B, 'Beta', other)
+			]
 		});
 
-		expect(found!.claimable[0]!.tokenSymbol).toBe('ABC');
-		const without = await scan({ tokenSymbolOf: () => undefined });
-		expect(without!.claimable[0]!.tokenSymbol).toBeUndefined();
+		expect(found!.claimable).toMatchObject([
+			{ tokenAddress: TOKEN, tokenSymbol: 'USDC', tokenDecimals: 6 },
+			{ tokenAddress: other, tokenSymbol: undefined, tokenDecimals: null }
+		]);
 	});
-
-	/** Two that take bribes, and the account voted for each */
-	const both = [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')];
-	const votesOnBoth = () => votes({ [INITIATIVE_A]: [[1, 100n]], [INITIATIVE_B]: [[1, 100n]] });
 
 	describe('when it is aborted', () => {
 		beforeEach(() => {
@@ -626,14 +636,14 @@ describe('scanClaimableBribes', () => {
 			expect(readContracts).not.toHaveBeenCalled();
 		});
 
-		it('stops after the initiatives’ total histories, before the multicall', async () => {
+		it('stops after the initiatives’ total histories, before their bribes', async () => {
 			readTotalHistory.mockImplementation(async () => {
 				controller.abort();
 				return totals([[1, 400n]]);
 			});
 
 			expect(await scan()).toBe(null);
-			expect(readContracts).not.toHaveBeenCalled();
+			expect(asked('bribeByEpoch')).toEqual([]);
 		});
 
 		it('stops after the multicall, before the next initiative', async () => {
