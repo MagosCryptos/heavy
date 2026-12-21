@@ -69,6 +69,7 @@ const MAY_IMPORT: Record<string, string[]> = {
 		'internals/abi',
 		'internals/governance',
 		'internals/legacy',
+		'internals/leverage',
 		'internals/protocol',
 		'internals/sbold',
 		'internals/troves',

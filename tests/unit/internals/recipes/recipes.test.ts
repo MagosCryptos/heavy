@@ -714,6 +714,7 @@ describe('Transaction Flow Steps', () => {
 						...loan,
 						recipeId: 'closeLeverage',
 						flashLoanAmount: 1n,
+						boldAmount: 1n,
 						minCollateralAmount: 1n
 					}),
 				'loan/close/',

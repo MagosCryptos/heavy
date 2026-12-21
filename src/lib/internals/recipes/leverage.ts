@@ -13,6 +13,7 @@ import {
 	NOT_ZAPPER_RECEIVER_CLOSE_MESSAGE,
 	NOT_ZAPPER_RECEIVER_LEVERAGE_MESSAGE
 } from '#lib/internals/troves/troveData.js';
+import { assertQuoteStands } from '#lib/internals/leverage/quotes.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineRecipe } from './defineRecipe.js';
 import type {
@@ -87,6 +88,11 @@ export async function getOpenLeverageSteps(
 async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<WalletAnswer> {
 	const isEthBranch = isWethBranch(request.branchId);
 	const zapper = getLeverageZapper(request.branchId);
+
+	await assertQuoteStands(
+		{ sells: false, collateral: request.flashLoanAmount, bold: request.boldAmount },
+		request.branchId
+	);
 
 	// Get hints for the interest rate position
 	const { upperHint, lowerHint } = await getOpenTroveHints(
@@ -195,6 +201,11 @@ async function executeLeverUp(request: LeverUpRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
+	await assertQuoteStands(
+		{ sells: false, collateral: request.flashLoanAmount, bold: request.boldAmount },
+		request.branchId
+	);
+
 	const params = {
 		troveId: troveIdBn,
 		flashLoanAmount: request.flashLoanAmount,
@@ -216,6 +227,11 @@ async function executeLeverUp(request: LeverUpRequest): Promise<WalletAnswer> {
 async function executeLeverDown(request: LeverDownRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
+
+	await assertQuoteStands(
+		{ sells: true, collateral: request.flashLoanAmount, bold: request.minBoldAmount },
+		request.branchId
+	);
 
 	const params = {
 		troveId: troveIdBn,
@@ -279,6 +295,11 @@ export async function getCloseLeverageSteps(
 async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
+
+	await assertQuoteStands(
+		{ sells: true, collateral: request.flashLoanAmount, bold: request.boldAmount },
+		request.branchId
+	);
 
 	return writeContract({
 		...zapper,

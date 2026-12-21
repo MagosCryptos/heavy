@@ -17,6 +17,9 @@ const WAD = 10n ** 18n;
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What the exchange says now of a swap quoted before: the BOLD that buys the
+// collateral, and the BOLD that selling it returns
+let boldNow: bigint;
 
 const leverUp: UpdateLeverageRequest = {
 	recipeId: 'updateLeverage',
@@ -45,6 +48,7 @@ const close: CloseLeverageRequest = {
 	branchId: 0,
 	troveId: TROVE_ID,
 	flashLoanAmount: 3n * WAD,
+	boldAmount: 5700n * WAD,
 	minCollateralAmount: 7n * WAD
 };
 
@@ -61,8 +65,10 @@ describe('Update and close leverage flows', () => {
 				const zapper = branch === '0' ? 'LeverageWETHZapper' : 'LeverageLSTZapper';
 				return [contractAddress(zapper, Number(branch)), contractAddress(zapper, Number(branch))];
 			}
+			if (functionName === 'quoteExactOutput' || functionName === 'quoteExactInput') return boldNow;
 			throw new Error(`unexpected read: ${functionName}`);
 		});
+		boldNow = 5000n * WAD;
 		mockWriteContract = vi.fn().mockResolvedValue(TX_HASH);
 
 		vi.doMock('@wagmi/core', () => ({
@@ -129,6 +135,7 @@ describe('Update and close leverage flows', () => {
 	});
 
 	it('levers down selling the flash-loaned collateral for at least the quoted BOLD', async () => {
+		boldNow = 1901n * WAD;
 		const { steps, call } = await run({ ...leverDown, branchId: 1 });
 
 		expect(steps).toEqual(['leverDownTrove']);
@@ -140,6 +147,7 @@ describe('Update and close leverage flows', () => {
 	});
 
 	it('closes from collateral with the flash loan and the collateral floor', async () => {
+		boldNow = 5703n * WAD;
 		const { steps, call } = await run(close);
 
 		expect(steps).toEqual(['closeLeveragedTrove']);
@@ -150,6 +158,28 @@ describe('Update and close leverage flows', () => {
 		});
 		expect(call.args).toEqual([42n, 3n * WAD, 7n * WAD]);
 	});
+
+	// The simulation stops a swap the price moved against. One it moved in
+	// favour of (a review left open, a tab left hidden) passes, with a bound
+	// that much looser than the 0.05% it was quoted with
+	it.each([
+		['lever up', leverUp, 'quoteExactOutput', [2n * WAD, false], 4970n],
+		['lever down', leverDown, 'quoteExactInput', [WAD, true], 1910n],
+		['close', close, 'quoteExactInput', [3n * WAD, true], 5730n]
+	] as const)(
+		'asks the wallet for no %s whose quote the exchange has moved on from',
+		async (_, request, functionName, swap, now) => {
+			boldNow = now * WAD;
+
+			await expect(run(request)).rejects.toMatchObject({ name: 'Web3TermsMovedError' });
+
+			expect(mockReadContract).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({ functionName, args: [...swap, contractAddress('CollToken', 0)] })
+			);
+			expect(mockWriteContract).not.toHaveBeenCalled();
+		}
+	);
 
 	// Each sends the flash loan and the swap's floor or BOLD as quoted
 	it('binds every lever and close step to its quote', async () => {

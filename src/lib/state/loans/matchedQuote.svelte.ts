@@ -10,8 +10,10 @@ import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 
 // The quote is padded by 0.05% slippage, which a moving pool uses up in
-// minutes; a stale one fails its simulation at submit. It is read again once
-// a block, the most often the pools can move.
+// minutes. It is read again once a block, the most often the pools can move,
+// and as its step is sent the exchange is asked once more: one the price has
+// moved against reverts in the simulation, and one it has moved in favour of
+// is refused there (`assertQuoteStands`).
 
 /** Create during component initialisation */
 export class MatchedQuote<Inputs extends object, Quote extends object> {
@@ -20,8 +22,8 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 	/**
 	 * The quote for the form as it stands, with the inputs it was taken for; null
 	 * while there is none: not taken yet, taken for inputs that have since changed,
-	 * not wanted, or for a flash loan Balancer can't make. Until then the page
-	 * shows an estimate.
+	 * not wanted, or not confirmed by the latest reload, which failed. Until then
+	 * the page shows an estimate.
 	 */
 	readonly current: (Quote & Inputs) | null;
 	/** The exchange can't fill a swap this size */
@@ -31,7 +33,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 	 * holds, the most it can lend; null otherwise
 	 */
 	readonly flashLoanLimit: bigint | null;
-	/** The swap couldn't be quoted, for any other reason, and there is no earlier quote to show */
+	/** The swap couldn't be quoted, for any other reason */
 	readonly unavailable: boolean;
 
 	constructor(options: {
@@ -49,6 +51,10 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			forgetUnshown: true,
 			// Nor once a step built from it reverted: it is dropped at once
 			droppedBy: 'quotes',
+			// It is what the form sends, so one a reload couldn't confirm goes:
+			// the exchange can't fill it, Balancer can't lend it, or neither
+			// could be asked
+			dropOnFailure: true,
 			// The quote for what the form says, carrying what it was taken for
 			read: async (inputs: Inputs) => ({ ...(await options.take(inputs)), ...inputs }),
 			of: () => {
@@ -60,9 +66,6 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		this.current = $derived.by(() => {
 			const quote = this.#value.current;
 			if (!quote) return null;
-			// A reload found that Balancer can no longer lend this flash loan: the
-			// quote kept from before can't be sent either
-			if (this.#value.error instanceof FlashLoanTooLargeError) return null;
 			const inputs = options.inputs();
 			const matches = (Object.keys(inputs) as (keyof Inputs)[]).every((key) =>
 				Object.is(quote[key], inputs[key])
@@ -74,10 +77,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 			this.#value.error instanceof FlashLoanTooLargeError ? this.#value.error.available : null
 		);
 		this.unavailable = $derived(
-			this.#value.error !== null &&
-				this.#value.current === null &&
-				!this.noLiquidity &&
-				this.flashLoanLimit === null
+			this.#value.error !== null && !this.noLiquidity && this.flashLoanLimit === null
 		);
 	}
 

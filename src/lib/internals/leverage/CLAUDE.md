@@ -6,4 +6,6 @@ A quote is the pool's price, not the oracle's, and outside Safety Mode no contra
 
 A leveraged loan holds no BOLD, so it is left by selling collateral through the same exchange, and the two directions draw on different depth. So an open and a lever up are quoted with what selling the collateral they buy would return now (`quoteSaleBack`, 0 where the exchange can't fill it; carried by the forms' quotes as `saleBack`), judged the same way (`judgeWayBack`): the pages show the figure and warn from 5% (`WayBackNotice`). It is a warning, and holds nothing back.
 
+What a swap is sent with is a bound (the BOLD a purchase spends, the least a sale may return), 0.05% off the quote. A form shows no quote its latest reload didn't confirm (`MatchedQuote`), but a review can be left open on one, so each leverage step asks the exchange once more as it is sent (`assertQuoteStands`): the simulation refuses a swap the price moved against, and that one refuses a swap the price has moved over 0.5% in favour of, whose bound no longer protects it from whoever orders the block.
+
 A price impact is null, shown as a dash, where the pool quotes nothing for a thousandth of the swap: there is no small trade's rate to compare with, and that is a pool with nothing left to pay, not an impact of 0%.

@@ -268,18 +268,28 @@ describe('MatchedQuote', () => {
 			expect(quote.current).toEqual({ bold: 10_100n, amount: 1n, leverage: 2 });
 		});
 
-		it('keeps the quote it has when the reload fails', async () => {
-			const quote = create();
-			await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
-			take.mockRejectedValueOnce(new Error('rpc down'));
+		// It was kept, and could be sent for as long as the reloads went on
+		// failing: beside "Not enough liquidity", or with nothing said at all
+		it.each([
+			['the exchange can’t fill it any more', new InsufficientLiquidityError(), 'noLiquidity'],
+			['it could not be asked', new Error('rpc down'), 'unavailable']
+		] as const)(
+			'sets the quote it has aside when a reload finds that %s, until one lands',
+			async (_, failure, says) => {
+				const quote = create();
+				await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
+				take.mockRejectedValueOnce(failure);
 
-			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+				expect(take).toHaveBeenCalledTimes(2);
+				expect(quote.current).toBe(null);
+				expect(quote[says]).toBe(true);
 
-			expect(take).toHaveBeenCalledTimes(2);
-			expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
-			// There is a quote to go on with, so the swap is not unavailable
-			expect(quote.unavailable).toBe(false);
-		});
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+				expect(quote.current).toEqual({ bold: 10_000n, amount: 1n, leverage: 2 });
+				expect(quote[says]).toBe(false);
+			}
+		);
 
 		// A step built from the quote reverted in its simulation: the modal offers
 		// Start again, and the form behind it must not hand over the same terms

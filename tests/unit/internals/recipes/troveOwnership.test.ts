@@ -226,6 +226,7 @@ describe('trove ownership', () => {
 						...base,
 						recipeId: 'closeLeverage',
 						flashLoanAmount: 10n ** 18n,
+						boldAmount: 2000n * 10n ** 18n,
 						minCollateralAmount: 0n
 					});
 				}

@@ -847,6 +847,8 @@ describe('close loan tab', () => {
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					recipeId: 'closeLeverage',
 					flashLoanAmount: 5n * WAD,
+					// What its step asks the exchange about once more
+					boldAmount: applySlippage(10_080n * WAD, 0.0005, true),
 					minCollateralAmount: 4n * WAD
 				});
 			},

@@ -70,6 +70,10 @@ function answer(call: Call): unknown {
 			return call.args?.[0];
 		case 'balanceOf':
 			return 10n ** 30n;
+		// The exchange still fills the swaps below as they were quoted
+		case 'quoteExactInput':
+		case 'quoteExactOutput':
+			return 2000n * WAD;
 		default:
 			return 0n;
 	}
@@ -221,6 +225,7 @@ const CASES: Record<BranchRequest['recipeId'], Case[]> = {
 				...loan,
 				recipeId: 'closeLeverage',
 				flashLoanAmount: WAD,
+				boldAmount: 2000n * WAD,
 				minCollateralAmount: WAD
 			},
 			eth: ['LeverageWETHZapper.closeTroveFromCollateral'],
@@ -229,12 +234,12 @@ const CASES: Record<BranchRequest['recipeId'], Case[]> = {
 	],
 	updateLeverage: [
 		{
-			request: { ...lever, direction: 'up', boldAmount: WAD, maxUpfrontFee: WAD },
+			request: { ...lever, direction: 'up', boldAmount: 2000n * WAD, maxUpfrontFee: WAD },
 			eth: ['LeverageWETHZapper.leverUpTrove'],
 			lst: ['LeverageLSTZapper.leverUpTrove']
 		},
 		{
-			request: { ...lever, direction: 'down', minBoldAmount: WAD },
+			request: { ...lever, direction: 'down', minBoldAmount: 2000n * WAD },
 			eth: ['LeverageWETHZapper.leverDownTrove'],
 			lst: ['LeverageLSTZapper.leverDownTrove']
 		}

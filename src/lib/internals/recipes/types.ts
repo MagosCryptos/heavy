@@ -177,6 +177,7 @@ export interface CloseLeverageRequest extends BaseTxRequest {
 	branchId: BranchId;
 	troveId: string;
 	flashLoanAmount: bigint; // Amount to flash loan for repayment
+	boldAmount: bigint; // The BOLD selling it was quoted at: the debt, slippage included
 	minCollateralAmount: bigint; // Min collateral to receive after close
 }
 

@@ -270,10 +270,11 @@ const OPTIONS: Record<string, ModelOptions> = {
 	debounce: { debounce: true },
 	keepWhileLoading: { keepWhileLoading: true },
 	'every Infinity, invalidatedBy': { every: Infinity, tagged: true },
-	'every Infinity, invalidatedBy, forgetUnshown': {
+	'every Infinity, invalidatedBy, forgetUnshown, droppedBy': {
 		every: Infinity,
 		tagged: true,
-		forgetUnshown: true
+		forgetUnshown: true,
+		droppedBy: true
 	},
 	'every Infinity, freshFor 5 blocks, invalidatedBy': {
 		every: Infinity,
@@ -290,7 +291,12 @@ const OPTIONS: Record<string, ModelOptions> = {
 		debounce: true,
 		keepWhileLoading: true
 	},
-	'forgetUnshown, debounce, droppedBy': { forgetUnshown: true, debounce: true, droppedBy: true }
+	'forgetUnshown, debounce, droppedBy, dropOnFailure': {
+		forgetUnshown: true,
+		debounce: true,
+		droppedBy: true,
+		dropOnFailure: true
+	}
 };
 
 // More standings than this and the exploration was cut short

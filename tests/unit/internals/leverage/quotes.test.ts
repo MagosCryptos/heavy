@@ -40,10 +40,12 @@ const {
 	calculateLeverageParams,
 	quoteLeverageChange,
 	quoteSaleBack,
+	assertQuoteStands,
 	calculatePriceImpact,
 	InsufficientLiquidityError
 } = await import('#lib/internals/leverage/quotes.js');
 const { FlashLoanTooLargeError } = await import('#lib/internals/leverage/flashLoans.js');
+const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
 type Call = { functionName: string; args: [bigint, boolean, string] };
 
@@ -212,6 +214,60 @@ describe('leverage quotes', () => {
 			readContract.mockRejectedValue(down);
 
 			await expect(quoteSaleBack(2n * E18, 2)).rejects.toBe(down);
+		});
+	});
+
+	// A quote allows 0.05%: every bit the price has moved in the loan's favour
+	// since is added to that, for whoever orders the block to take
+	describe('assertQuoteStands', () => {
+		// 2 collateral at 3,000 BOLD, as quoted: the bound a purchase or a sale names
+		const bought = { sells: false, collateral: 2n * E18, bold: 6003n * E18 };
+		const sold = { sells: true, collateral: 2n * E18, bold: 5997n * E18 };
+		const priceNow = (price: bigint) =>
+			quoteAt((amount, collToBold) => (collToBold ? amount * price : amount / price));
+
+		it('asks the exchange for the same swap again', async () => {
+			priceNow(3000n);
+
+			await assertQuoteStands(bought, 1);
+			await assertQuoteStands(sold, 1);
+
+			expect(calls()).toEqual([
+				{ functionName: 'quoteExactOutput', args: [2n * E18, false, COLL_TOKEN] },
+				{ functionName: 'quoteExactInput', args: [2n * E18, true, COLL_TOKEN] }
+			]);
+		});
+
+		it('lets through a quote the price has moved a little on from, either way', async () => {
+			priceNow(2987n); // 0.43% cheaper to buy
+			await expect(assertQuoteStands(bought, 1)).resolves.toBeUndefined();
+			priceNow(3013n); // 0.43% more for the sale
+			await expect(assertQuoteStands(sold, 1)).resolves.toBeUndefined();
+
+			// Against the loan the simulation of the send says so, and by how much
+			// is no matter
+			priceNow(3300n);
+			await expect(assertQuoteStands(bought, 1)).resolves.toBeUndefined();
+			priceNow(2700n);
+			await expect(assertQuoteStands(sold, 1)).resolves.toBeUndefined();
+		});
+
+		it('refuses one the price has moved over 0.5% on from in the loan’s favour', async () => {
+			priceNow(2985n);
+			await expect(assertQuoteStands(bought, 1)).rejects.toBeInstanceOf(Web3TermsMovedError);
+			priceNow(3015n);
+			await expect(assertQuoteStands(sold, 1)).rejects.toThrow(
+				'The exchange’s price has moved over 0.5% in your favour since this swap was quoted'
+			);
+		});
+
+		it('leaves a swap the exchange can’t fill to the simulation, and fails where it could not be asked', async () => {
+			readContract.mockRejectedValue(revert());
+			await expect(assertQuoteStands(bought, 1)).resolves.toBeUndefined();
+
+			const down = new HttpRequestError({ url: 'https://rpc.example' });
+			readContract.mockRejectedValue(down);
+			await expect(assertQuoteStands(sold, 1)).rejects.toBe(down);
 		});
 	});
 

@@ -1,6 +1,6 @@
 // Quote system for leverage swaps using ExchangeHelpersV2
 
-import { readContract } from '#lib/web3state/index.js';
+import { readContract, Web3TermsMovedError } from '#lib/web3state/index.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
@@ -101,6 +101,42 @@ export async function quoteSaleBack(collateralAmount: bigint, branchId: BranchId
 	} catch (error) {
 		if (error instanceof InsufficientLiquidityError) return 0n;
 		throw error;
+	}
+}
+
+// How far the exchange's price may have moved in the loan's favour between a
+// quote and its sending, as a fraction: the bound the swap is sent with is then
+// at most that much looser than the 0.05% it was quoted with
+const QUOTE_DRIFT = 0.005;
+
+/**
+ * Refuse to send a swap once the exchange's price has moved well in the loan's
+ * favour since it was quoted, as while a review was left open or the tab was
+ * hidden. `bold` is the bound it is sent with: what a purchase spends, whatever
+ * the collateral costs by then, or the least a sale may return. What lies
+ * between it and the price is not the loan's: whoever orders the transactions
+ * of the block can take it. A price that moved against the loan needs no
+ * refusal here: the send's simulation reverts.
+ */
+export async function assertQuoteStands(
+	{ sells, collateral, bold }: { sells: boolean; collateral: bigint; bold: bigint },
+	branchId: BranchId
+): Promise<void> {
+	let now: bigint;
+	try {
+		now = sells
+			? await quoteExactInput(collateral, true, branchId)
+			: await quoteExactOutput(collateral, false, branchId);
+	} catch (error) {
+		// It can't be filled at all, which the simulation says as well
+		if (error instanceof InsufficientLiquidityError) return;
+		throw error;
+	}
+	const [more, less] = sells ? [now, bold] : [bold, now];
+	if (more > applySlippage(less, QUOTE_DRIFT, true)) {
+		throw new Web3TermsMovedError(
+			`The exchange’s price has moved over ${QUOTE_DRIFT * 100}% in your favour since this swap was quoted, so the limit it was quoted with would no longer protect it.`
+		);
 	}
 }
 

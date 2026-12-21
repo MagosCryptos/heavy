@@ -274,7 +274,7 @@ export class CloseLoanForm extends LoanTab {
 					'This loan cannot be closed from its collateral: at the exchange’s price now, repaying the debt would take more collateral than the loan holds. Repay with BOLD from your wallet instead.';
 				return null;
 			}
-			const { flashLoanAmount } = requote;
+			const { flashLoanAmount, boldAmount } = requote;
 			// The quote that is sent is judged as the one on screen was, by the
 			// acceptance already given: a pool that has moved since asks again
 			const sale = this.#saleOf(requote);
@@ -297,6 +297,7 @@ export class CloseLoanForm extends LoanTab {
 					branchId,
 					troveId,
 					flashLoanAmount,
+					boldAmount,
 					minCollateralAmount: latest.entireColl - flashLoanAmount
 				},
 				// A close can't be undone: what leaves and what comes back, once more

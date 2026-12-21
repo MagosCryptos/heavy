@@ -117,6 +117,7 @@ const requests = {
 		account,
 		...loan,
 		flashLoanAmount: amount,
+		boldAmount: amount,
 		minCollateralAmount: 0n
 	},
 	setBatchManager: {

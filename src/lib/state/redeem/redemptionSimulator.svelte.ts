@@ -16,11 +16,7 @@ import { Web3Value } from '#lib/web3state/index.js';
  */
 export class RedemptionSimulator {
 	readonly #value: Web3Value<RedemptionQuote>;
-	/**
-	 * The latest simulation, with the inputs it was taken for. Null while there
-	 * is none, and when the latest one failed: its fee and floors are the
-	 * redemption's slippage protection, so one a refresh couldn't confirm goes.
-	 */
+	/** The latest simulation, with the inputs it was taken for; null while there is none, and when the latest one failed */
 	readonly quote: RedemptionQuote | null;
 	readonly state: 'idle' | 'loading' | 'error';
 
@@ -29,8 +25,10 @@ export class RedemptionSimulator {
 			label: 'simulate the redemption',
 			debounce: true,
 			forgetUnshown: true,
-			// Its fee and floors are the redeem step's terms
+			// Its fee and floors are the redeem step's terms, the redemption's
+			// protection against slippage: one a reload couldn't confirm goes too
 			droppedBy: 'quotes',
+			dropOnFailure: true,
 			// The simulation, carrying what it was made for
 			read: async (amount: bigint, iterations: number) => ({
 				amount,
@@ -43,7 +41,7 @@ export class RedemptionSimulator {
 				return amount === 0n ? null : [amount, iterations];
 			}
 		});
-		this.quote = $derived(this.#value.error ? null : this.#value.current);
+		this.quote = $derived(this.#value.current);
 		this.state = $derived(this.#value.loading ? 'loading' : this.#value.error ? 'error' : 'idle');
 	}
 }

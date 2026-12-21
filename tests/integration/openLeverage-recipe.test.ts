@@ -13,6 +13,8 @@ const BATCH_RATE = 70000000000000000n;
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockFindFreeOwnerIndex: ReturnType<typeof vi.fn>;
+// The BOLD that buys the flash-loaned collateral now
+let boldNow: bigint;
 
 const baseRequest: OpenLeverageRequest = {
 	recipeId: 'openLeverage',
@@ -35,8 +37,10 @@ describe('Open Leverage Flow', () => {
 			if (functionName === 'getApproxHint') return [123n, 0n, 0n];
 			if (functionName === 'findInsertPosition') return [50n, 75n];
 			if (functionName === 'getLatestBatchData') return { annualInterestRate: BATCH_RATE };
+			if (functionName === 'quoteExactOutput') return boldNow;
 			throw new Error(`unexpected read: ${functionName}`);
 		});
+		boldNow = 4998n * 10n ** 18n;
 		mockWriteContract = vi.fn().mockResolvedValue(TX_HASH);
 		mockFindFreeOwnerIndex = vi.fn().mockResolvedValue(0);
 
@@ -88,6 +92,14 @@ describe('Open Leverage Flow', () => {
 			['approveColl', false],
 			['openLeveragedTrove', true]
 		]);
+	});
+
+	it('asks the wallet for no open whose quote the exchange has moved on from', async () => {
+		boldNow = 4970n * 10n ** 18n;
+
+		await expect(open(baseRequest)).rejects.toMatchObject({ name: 'Web3TermsMovedError' });
+
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 
 	it('approves exactly the collateral to the branch’s LST zapper, which pulls it', async () => {
