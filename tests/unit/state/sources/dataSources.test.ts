@@ -39,10 +39,10 @@ afterEach(() => {
 });
 
 describe('dataSources.verifyStoredRpc', () => {
-	it('checks the stored RPC against this chain', async () => {
+	it("checks the stored RPC against this chain, and the build's own RPC", async () => {
 		const dataSources = await loadDataSources(STORED);
 		await dataSources.verifyStoredRpc();
-		expect(checkStoredRpc).toHaveBeenCalledWith(STORED, 1);
+		expect(checkStoredRpc).toHaveBeenCalledWith(STORED, 1, 'https://ethereum-rpc.publicnode.com');
 	});
 
 	it('keeps an RPC that passes, and does not reload', async () => {

@@ -4,7 +4,7 @@ import {
 	checkStoredRpc,
 	checkSubgraphUrl,
 	dropRpcOverride,
-	MAX_STORED_RPC_HEAD_AGE_S,
+	MAX_STORED_RPC_LAG_S,
 	readRpcOverride,
 	readSubgraphOverride,
 	takeDroppedRpcReason,
@@ -305,16 +305,21 @@ describe('stored overrides on a shared gateway path', () => {
 });
 
 describe('checkStoredRpc', () => {
-	const NOW_MS = 1_800_000_000_000;
-	const NOW_S = NOW_MS / 1000;
+	const STORED = 'https://eth.drpc.org/';
+	const BUILD = 'https://ethereum-rpc.publicnode.com';
+	// The time of the block the build's own RPC has as its latest
+	const LATEST_S = 1_800_000_000;
+	const blockAt = (seconds: number) => ({ timestamp: `0x${seconds.toString(16)}` });
+	const blockBehind = (seconds: number) => blockAt(LATEST_S - seconds);
 	let fetchMock: ReturnType<typeof vi.fn>;
-	const serve = (chainId: string | undefined, block: unknown) =>
-		fetchMock.mockImplementation(async (_url: string, init: { body: string }) => {
+	/** What the stored RPC says of its chain and its latest block, beside the build's */
+	const serve = (chainId: string | undefined, block: unknown, builds: unknown = blockBehind(0)) =>
+		fetchMock.mockImplementation(async (url: string, init: { body: string }) => {
+			if (url === BUILD && builds === 'offline') throw new TypeError('offline');
 			const { method } = JSON.parse(init.body);
-			const result = method === 'eth_chainId' ? chainId : block;
+			const result = method === 'eth_chainId' ? chainId : url === BUILD ? builds : block;
 			return { ok: true, status: 200, json: async () => ({ jsonrpc: '2.0', id: 1, result }) };
 		});
-	const blockAged = (seconds: number) => ({ timestamp: `0x${(NOW_S - seconds).toString(16)}` });
 
 	beforeEach(() => {
 		fetchMock = vi.fn();
@@ -325,48 +330,78 @@ describe('checkStoredRpc', () => {
 		vi.unstubAllGlobals();
 	});
 
-	it('accepts an RPC for this chain whose latest block is fresh', async () => {
-		serve('0x1', blockAged(12));
-		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBeNull();
+	it("accepts an RPC for this chain whose latest block is about the build's own", async () => {
+		serve('0x1', blockBehind(12));
+		expect(await checkStoredRpc(STORED, 1, BUILD)).toBeNull();
 
-		const requests = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body));
-		expect(requests.map((r) => [r.method, r.params])).toEqual([
-			['eth_chainId', []],
-			['eth_getBlockByNumber', ['latest', false]]
+		const requests = fetchMock.mock.calls.map(([url, init]) => [url, JSON.parse(init.body)]);
+		expect(requests.map(([url, r]) => [url, r.method, r.params])).toEqual([
+			[STORED, 'eth_chainId', []],
+			[STORED, 'eth_getBlockByNumber', ['latest', false]],
+			[BUILD, 'eth_getBlockByNumber', ['latest', false]]
 		]);
 	});
 
 	// *.infura.io and *.g.alchemy.com serve Sepolia too, and the health check
 	// only asks for a block number
 	it('refuses an RPC for another chain', async () => {
-		serve('0xaa36a7', blockAged(12));
-		expect(await checkStoredRpc('https://sepolia.infura.io/', 1, NOW_MS)).toBe(
+		serve('0xaa36a7', blockBehind(12));
+		expect(await checkStoredRpc('https://sepolia.infura.io/', 1, BUILD)).toBe(
 			'It serves chain 11155111, not chain 1.'
 		);
 	});
 
-	it('refuses an RPC whose latest block is old, and accepts one just inside the limit', async () => {
-		serve('0x1', blockAged(3 * 3600));
-		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBe(
-			'Its latest block is 180 minutes old.'
+	it('refuses an RPC whose latest block is far behind, and accepts one just inside the limit', async () => {
+		serve('0x1', blockBehind(3 * 3600));
+		expect(await checkStoredRpc(STORED, 1, BUILD)).toBe(
+			'Its latest block is 180 minutes behind the chain.'
 		);
 
-		serve('0x1', blockAged(MAX_STORED_RPC_HEAD_AGE_S));
-		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBeNull();
-		serve('0x1', blockAged(MAX_STORED_RPC_HEAD_AGE_S + 1));
-		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).not.toBeNull();
+		serve('0x1', blockBehind(MAX_STORED_RPC_LAG_S));
+		expect(await checkStoredRpc(STORED, 1, BUILD)).toBeNull();
+		serve('0x1', blockBehind(MAX_STORED_RPC_LAG_S + 1));
+		expect(await checkStoredRpc(STORED, 1, BUILD)).not.toBeNull();
+	});
+
+	// Judged by the device's clock, one 45 minutes ahead had a healthy RPC
+	// removed at every load, with a false reason, and one behind let a frozen
+	// RPC pass
+	it.each([
+		['ahead', 45 * 60],
+		['behind', -45 * 60]
+	])("does not go by a device's clock that is 45 minutes %s", async (_which, seconds) => {
+		vi.useFakeTimers({ toFake: ['Date'], now: (LATEST_S + seconds) * 1000 });
+		try {
+			serve('0x1', blockBehind(6));
+			expect(await checkStoredRpc(STORED, 1, BUILD)).toBeNull();
+			serve('0x1', blockBehind(70 * 60));
+			expect(await checkStoredRpc(STORED, 1, BUILD)).toBe(
+				'Its latest block is 70 minutes behind the chain.'
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	// Nothing definite is known of it then
+	it.each([
+		['gives no block', null],
+		['does not answer', 'offline']
+	])("keeps an RPC the build's own can't be compared with: it %s", async (_name, builds) => {
+		serve('0x1', blockBehind(3 * 3600), builds);
+		expect(await checkStoredRpc(STORED, 1, BUILD)).toBeNull();
 	});
 
 	// The RPC-down banner is for these; a flaky connection must not erase the setting
 	it.each([
 		['does not answer', () => fetchMock.mockRejectedValue(new TypeError('offline'))],
 		['answers HTTP 503', () => fetchMock.mockResolvedValue({ ok: false, status: 503 })],
-		['gives no chain id', () => serve(undefined, blockAged(12))],
+		['gives no chain id', () => serve(undefined, blockBehind(12))],
 		['gives no block', () => serve('0x1', null)],
 		['gives a block without a timestamp', () => serve('0x1', {})]
 	])('leaves an RPC that %s to the RPC-down banner', async (_name, setUp) => {
 		setUp();
-		expect(await checkStoredRpc('https://eth.drpc.org/', 1, NOW_MS)).toBeNull();
+		expect(await checkStoredRpc(STORED, 1, BUILD)).toBeNull();
 	});
 });
 

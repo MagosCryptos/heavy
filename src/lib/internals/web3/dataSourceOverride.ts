@@ -176,21 +176,37 @@ export async function verifyRpc(url: string, chainId: number): Promise<string | 
 		: 'That RPC answers, but not the reads this app makes (eth_blockNumber and eth_call). Use another provider.';
 }
 
-/** How far behind the clock a stored RPC's latest block may be at boot (a frozen or lagging RPC shows old figures as current) */
-export const MAX_STORED_RPC_HEAD_AGE_S = 30 * 60;
+/** How far behind the build's RPC a stored one's latest block may be at boot (a frozen or lagging RPC shows old figures as current) */
+export const MAX_STORED_RPC_LAG_S = 30 * 60;
+
+/** The time of the latest block the RPC at `url` has, in seconds; null when it says none */
+async function latestBlockTime(url: string): Promise<number | null> {
+	const head = rpcResult(
+		await postJson(url, {
+			jsonrpc: '2.0',
+			id: 1,
+			method: 'eth_getBlockByNumber',
+			params: ['latest', false]
+		})
+	) as { timestamp?: unknown } | null | undefined;
+	const stamp = head?.timestamp;
+	return typeof stamp === 'string' && /^0x[0-9a-f]+$/i.test(stamp) ? Number(BigInt(stamp)) : null;
+}
 
 /**
  * Why a stored RPC should not be used, or null. Only definite evidence
- * counts: a chain id that isn't `chainId`, or a latest block older than
- * MAX_STORED_RPC_HEAD_AGE_S. An RPC that doesn't answer is left to the
- * RPC-down banner, since a flaky connection mustn't erase the setting. (A
- * saved RPC was checked when it was saved; this is for one that changed since,
- * or was written by another site on a shared origin.)
+ * counts: a chain id that isn't `chainId`, or a latest block more than
+ * MAX_STORED_RPC_LAG_S behind the one of the build's own RPC, at `buildUrl`
+ * (the device's clock, which can be wrong, is no evidence about the chain). An
+ * RPC that doesn't answer is left to the RPC-down banner, since a flaky
+ * connection mustn't erase the setting, and one is kept that the build's can't
+ * be compared with. (A saved RPC was checked when it was saved; this is for one
+ * that changed since, or was written by another site on a shared origin.)
  */
 export async function checkStoredRpc(
 	url: string,
 	chainId: number,
-	nowMs: number = Date.now()
+	buildUrl: string
 ): Promise<string | null> {
 	try {
 		const id = rpcResult(
@@ -199,19 +215,11 @@ export async function checkStoredRpc(
 		if (typeof id === 'string' && /^0x[0-9a-f]+$/i.test(id) && Number(BigInt(id)) !== chainId) {
 			return `It serves chain ${Number(BigInt(id))}, not chain ${chainId}.`;
 		}
-		const head = rpcResult(
-			await postJson(url, {
-				jsonrpc: '2.0',
-				id: 1,
-				method: 'eth_getBlockByNumber',
-				params: ['latest', false]
-			})
-		) as { timestamp?: unknown } | null | undefined;
-		const stamp = head?.timestamp;
-		if (typeof stamp !== 'string' || !/^0x[0-9a-f]+$/i.test(stamp)) return null;
-		const ageS = Math.floor(nowMs / 1000) - Number(BigInt(stamp));
-		return ageS > MAX_STORED_RPC_HEAD_AGE_S
-			? `Its latest block is ${Math.round(ageS / 60)} minutes old.`
+		const [stored, build] = await Promise.all([latestBlockTime(url), latestBlockTime(buildUrl)]);
+		if (stored === null || build === null) return null;
+		const lagS = build - stored;
+		return lagS > MAX_STORED_RPC_LAG_S
+			? `Its latest block is ${Math.round(lagS / 60)} minutes behind the chain.`
 			: null;
 	} catch {
 		return null;

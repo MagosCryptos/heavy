@@ -40,7 +40,7 @@ describe('RpcOverrideDroppedBanner', () => {
 
 	it('closes when dismissed', async () => {
 		const { target, component, unmount, flushSync } = await render(
-			'Its latest block is 180 minutes old.'
+			'Its latest block is 180 minutes behind the chain.'
 		);
 		target.querySelector<HTMLButtonElement>('button.dismiss')?.click();
 		flushSync();
