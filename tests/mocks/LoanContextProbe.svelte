@@ -8,3 +8,5 @@
 <span class="probe-default-tab">{String(ctx.defaultTab)}</span>
 <span class="probe-loan">{ctx.loan.id}</span>
 <span class="probe-mode">{ctx.mode}</span>
+<!-- What a person types stays in a page for as long as the page is mounted -->
+<input class="probe-typed" />

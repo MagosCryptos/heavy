@@ -348,7 +348,10 @@
 
 		<!-- Tab Content -->
 		<div class="tab-content" {...screen.isShutdown ? {} : tabPanel(panelId, screen.currentTab)}>
-			{@render children()}
+			<!-- What was typed for one loan is not another's -->
+			{#key screen.loanKey}
+				{@render children()}
+			{/key}
 		</div>
 	{/if}
 </Screen>

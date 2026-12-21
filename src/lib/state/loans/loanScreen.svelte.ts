@@ -119,16 +119,17 @@ export class LoanScreen implements LoanContext {
 		return this.#canLever.error !== null && this.leverable === null;
 	}
 
-	// Borrow or multiply view, as upstream's loan screen has: the choice made
-	// for this loan, else the subgraph's guess from how it was opened
-	readonly #modeKey = $derived(
+	/** Which loan is shown, whatever is read of it; null while none is loaded */
+	readonly loanKey = $derived(
 		this.trove ? `${this.trove.collateralIndex}:${this.trove.troveId}` : null
 	);
+	// Borrow or multiply view, as upstream's loan screen has: the choice made
+	// for this loan, else the subgraph's guess from how it was opened
 	readonly mode = $derived.by<LoanMode>(() => {
 		const trove = this.trove;
-		if (!trove || this.#modeKey === null) return 'borrow';
+		if (!trove || this.loanKey === null) return 'borrow';
 		return loanModeFor(
-			this.#chosenModes[this.#modeKey],
+			this.#chosenModes[this.loanKey],
 			readLoanMode(trove.collateralIndex, trove.troveId),
 			trove.mightBeLeveraged
 		);
@@ -248,9 +249,9 @@ export class LoanScreen implements LoanContext {
 	/** Show this loan as a BOLD loan or as a Multiply position, and remember it in this browser */
 	toggleMode() {
 		const trove = this.trove;
-		if (!trove || this.#modeKey === null) return;
+		if (!trove || this.loanKey === null) return;
 		const next: LoanMode = this.mode === 'multiply' ? 'borrow' : 'multiply';
-		this.#chosenModes[this.#modeKey] = next;
+		this.#chosenModes[this.loanKey] = next;
 		writeLoanMode(trove.collateralIndex, trove.troveId, next);
 	}
 

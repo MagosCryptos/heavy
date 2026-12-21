@@ -318,6 +318,26 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 		);
 	});
 
+	// A link that names no loan shows the account's first open one: another took
+	// its place (the wallet switched, a loan closed) under what was typed for it
+	it(
+		'starts the tab anew for another loan, and keeps it as the same one is read again',
+		async () => {
+			const { target, flushSync } = await mountHost('/loan/colldebt/');
+			const typed = () => target.querySelector<HTMLInputElement>('.probe-typed')!;
+			typed().value = '1000';
+
+			state.troves = [{ ...ethLoan, debt: 10_001n * WAD }, rethLoan];
+			flushSync();
+			expect(typed().value).toBe('1000');
+
+			state.troves = [rethLoan];
+			flushSync();
+			expect(typed().value).toBe('');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	describe('the tab /loan opens on', () => {
 		// A multiply position opens on Leverage, once the zapper is known to lever it
 		const multiply = (branchId: number, troveId: string) =>
