@@ -37,7 +37,11 @@ const wallet = vi.hoisted(() => ({
 const readDelegate = vi.hoisted(() => vi.fn());
 vi.mock('#lib/state/index.js', () => ({
 	wallet,
-	prices: { getPrice: () => 2000, getRawPrice: () => 2000n * 10n ** 18n },
+	prices: {
+		getPrice: () => 2000,
+		getRawPrice: () => 2000n * 10n ** 18n,
+		oracleFailed: () => false
+	},
 	safetyMode: { getBranchTotals: () => null },
 	protocolStats: { getDebtInFront: () => null },
 	delegates: { readDelegate },

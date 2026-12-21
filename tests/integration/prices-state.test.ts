@@ -60,6 +60,24 @@ function simulate(eth: Simulated, wsteth: Simulated = WSTETH_PRICE, reth: Simula
 	});
 }
 
+/**
+ * What a branch's feed answers when it is read rather than simulated: the
+ * source it goes by (its own oracle, unless said otherwise) and the last price
+ * it recorded
+ */
+function answerReads({
+	sources = [0, 0, 0],
+	lastGood = new Error('lastGoodPrice failed')
+}: { sources?: (number | Error)[]; lastGood?: bigint | Error } = {}) {
+	mockReadContract.mockImplementation(
+		async (_config, { address, functionName }: { address: string; functionName: string }) => {
+			const answer = functionName === 'priceSource' ? sources[Number(address[2])] : lastGood;
+			if (answer instanceof Error) throw answer;
+			return answer;
+		}
+	);
+}
+
 /** The calls a mock got for one branch's PriceFeed */
 function callsAt(mock: typeof mockSimulateContract, branchId: number) {
 	return mock.mock.calls.filter(([, { address }]) => address === `0x${branchId}PriceFeed`);
@@ -93,6 +111,7 @@ describe('prices', () => {
 		vi.clearAllMocks();
 		vi.useFakeTimers();
 		vi.resetModules();
+		answerReads();
 	});
 
 	afterEach(async () => {
@@ -142,14 +161,17 @@ describe('prices', () => {
 				})
 			);
 			expect(prices.prices.ETH).toBe(ETH_PRICE);
-			expect(mockReadContract).not.toHaveBeenCalled();
+			expect(mockReadContract).not.toHaveBeenCalledWith(
+				{},
+				expect.objectContaining({ functionName: 'lastGoodPrice' })
+			);
 		});
 
 		it('falls back to lastGoodPrice when the fetchPrice simulation fails', async () => {
 			const { prices } = await import('#lib/state/protocol/prices.svelte.js');
 
 			simulate(new Error('RPC rejected simulation'));
-			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+			answerReads({ lastGood: ETH_PRICE });
 
 			await watch(prices);
 
@@ -168,7 +190,7 @@ describe('prices', () => {
 			const { prices } = await import('#lib/state/protocol/prices.svelte.js');
 
 			simulate(new Error('RPC rejected simulation'));
-			mockReadContract.mockResolvedValueOnce(ETH_PRICE);
+			answerReads({ lastGood: ETH_PRICE });
 			await watch(prices);
 			// Stale, not failed: the fallback is a price
 			expect(prices.prices.ETH).toBe(ETH_PRICE);
@@ -196,6 +218,19 @@ describe('prices', () => {
 			expect(prices.symbolsWithOracleFailure).toEqual(['ETH']);
 		});
 
+		// Only a simulation finds a new failure: with none, the last one stands
+		it('keeps the flag while the price can only be read from storage', async () => {
+			simulate({ failed: ETH_PRICE });
+			const { prices } = await import('#lib/state/protocol/prices.svelte.js');
+			await watch(prices);
+
+			simulate(new Error('RPC rejected simulation'));
+			answerReads({ lastGood: ETH_PRICE });
+			await nextBlock();
+
+			expect(prices.symbolsWithOracleFailure).toEqual(['ETH']);
+		});
+
 		it('clears the flag once the oracle answers again', async () => {
 			simulate({ failed: ETH_PRICE });
 			const { prices } = await import('#lib/state/protocol/prices.svelte.js');
@@ -206,6 +241,53 @@ describe('prices', () => {
 
 			expect(prices.isStale('ETH')).toBe(false);
 			expect(prices.symbolsWithOracleFailure).toEqual([]);
+		});
+
+		// Once the branch has shut down for it, the feed answers its fallback
+		// for good and flags nothing (WETHPriceFeed.fetchPrice returns
+		// (lastGoodPrice, false)): ETH's was valued at it as at a live price
+		it.each([
+			['the last price it recorded', 2],
+			['ETH’s price at the token’s rate', 1]
+		])('knows an oracle that failed before by its feed going by %s', async (_, source) => {
+			simulate(ETH_PRICE, WSTETH_PRICE, RETH_PRICE);
+			answerReads({ sources: [0, source, 0] });
+			const { prices } = await import('#lib/state/protocol/prices.svelte.js');
+
+			await watch(prices);
+
+			expect(prices.getPrice('WSTETH')).toBe(4000);
+			expect(prices.oracleFailed('WSTETH')).toBe(true);
+			expect(prices.isStale('WSTETH')).toBe(true);
+			expect(prices.oracleFailed('ETH')).toBe(false);
+			expect(prices.isStale('ETH')).toBe(false);
+			expect(prices.symbolsWithOracleFailure).toEqual(['WSTETH']);
+		});
+
+		it('still knows it when the price is read from storage, and while a read of the source fails', async () => {
+			simulate(new Error('RPC rejected simulation'));
+			answerReads({ sources: [2, 0, 0], lastGood: ETH_PRICE });
+			const { prices } = await import('#lib/state/protocol/prices.svelte.js');
+			await watch(prices);
+			expect(prices.oracleFailed('ETH')).toBe(true);
+
+			simulate(ETH_PRICE);
+			answerReads({ sources: [new Error('rpc down'), 0, 0] });
+			await nextBlock();
+			expect(prices.oracleFailed('ETH')).toBe(true);
+			expect(prices.isStale('ETH')).toBe(true);
+		});
+
+		// Sepolia's test feeds have no such getter
+		it('takes a feed that says nothing of its source to go by its oracle', async () => {
+			simulate(ETH_PRICE);
+			answerReads({ sources: [new Error('priceSource reverted'), 0, 0] });
+			const { prices } = await import('#lib/state/protocol/prices.svelte.js');
+
+			await watch(prices);
+
+			expect(prices.oracleFailed('ETH')).toBe(false);
+			expect(prices.isStale('ETH')).toBe(false);
 		});
 
 		it('does not call a branch failed when its price could not be read at all', async () => {
@@ -239,7 +321,6 @@ describe('prices', () => {
 
 			// Both calls fail
 			simulate(new Error('Simulation reverted'));
-			mockReadContract.mockRejectedValueOnce(new Error('lastGoodPrice also failed'));
 
 			await nextBlock();
 
@@ -306,7 +387,6 @@ describe('prices', () => {
 
 			// A branch with neither a price nor a fallback is an error
 			simulate(new Error('Simulation reverted'));
-			mockReadContract.mockRejectedValueOnce(new Error('lastGoodPrice also failed'));
 			await watch(prices);
 			expect(prices.error).not.toBe(null);
 

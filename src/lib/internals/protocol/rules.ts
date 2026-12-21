@@ -184,7 +184,9 @@ export const SWAP_LOSS_SEVERE = (5n * DECIMAL_PRECISION) / 100n;
  * a sale returns falls short of it, or how far the BOLD a purchase pays goes
  * over it. Negative when the swap does better than the oracle. The pool's
  * price, its fees and what BOLD trades at all count. Null without a price or
- * an amount: there is nothing to judge against.
+ * an amount: there is nothing to judge against. Once the oracle has failed the
+ * price is the protocol's fallback, which the market may have left either way:
+ * the level is then unknown, whatever the loss against it.
  */
 export function judgeSwap(swap: {
 	/** Collateral sold for BOLD (a lever down, a close), or bought with it (an open, a lever up) */
@@ -194,7 +196,13 @@ export function judgeSwap(swap: {
 	bold: bigint;
 	/** The oracle's price, 1e18-scaled */
 	price: bigint;
-}): { oracleValue: bigint; loss: bigint; level: 'fair' | 'notable' | 'severe' } | null {
+	/** The oracle has failed: only a close can meet it, on the shut-down branch it leaves */
+	oracleFailed?: boolean;
+}): {
+	oracleValue: bigint;
+	loss: bigint;
+	level: 'fair' | 'notable' | 'severe' | 'unknown';
+} | null {
 	const oracleValue = (swap.collateral * swap.price) / DECIMAL_PRECISION;
 	if (oracleValue <= 0n) return null;
 	const givenUp = swap.sells ? oracleValue - swap.bold : swap.bold - oracleValue;
@@ -202,7 +210,13 @@ export function judgeSwap(swap: {
 	return {
 		oracleValue,
 		loss,
-		level: loss >= SWAP_LOSS_SEVERE ? 'severe' : loss >= SWAP_LOSS_NOTABLE ? 'notable' : 'fair'
+		level: swap.oracleFailed
+			? 'unknown'
+			: loss >= SWAP_LOSS_SEVERE
+				? 'severe'
+				: loss >= SWAP_LOSS_NOTABLE
+					? 'notable'
+					: 'fair'
 	};
 }
 

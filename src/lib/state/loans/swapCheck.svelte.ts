@@ -47,12 +47,18 @@ export function judgeWayBack(
 		: { collateral: quote.flashLoanAmount, bold: quote.saleBack, ...judgement };
 }
 
+/** The BOLD a judged swap moves for each of the collateral, to compare with the market's price */
+export function swapRate({ collateral, bold }: { collateral: bigint; bold: bigint }): bigint {
+	return (bold * 10n ** 18n) / collateral;
+}
+
 /** The quote on screen as a swap (`judgeSwap`'s terms), its price as the form holds it; null with no quote */
 type QuotedSwap = () => {
 	sells: boolean;
 	collateral: bigint;
 	bold: bigint;
 	price: bigint | null | undefined;
+	oracleFailed?: boolean;
 } | null;
 
 export class SwapCheck {
@@ -91,11 +97,14 @@ export class SwapCheck {
 
 	/**
 	 * Whether a swap so judged may be sent. One that could not be judged may
-	 * not: nothing else stands between it and the pool's price.
+	 * not: nothing else stands between it and the pool's price. One whose oracle
+	 * has failed will never be judged, and the loan it closes has no other way
+	 * out for who holds no BOLD: the user compares it with the market, and says so.
 	 */
 	allows(judged: { loss: bigint; level: string } | null): boolean {
 		if (judged === null) return false;
-		return judged.level !== 'severe' || this.#accepts(judged.loss);
+		const asks = judged.level === 'severe' || judged.level === 'unknown';
+		return !asks || this.#accepts(judged.loss);
 	}
 
 	#accepts(loss: bigint): boolean {

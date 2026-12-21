@@ -89,7 +89,12 @@ describe('shutdown redemption page', () => {
 		shutdownBranches = [{ branchId: 1, symbol: 'WSTETH' }];
 		boldBalance = 10_000n * WAD;
 		mockStartFlow = vi.fn().mockResolvedValue(true);
-		prices = { getRawPrice: () => PRICE, loading: false };
+		prices = {
+			getRawPrice: () => PRICE,
+			loading: false,
+			isStale: () => false,
+			oracleFailed: () => false
+		};
 		vi.doMock(
 			'#lib/state/index.js',
 			() =>
@@ -176,6 +181,53 @@ describe('shutdown redemption page', () => {
 			await vi.waitFor(() => expect(target.textContent).toContain('Redemption Summary'));
 			// 0.765 wstETH at $2000
 			expect(target.querySelector('.summary-usd')?.textContent?.trim()).toBe('$1530.00');
+			expect(target.textContent).toContain('Included 2% bonus');
+			expect(target.textContent).not.toContain('oracle has failed');
+			expect(target.textContent).not.toContain('last recorded');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// A branch whose oracle failed pays out at the last price the protocol
+	// recorded, for good. With that at $3,000 and ETH at $1,555 the page showed
+	// $1,020.00 and a 2% bonus for 1,000 BOLD, and paid ETH worth $529
+	it(
+		'claims no market value and no bonus once the branch’s oracle has failed',
+		async () => {
+			prices.oracleFailed = (symbol: string) => symbol === 'WSTETH';
+			prices.isStale = prices.oracleFailed;
+			const target = await mountPage();
+			const page = () => target.textContent!.replace(/\s+/g, ' ');
+			// Before anything is typed
+			await vi.waitFor(() =>
+				expect(page()).toContain(
+					"The wstETH oracle has failed, so this branch pays out at the protocol's fallback price of $ 2,000.00 and not at the market's. If wstETH trades more than 2% below that, the wstETH you receive is worth less than the BOLD you redeem."
+				)
+			);
+
+			setAmount(target, '1500');
+			await vi.waitFor(() => expect(page()).toContain('Redemption Summary'));
+			expect(target.querySelector('.summary-usd')).toBeNull();
+			expect(page()).toContain('Included 2% over the fallback price');
+			expect(page()).not.toContain('Included 2% bonus');
+			// What the branch pays is worked out at that price all the same
+			expect(page()).toContain('0.765000 wstETH');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'marks the dollar value of a price that could not be read just now',
+		async () => {
+			prices.isStale = (symbol: string) => symbol === 'WSTETH';
+			const target = await mountPage();
+			setAmount(target, '1500');
+
+			await vi.waitFor(() =>
+				expect(target.querySelector('.stale-price')?.textContent?.trim()).toBe('last recorded')
+			);
+			expect(target.querySelector('.summary-usd')?.textContent?.trim()).toBe('$1530.00');
+			expect(target.textContent).not.toContain('oracle has failed');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -2,7 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { AmountInput } from '#lib/components/forms/index.js';
-	import { Amount } from '#lib/components/display/index.js';
+	import { Amount, StalePriceNote } from '#lib/components/display/index.js';
 	import { Button, Alert, Tabs, tabPanel } from '#lib/components/ui/index.js';
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
@@ -56,6 +56,9 @@
 	const submit = new Web3FlowSubmit();
 
 	const usdPrice = $derived(Number(formatEther(urgent.price)));
+	// The branch then pays out at the protocol's fallback price for good, and
+	// nothing here says what the collateral trades at
+	const oracleFailed = $derived(activeBranch !== null && prices.oracleFailed(activeBranch.symbol));
 
 	// --- Display values
 	const actualBoldDisplay = $derived(Number(formatEther(urgent.selection.actualBoldToRedeem)));
@@ -96,6 +99,16 @@
 			{/if}
 
 			<div class="branch-panel" {...branchTabs.length > 1 ? tabPanel(panelId, activeTab) : {}}>
+				{#if oracleFailed && urgent.price > 0n}
+					<Alert variant="warning" title="Compare with the market first">
+						The {displaySymbol} oracle has failed, so this branch pays out at the protocol's fallback
+						price of <Amount value={urgent.price} prefix="$" decimals={2} /> and not at the market's.
+						If
+						{displaySymbol} trades more than 2% below that, the {payoutSymbol} you receive is worth less
+						than the BOLD you redeem.
+					</Alert>
+				{/if}
+
 				<AmountInput
 					bind:value={urgent.input.text}
 					symbol="BOLD"
@@ -152,12 +165,17 @@
 							<span class="summary-value">
 								<Amount value={collateralDisplay} decimals={6} />
 								{payoutSymbol}
-								<span class="summary-usd">${(collateralDisplay * usdPrice).toFixed(2)}</span>
+								{#if activeBranch && !oracleFailed}
+									<span class="summary-usd">${(collateralDisplay * usdPrice).toFixed(2)}</span>
+									<StalePriceNote symbol={activeBranch.symbol} />
+								{/if}
 							</span>
 						</div>
 
 						<div class="summary-row">
-							<span class="summary-label">Included 2% bonus</span>
+							<span class="summary-label">
+								{oracleFailed ? 'Included 2% over the fallback price' : 'Included 2% bonus'}
+							</span>
 							<span class="summary-value">
 								<Amount value={bonusDisplay} decimals={6} />
 								{payoutSymbol}

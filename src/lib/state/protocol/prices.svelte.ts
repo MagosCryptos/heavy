@@ -1,5 +1,5 @@
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { zeroAddress } from 'viem';
+import { parseAbi, zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
 import { Web3Value, readContract, simulateRead } from '#lib/web3state/index.js';
@@ -11,16 +11,27 @@ interface PriceReading {
 	price: bigint | undefined;
 	/** Whether it came from the oracle (fresh), the fallback (stale), or neither */
 	status: 'fresh' | 'stale' | 'failed';
-	/** This read reported a new oracle failure (until one reports none) */
+	/** The branch's oracle has failed: this read found it, or the feed had given up on it before */
 	oracleFailed: boolean;
 }
 
+// The generated ABI of a price feed leaves this getter out, and Sepolia's test
+// feeds don't have it: the call fails there
+const PRICE_SOURCE = parseAbi(['function priceSource() view returns (uint8)']);
+/** IMainnetPriceFeed.PriceSource.primary: the feed goes by its own oracle */
+const PRIMARY = 0;
+
 /**
- * Read a branch's price by simulating PriceFeed.fetchPrice, which computes
- * the live oracle price even on shutdown branches, where the lastGoodPrice
- * storage slot stays frozen at its shutdown-time value. fetchPrice is
- * state-mutating, so it must run as an eth_call simulation; the zero address
- * lets it run without a connected wallet.
+ * Read a branch's price by simulating PriceFeed.fetchPrice, which computes the
+ * live oracle price on a branch shut down for its collateral ratio too, where
+ * the lastGoodPrice storage slot stays as the last transaction left it.
+ * fetchPrice is state-mutating, so it must run as an eth_call simulation; the
+ * zero address lets it run without a connected wallet.
+ *
+ * It flags an oracle failure only in the call that finds it. Once a branch has
+ * been shut down for one, the feed goes by a fallback for good (the last price
+ * it recorded, or for a staked ETH whose own oracle failed the lower of that
+ * and ETH's price at the token's rate) and flags nothing: priceSource says so.
  *
  * Never throws: it falls back to lastGoodPrice, then to the reading before.
  */
@@ -30,6 +41,15 @@ export async function readPrice(
 ): Promise<PriceReading> {
 	const symbol = BRANCHES[branchId]!.symbol;
 	const PriceFeed = getBranchContract(branchId, 'PriceFeed');
+	const knownFailed = previous?.oracleFailed ?? false;
+	const gaveUp = readContract(wagmiConfig, {
+		address: PriceFeed.address,
+		abi: PRICE_SOURCE,
+		functionName: 'priceSource'
+	}).then(
+		(source) => source !== PRIMARY,
+		() => knownFailed
+	);
 
 	try {
 		const { result } = await simulateRead(wagmiConfig, {
@@ -38,15 +58,13 @@ export async function readPrice(
 			account: zeroAddress
 		});
 		// fetchPrice returns (price, newOracleFailureDetected)
-		const [price, oracleFailure] = result as unknown as [bigint, boolean];
+		const [price, justFailed] = result as unknown as [bigint, boolean];
+		const oracleFailed = justFailed || (await gaveUp);
 
-		// After a failure the price is lastGoodPrice, not the oracle's
-		return {
-			price,
-			status: oracleFailure ? 'stale' : 'fresh',
-			oracleFailed: oracleFailure
-		};
+		// After a failure the price is the feed's fallback, not the oracle's
+		return { price, status: oracleFailed ? 'stale' : 'fresh', oracleFailed };
 	} catch (e) {
+		const oracleFailed = (await gaveUp) || knownFailed;
 		// lastGoodPrice never reverts, but can be stale on shutdown branches
 		try {
 			const price = await readContract(wagmiConfig, {
@@ -54,19 +72,11 @@ export async function readPrice(
 				functionName: 'lastGoodPrice'
 			});
 
-			return {
-				price: price as bigint,
-				status: 'stale',
-				oracleFailed: previous?.oracleFailed ?? false
-			};
+			return { price: price as bigint, status: 'stale', oracleFailed };
 		} catch (fallbackError) {
 			console.warn(`Could not fetch price for ${symbol}, keeping previous value`);
 			// Don't clear the price on error, keep the old value
-			return {
-				price: previous?.price,
-				status: 'failed',
-				oracleFailed: previous?.oracleFailed ?? false
-			};
+			return { price: previous?.price, status: 'failed', oracleFailed };
 		}
 	}
 }
@@ -106,27 +116,6 @@ class Prices {
 		return this.#bySymbol((reading) => reading?.price);
 	}
 
-	/**
-	 * Prices that aren't the oracle's current one: the lastGoodPrice
-	 * fallback, or a previous price kept when no read worked. They looked the
-	 * same as a fresh price.
-	 */
-	get stale(): Record<CollateralSymbol, boolean> {
-		return this.#bySymbol((reading) => reading !== null && reading.status !== 'fresh');
-	}
-
-	/**
-	 * Branches whose latest fetchPrice reported a new oracle failure. That call
-	 * shuts the branch down and returns (lastGoodPrice, true), but a simulation
-	 * can't persist the shutdown: until a transaction that accepts the flag
-	 * lands, the branch isn't shut down (shutdownTime is 0), its price is a
-	 * frozen one, and every BorrowerOperations write that fetches it reverts
-	 * with NewOracleFailureDetected.
-	 */
-	get oracleFailed(): Record<CollateralSymbol, boolean> {
-		return this.#bySymbol((reading) => reading?.oracleFailed ?? false);
-	}
-
 	get loading(): boolean {
 		return this.#readings.some((reading) => reading.loading);
 	}
@@ -145,11 +134,9 @@ class Prices {
 		);
 	}
 
-	/** The branches with a detected oracle failure, in branch order */
+	/** The branches whose oracle has failed, in branch order */
 	get symbolsWithOracleFailure(): CollateralSymbol[] {
-		return BRANCHES.map((branch) => branch.symbol).filter(
-			(symbol) => this.#reading(symbol)?.oracleFailed ?? false
-		);
+		return BRANCHES.map((branch) => branch.symbol).filter((symbol) => this.oracleFailed(symbol));
 	}
 
 	/**
@@ -178,10 +165,25 @@ class Prices {
 		return price !== undefined ? Number(price) / 1e18 : undefined;
 	}
 
-	/** Whether the symbol's price isn't the oracle's current one */
+	/**
+	 * Whether the symbol's price isn't the oracle's current one: the feed's
+	 * fallback, or a previous price kept when no read worked
+	 */
 	isStale(symbol: CollateralSymbol): boolean {
 		const reading = this.#reading(symbol);
 		return reading !== null && reading.status !== 'fresh';
+	}
+
+	/**
+	 * Whether the symbol's oracle has failed. The price is then the protocol's
+	 * fallback: what the protocol goes by, wherever the market is. The call that
+	 * finds a failure shuts the branch down, but a simulation can't persist that:
+	 * until a transaction that accepts the flag lands the branch isn't shut down
+	 * (shutdownTime is 0), and every BorrowerOperations write that fetches the
+	 * price reverts with NewOracleFailureDetected.
+	 */
+	oracleFailed(symbol: CollateralSymbol): boolean {
+		return this.#reading(symbol)?.oracleFailed ?? false;
 	}
 
 	/**

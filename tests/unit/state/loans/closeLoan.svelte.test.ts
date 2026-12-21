@@ -19,7 +19,11 @@ const latest = vi.hoisted(() => ({
 	entireColl: 10n * 10n ** 18n
 }));
 // The oracle's price as the prices object holds it; undefined when it has none
-const price = vi.hoisted(() => ({ wei: (2000n * 10n ** 18n) as bigint | undefined }));
+const price = vi.hoisted(() => ({
+	wei: (2000n * 10n ** 18n) as bigint | undefined,
+	/** The collaterals whose oracle has failed */
+	failed: [] as string[]
+}));
 const branch = vi.hoisted(() => ({ shutDown: false }));
 const freshBoldBalance = vi.hoisted(() => vi.fn());
 const quoteCloseFromCollateral = vi.hoisted(() => vi.fn());
@@ -28,7 +32,11 @@ vi.mock('#lib/state/index.js', () => ({
 	// The BOLD the wallet holds as the page reads it, and as the chain says
 	// when the close is prepared
 	wallet: { boldBalance: 50_000n * 10n ** 18n, freshBoldBalance: freshBoldBalance },
-	prices: { getPrice: () => 2000, getRawPrice: () => price.wei },
+	prices: {
+		getPrice: () => 2000,
+		getRawPrice: () => price.wei,
+		oracleFailed: (symbol: string) => price.failed.includes(symbol)
+	},
 	shutdown: { isBranchShutdown: () => branch.shutDown },
 	safetyMode: { getBranchTotals: () => null }
 }));
@@ -52,6 +60,7 @@ beforeEach(() => {
 	freshBoldBalance.mockReset();
 	quoteCloseFromCollateral.mockReset();
 	price.wei = 2000n * WAD;
+	price.failed = [];
 	branch.shutDown = false;
 });
 
@@ -289,6 +298,26 @@ describe('CloseLoanForm', () => {
 				quoteCloseFromCollateral.mockResolvedValue(selling(6n * WAD));
 				expect(await form.prepare(ACCOUNT)).toBeNull();
 				expect(form.closeError).toContain('The exchange now takes more collateral for the debt');
+			});
+
+			// The price is then the protocol's fallback, for good: a leveraged loan
+			// must still have a way out, on terms the user has compared themselves
+			it('asks the user to compare the sale with the market once the oracle has failed', async () => {
+				price.failed = [scope.loan.collateralSymbol];
+				const form = await closeFromCollateral((505n * WAD) / 100n);
+				expect(form.swap.judged?.level).toBe('unknown');
+				expect(form.canClose).toBe(false);
+				expect(await form.prepare(ACCOUNT)).toBeNull();
+
+				form.swap.accept(true);
+				expect(form.canClose).toBe(true);
+				const closing = await form.prepare(ACCOUNT);
+				// 10,010 BOLD for 5.05 ETH, and no word of the oracle's price
+				expect(closing?.review).toContainEqual({
+					label: 'Sold at (at least)',
+					value: '1,982.18 BOLD for each ETH'
+				});
+				expect(closing?.review.map((row) => row.label)).not.toContain('Swap vs oracle price');
 			});
 
 			it('does not close from collateral without the oracle’s price to judge the sale by', async () => {

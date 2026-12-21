@@ -13,7 +13,13 @@ const PRICE = 2000n * E18;
 
 // The quote on screen, set by the test: 1 of the collateral, sold for `bold`
 const quote = $state({
-	swap: null as { sells: boolean; collateral: bigint; bold: bigint; price: bigint | null } | null
+	swap: null as {
+		sells: boolean;
+		collateral: bigint;
+		bold: bigint;
+		price: bigint | null;
+		oracleFailed?: boolean;
+	} | null
 });
 
 function create() {
@@ -120,6 +126,22 @@ describe('SwapCheck', () => {
 		check.accept(false);
 		expect(check.accepted).toBe(false);
 		expect(check.allowsSubmit).toBe(false);
+	});
+
+	it('lets a swap whose oracle has failed be sent only once it is accepted, however fair it looks', () => {
+		const check = create();
+		quote.swap = {
+			sells: true,
+			collateral: E18,
+			bold: 2100n * E18,
+			price: PRICE,
+			oracleFailed: true
+		};
+		flushSync();
+		expect(check.allowsSubmit).toBe(false);
+
+		check.accept(true);
+		expect(check.allowsSubmit).toBe(true);
 	});
 
 	it('keeps an acceptance for about the loss it was given for, and asks again for a worse one', () => {

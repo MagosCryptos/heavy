@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { standInFlowContext } from '../../mocks/flowContext.js';
-import type { Loan } from '#lib/types/index.js';
+import type { CollateralSymbol, Loan } from '#lib/types/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { LoanView } from '#lib/state/loans/loanView.js';
@@ -76,6 +76,8 @@ let boldBalance: bigint;
 // whether it is shut down
 let branchTotals: BranchTotals | null;
 let isShutdown: boolean;
+// Whether the oracle of the loan's collateral has failed, for good
+let oracleFailed: boolean;
 let cleanup: (() => void) | null = null;
 
 // Mounting a route page pulls the whole form tree.
@@ -129,6 +131,7 @@ describe('close loan tab', () => {
 		boldBalance = 50_000n * WAD;
 		branchTotals = null;
 		isShutdown = false;
+		oracleFailed = false;
 		mockGetLatestTroveData = vi.fn().mockResolvedValue(latestTroveData);
 		mockQuoteExactOutput = vi.fn().mockResolvedValue(5n * WAD);
 
@@ -147,7 +150,12 @@ describe('close loan tab', () => {
 						},
 						freshBoldBalance: async () => boldBalance
 					},
-					prices: { getPrice: () => 2000, getRawPrice: () => 2000n * WAD },
+					prices: {
+						getPrice: () => 2000,
+						getRawPrice: () => 2000n * WAD,
+						isStale: (symbol: CollateralSymbol) => symbol === 'WSTETH' && oracleFailed,
+						oracleFailed: (symbol: CollateralSymbol) => symbol === 'WSTETH' && oracleFailed
+					},
 					troves: { refreshLive: vi.fn() },
 					// The loan is on branch 1: another branch's totals say nothing about it
 					safetyMode: {
@@ -714,6 +722,33 @@ describe('close loan tab', () => {
 					label: 'Swap vs oracle price',
 					value: '16.46% worse'
 				});
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		// $2,000 is then the last price the protocol recorded, and the market may
+		// be anywhere: nothing on the page is a comparison with it
+		it(
+			'gives the price of the sale to compare with the market once the oracle has failed',
+			async () => {
+				isShutdown = true;
+				oracleFailed = true;
+				const target = await mountPage(makeTrove(), { mode: 'multiply' });
+				await confirm(target);
+
+				await vi.waitFor(() => expect(breakdown(target, 'Collateral Sold')).toBe('5.0000 WSTETH'));
+				const page = target.textContent!.replace(/\s+/g, ' ');
+				expect(page).toContain(
+					'The WSTETH oracle has failed, so there is no current price to check this sale against. It sells 5.0000 WSTETH for at least 10,025.01 BOLD: 2,005.00 BOLD for each.'
+				);
+				expect(page).not.toContain('Oracle Price');
+				expect(target.querySelector('.close-summary .stale-price')?.textContent?.trim()).toBe(
+					'last recorded'
+				);
+				expect(closeButton(target).disabled).toBe(true);
+
+				checkbox(target, /compared this sale with the market/).click();
+				await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
 			},
 			MOUNT_TEST_TIMEOUT
 		);

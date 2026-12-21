@@ -55,6 +55,22 @@ describe('judgeSwap', () => {
 		expect(sold(0n)).toBe('severe');
 	});
 
+	// The price is then the last one the protocol recorded: 3,000 with ETH at
+	// 1,555 calls a sale at the market 48% worse, and 1,000 calls any sale fair
+	it('says nothing of how fair a swap is once the oracle has failed', () => {
+		const at = (price: bigint) =>
+			judgeSwap({
+				sells: true,
+				collateral: E18,
+				bold: 1555n * E18,
+				price,
+				oracleFailed: true
+			})?.level;
+
+		expect(at(3000n * E18)).toBe('unknown');
+		expect(at(1000n * E18)).toBe('unknown');
+	});
+
 	it('judges nothing without a price or an amount', () => {
 		expect(judgeSwap({ sells: true, collateral: E18, bold: E18, price: 0n })).toBeNull();
 		expect(judgeSwap({ sells: true, collateral: 0n, bold: E18, price: PRICE })).toBeNull();

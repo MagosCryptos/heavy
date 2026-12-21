@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { Amount, SwapAgainstOracle, TokenAmount } from '#lib/components/display/index.js';
+	import {
+		Amount,
+		StalePriceNote,
+		SwapAgainstOracle,
+		TokenAmount
+	} from '#lib/components/display/index.js';
 	import { SwapLossNotice } from '#lib/components/forms/index.js';
 	import { Button, Checkbox, Alert } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
@@ -10,6 +15,7 @@
 	import { getFlowContext } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { CloseLoanForm } from '#lib/state/loans/closeLoan.svelte.js';
+	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { toFloat } from '#lib/utils/decimal.js';
 	import { formatNumber } from '#lib/utils/format.js';
 
@@ -50,6 +56,7 @@
 				{#if form.collateralToReceiveValue !== null}
 					<span class="summary-secondary">
 						~$<Amount value={form.collateralToReceiveValue} decimals={0} />
+						<StalePriceNote symbol={form.loan.collateralSymbol as CollateralSymbol} />
 					</span>
 				{/if}
 				{#if form.repayFromCollateral}
@@ -79,7 +86,8 @@
 		</div>
 
 		{#if form.swap.judged}
-			<!-- What repaying from the collateral sells, and how that sale stands against the oracle -->
+			<!-- What repaying from the collateral sells, and how that sale stands against the oracle
+			     (SwapLossNotice says it once the oracle has failed) -->
 			<div class="breakdown">
 				<h4 class="breakdown-title">Sale That Repays It</h4>
 				<div class="breakdown-item">
@@ -92,18 +100,20 @@
 						/>
 					</span>
 				</div>
-				<div class="breakdown-item">
-					<span>Its Value at the Oracle Price</span>
-					<span><Amount value={form.swap.judged.oracleValue} prefix="$" decimals={2} /></span>
-				</div>
-				<div class="breakdown-item">
-					<span
-						title="What the sale gives up against the collateral's value at the oracle price: the pool's price, its fees and what BOLD trades at all count"
-					>
-						Swap vs Oracle Price
-					</span>
-					<span><SwapAgainstOracle loss={form.swap.judged.loss} /></span>
-				</div>
+				{#if form.swap.judged.level !== 'unknown'}
+					<div class="breakdown-item">
+						<span>Its Value at the Oracle Price</span>
+						<span><Amount value={form.swap.judged.oracleValue} prefix="$" decimals={2} /></span>
+					</div>
+					<div class="breakdown-item">
+						<span
+							title="What the sale gives up against the collateral's value at the oracle price: the pool's price, its fees and what BOLD trades at all count"
+						>
+							Swap vs Oracle Price
+						</span>
+						<span><SwapAgainstOracle loss={form.swap.judged.loss} /></span>
+					</div>
+				{/if}
 			</div>
 		{/if}
 	</div>

@@ -3,8 +3,8 @@
 	import type { CollateralSymbol } from '#lib/types/index.js';
 
 	// Says so under a figure that depends on a collateral's price when that
-	// price isn't the oracle's current one: the lastGoodPrice fallback, or a
-	// price kept after a failed read (prices.stale). Nothing for a fresh one.
+	// price isn't the oracle's current one: the protocol's fallback, or a
+	// price kept after a failed read (prices.isStale). Nothing for a fresh one.
 	let { symbol }: { symbol: CollateralSymbol } = $props();
 </script>
 
