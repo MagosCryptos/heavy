@@ -18,7 +18,8 @@
 		Alert,
 		Button,
 		CopiedNotice,
-		LoadingSpinner
+		LoadingSpinner,
+		RetryButton
 	} from '#lib/components/ui/index.js';
 	import { Amount, RiskBadge, StalePriceNote, TokenAmount } from '#lib/components/display/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
@@ -102,16 +103,16 @@
 			<p>Connect your wallet to manage your loan.</p>
 			<ConnectWalletButton size="md" />
 		</div>
-	{:else if !screen.trove && (troves.loading || screen.lookupPending)}
-		<div class="loan-state">
-			<LoadingSpinner size="lg" />
-			<span>Loading your loan…</span>
-		</div>
 	{:else if !screen.trove && troves.error}
 		<!-- A failed subgraph query isn't "no loan" -->
 		<div class="loan-state">
 			<p>Your loans couldn't be loaded.</p>
-			<Button variant="primary" onclick={() => screen.retryTroves()}>Retry</Button>
+			<RetryButton retrying={troves.reading} onclick={() => screen.retryTroves()} />
+		</div>
+	{:else if !screen.trove && (troves.reading || screen.lookupPending)}
+		<div class="loan-state">
+			<LoadingSpinner size="lg" />
+			<span>Loading your loan…</span>
 		</div>
 	{:else if !screen.trove && troves.source === 'chain'}
 		<div class="loan-state">

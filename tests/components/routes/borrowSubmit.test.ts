@@ -152,7 +152,7 @@ describe('borrow form: typed amounts to calldata', () => {
 					shutdown: { isBranchShutdown: () => isShutdown },
 					safetyMode: { getBranchTotals: () => branchTotals },
 					protocolStats: {
-						bracketsLoading: false,
+						bracketsReading: false,
 						bracketsError: null,
 						getDebtInFront: () => null,
 						getAverageInterestRate: () => null,

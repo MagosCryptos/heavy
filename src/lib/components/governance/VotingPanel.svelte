@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { governance, wallet } from '#lib/state/index.js';
-	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { Button, Alert, LoadingSpinner, RetryButton } from '#lib/components/ui/index.js';
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { Amount } from '#lib/components/display/index.js';
 	import {
@@ -117,7 +117,7 @@
 	{:else if governance.initiativesError && governance.initiatives.length === 0}
 		<Alert variant="error" title="Couldn’t load the initiatives">
 			<p>Every source failed. Try again in a moment.</p>
-			<Button variant="secondary" size="sm" onclick={retryInitiatives}>Retry</Button>
+			<RetryButton retrying={governance.initiativesReading} onclick={retryInitiatives} />
 		</Alert>
 	{:else}
 		<!-- A failed refresh leaves the last list in place -->
@@ -125,7 +125,7 @@
 			<div class="stale-alert">
 				<Alert variant="warning" title="Couldn’t refresh the initiatives">
 					<p>The list is from the last time it loaded and may be out of date.</p>
-					<Button variant="secondary" size="sm" onclick={retryInitiatives}>Retry</Button>
+					<RetryButton retrying={governance.initiativesReading} onclick={retryInitiatives} />
 				</Alert>
 			</div>
 		{/if}

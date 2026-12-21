@@ -152,12 +152,31 @@ describe('stake claim page', () => {
 			proxyEth = 0n;
 			await landFlow(startFlow.mock.calls[0]);
 
-			// The button is disabled while the reload runs, so wait for the figures
 			await vi.waitFor(() =>
 				expect(rewardShown(target, 'LUSD Rewards')).toMatch(/^0(\.0+)? LUSD$/)
 			);
 			expect(rewardShown(target, 'ETH Rewards')).toMatch(/^0(\.0+)? ETH$/);
 			expect(claimButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// It was off for the length of each read, once a block, under the pointer
+	it(
+		'leaves the claim on while the rewards are read again',
+		async () => {
+			const target = await mountPage();
+			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
+			const { readContracts } = await import('@wagmi/core');
+			vi.mocked(readContracts).mockClear();
+			vi.mocked(readContracts).mockReturnValue(new Promise(() => {}));
+
+			const { invalidate } = await import('#lib/web3state/index.js');
+			void invalidate();
+			await vi.waitFor(() => expect(readContracts).toHaveBeenCalled());
+			(await import('svelte')).flushSync();
+
+			expect(claimButton(target).disabled).toBe(false);
 		},
 		MOUNT_TEST_TIMEOUT
 	);

@@ -3,7 +3,14 @@
 	import { resolve } from '$app/paths';
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { PositionCard, Amount, StatCard, StalePriceNote } from '#lib/components/display/index.js';
-	import { Alert, Button, Icon, TokenIcon, LoadingSpinner } from '#lib/components/ui/index.js';
+	import {
+		Alert,
+		Button,
+		Icon,
+		LoadingSpinner,
+		RetryButton,
+		TokenIcon
+	} from '#lib/components/ui/index.js';
 	import { RedemptionShieldedBanner } from '#lib/components/banners/index.js';
 	import { ChainListedLoans } from '#lib/components/loans/index.js';
 	import {
@@ -222,7 +229,7 @@
 					<Alert variant="error" title="Couldn't load your positions">
 						Your {positionsError} couldn't be loaded, so this list may be incomplete.
 					</Alert>
-					<Button variant="secondary" size="sm" onclick={retryPositions}>Retry</Button>
+					<RetryButton retrying={troves.reading} onclick={retryPositions} />
 				</div>
 			{/if}
 			<ChainListedLoans />
@@ -405,7 +412,7 @@
 								<Amount value={sboldApi?.weeklyApr ?? null} units={16} decimals={1} suffix="%" />
 							</td>
 							<td>
-								{#if sbold.totalBold === null && sbold.statsLoading}
+								{#if sbold.statsLoading}
 									<LoadingSpinner size="sm" />
 								{:else}
 									{formatTvl(sbold.totalBold)}

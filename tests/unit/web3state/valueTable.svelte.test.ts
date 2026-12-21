@@ -105,7 +105,7 @@ function realValue(options: ModelOptions) {
 		async apply(event: Event) {
 			switch (event) {
 				case 'show':
-					leave = show(() => [value.current, value.loading, value.error]);
+					leave = show(() => [value.current, value.loading, value.reading, value.error]);
 					break;
 				case 'leave':
 					leave?.();
@@ -159,6 +159,7 @@ function realValue(options: ModelOptions) {
 			return {
 				current: value.current,
 				loading: value.loading,
+				reading: value.reading,
 				error: value.error !== null,
 				updatedAt: value.updatedAt !== null,
 				chainId: value.chainId !== null,
@@ -176,7 +177,7 @@ function realValue(options: ModelOptions) {
 }
 
 const says = (seen: Seen) =>
-	`current ${seen.current === null ? 'none' : `of read ${seen.current}`}, ${seen.loading ? 'loading' : 'not loading'}, ${seen.error ? 'error' : 'no error'}, ${seen.updatedAt ? 'dated' : 'undated'}, ${seen.chainId ? 'says its chain' : 'says no chain'}, ${seen.reads} read${seen.reads === 1 ? '' : 's'} begun`;
+	`current ${seen.current === null ? 'none' : `of read ${seen.current}`}, ${seen.loading ? 'loading' : 'not loading'}, ${seen.reading ? 'being read' : 'not being read'}, ${seen.error ? 'error' : 'no error'}, ${seen.updatedAt ? 'dated' : 'undated'}, ${seen.chainId ? 'says its chain' : 'says no chain'}, ${seen.reads} read${seen.reads === 1 ? '' : 's'} begun`;
 
 // Every cell of the table where the real value does something else: the
 // standing, the event, and the two answers

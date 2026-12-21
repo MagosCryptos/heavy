@@ -3,7 +3,7 @@
 	import { wallet } from '#lib/state/index.js';
 	import type { ClaimableBribe } from '#lib/state/governance/bribeScan.js';
 	import { valueOfWalletClaimableBribes } from '#lib/state/governance/walletClaimableBribes.svelte.js';
-	import { Button, Alert, LoadingSpinner } from '#lib/components/ui/index.js';
+	import { Button, Alert, LoadingSpinner, RetryButton } from '#lib/components/ui/index.js';
 	import { Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import { getFlowContext, type ClaimBribesRequest } from '#lib/state/transactions/index.js';
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
@@ -14,10 +14,6 @@
 	const claimableBribes = $derived<ClaimableBribe[]>(bribes.current?.claimable ?? []);
 	// The initiatives whose contract could not be read: what they owe is not listed
 	const unread = $derived(bribes.current?.unread ?? []);
-	// The first scan for these inputs. A scan again after a claim keeps the
-	// list up, with its claims held until it lands: what was claimed may still
-	// be listed
-	const firstScan = $derived(bribes.loading && bribes.current === null);
 	const submit = new Web3FlowSubmit();
 
 	// A claim that couldn't start belonged to the account it was for
@@ -83,11 +79,11 @@
 		<Alert variant="warning" title="Some bribes could not be read">
 			{unread.map((initiative) => initiative.name).join(', ')}: what
 			{unread.length === 1 ? 'it owes' : 'they owe'} is not listed.
-			<Button variant="secondary" size="sm" onclick={() => bribes.refresh()}>Retry</Button>
+			<RetryButton retrying={bribes.reading} onclick={() => bribes.refresh()} />
 		</Alert>
 	{/if}
 
-	{#if firstScan}
+	{#if bribes.loading}
 		<div class="loading-state">
 			<LoadingSpinner size="md" />
 			<span>Checking for claimable bribes...</span>
@@ -95,7 +91,7 @@
 	{:else if bribes.error}
 		<Alert variant="error" title="Error">
 			Failed to load claimable bribes
-			<Button variant="secondary" size="sm" onclick={() => bribes.refresh()}>Retry</Button>
+			<RetryButton retrying={bribes.reading} onclick={() => bribes.refresh()} />
 		</Alert>
 	{:else if !wallet.isConnected}
 		<p class="empty-state">Connect wallet to view claimable bribes</p>
@@ -134,11 +130,13 @@
 							</span>
 						{/if}
 					</div>
+					<!-- A scan again after a claim keeps the list up, with its claims
+					     held until it lands: what was claimed may still be listed -->
 					<Button
 						variant="secondary"
 						size="sm"
 						onclick={() => handleClaimSingle(bribe)}
-						disabled={submit.isSubmitting || bribes.loading}
+						disabled={submit.isSubmitting || bribes.reading}
 					>
 						Claim
 					</Button>
@@ -151,7 +149,7 @@
 				variant="primary"
 				size="lg"
 				onclick={handleClaimAll}
-				disabled={submit.isSubmitting || bribes.loading || !hasClaimableBribes}
+				disabled={submit.isSubmitting || bribes.reading || !hasClaimableBribes}
 			>
 				{#if submit.isSubmitting}
 					Claiming...

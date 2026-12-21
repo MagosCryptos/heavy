@@ -49,6 +49,11 @@ class Legacy {
 		return this.#positions.loading;
 	}
 
+	/** The positions are being read, first or again: what a Retry of them says */
+	get reading(): boolean {
+		return this.#positions.reading;
+	}
+
 	get error(): Error | null {
 		return this.#positions.error;
 	}

@@ -99,15 +99,17 @@ describe('RedemptionSimulator', () => {
 		});
 	});
 
-	it('takes the simulation again once a block', async () => {
+	it('takes the simulation again once a block, saying nothing of it while the last one shows', async () => {
 		inputs.amount = 100n * E18;
-		createSimulator();
+		const simulator = createSimulator();
 		await wait();
 		expect(simulateRedemption).toHaveBeenCalledTimes(1);
+		simulateRedemption.mockReturnValueOnce(deferred().promise);
 
 		await nextBlock();
 
 		expect(simulateRedemption).toHaveBeenCalledTimes(2);
+		expect(simulator.state).toBe('idle');
 	});
 
 	it('still takes a slow result that outlived a refresh tick, while its inputs match', async () => {
@@ -198,8 +200,9 @@ describe('RedemptionSimulator', () => {
 	});
 
 	// Until the next tick's simulation lands, the fee and floors the last one
-	// couldn't confirm stay gone: Redeem would otherwise turn on with them
-	it('keeps the quote dropped while the next tick simulates again', async () => {
+	// couldn't confirm stay gone: Redeem would otherwise turn on with them. The
+	// page's alert stays too: it went and came back at every block
+	it('keeps the quote dropped, and says it failed, while the next tick simulates again', async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		inputs.amount = 100n * E18;
 		const simulator = createSimulator();
@@ -211,7 +214,8 @@ describe('RedemptionSimulator', () => {
 		simulateRedemption.mockReturnValueOnce(next.promise);
 
 		await nextBlock();
-		expect(simulator.state).toBe('loading');
+		expect(simulateRedemption).toHaveBeenCalledTimes(3);
+		expect(simulator.state).toBe('error');
 		expect(simulator.quote).toBe(null);
 
 		next.resolve(simulation(6n));

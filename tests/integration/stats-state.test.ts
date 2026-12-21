@@ -108,7 +108,7 @@ describe('protocolStats', () => {
 		it('starts with correct loading/error state', async () => {
 			const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
 
-			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsReading).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
 		});
 	});
@@ -214,12 +214,12 @@ describe('protocolStats', () => {
 			mockGraphqlRequest.mockReturnValueOnce(firstPromise);
 
 			protocolStats.refresh();
-			expect(protocolStats.bracketsLoading).toBe(true);
+			expect(protocolStats.bracketsReading).toBe(true);
 
 			resolveFirst!(mockInterestBracketsResponse);
 			await settled();
 
-			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsReading).toBe(false);
 		});
 
 		it('handles errors gracefully', async () => {
@@ -232,7 +232,7 @@ describe('protocolStats', () => {
 
 			expect(protocolStats.bracketsError).toBeInstanceOf(Error);
 			expect(protocolStats.bracketsError?.message).toBe('Subgraph error');
-			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsReading).toBe(false);
 		});
 
 		it('wraps non-Error exceptions', async () => {
@@ -362,7 +362,7 @@ describe('protocolStats', () => {
 			protocolStats.refresh();
 			await settled();
 
-			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsReading).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
 		});
 	});

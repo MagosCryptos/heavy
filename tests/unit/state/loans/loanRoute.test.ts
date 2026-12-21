@@ -153,7 +153,7 @@ describe('selectLoan', () => {
 describe('linkedLoanToLookUp', () => {
 	const state = {
 		source: 'chain' as const,
-		loading: false,
+		reading: false,
 		selected: null,
 		link: { coll: '1', trove: '77', id: null },
 		lastKey: null
@@ -167,8 +167,8 @@ describe('linkedLoanToLookUp', () => {
 		expect(linkedLoanToLookUp({ ...state, source: 'subgraph' })).toBe(null);
 	});
 
-	it('is nothing while the list is loading', () => {
-		expect(linkedLoanToLookUp({ ...state, loading: true })).toBe(null);
+	it('is nothing while the list is being read', () => {
+		expect(linkedLoanToLookUp({ ...state, reading: true })).toBe(null);
 	});
 
 	it('is nothing when the list had the loan', () => {

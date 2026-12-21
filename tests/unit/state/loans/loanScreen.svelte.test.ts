@@ -15,7 +15,7 @@ const world = $state({
 	address: undefined as string | undefined,
 	troves: [] as Loan[],
 	source: 'subgraph' as 'subgraph' | 'chain',
-	loading: false,
+	reading: false,
 	shutBranches: [] as number[],
 	price: 2000 as number | undefined
 });
@@ -38,8 +38,8 @@ vi.mock('#lib/state/index.js', () => ({
 		get source() {
 			return world.source;
 		},
-		get loading() {
-			return world.loading;
+		get reading() {
+			return world.reading;
 		},
 		refresh: (...args: unknown[]) => refreshTroves(...args),
 		addTrove: (...args: unknown[]) => addTrove(...args)
@@ -91,7 +91,7 @@ beforeEach(() => {
 	world.address = ACCOUNT;
 	world.troves = [ethLoan];
 	world.source = 'subgraph';
-	world.loading = false;
+	world.reading = false;
 	world.shutBranches = [];
 	world.price = 2000;
 	url.search = '?coll=0&trove=123';
@@ -154,9 +154,9 @@ describe('LoanScreen', () => {
 			await settle();
 			expect(screen.lookupPending).toBe(false);
 
-			world.loading = true;
+			world.reading = true;
 			flushSync();
-			world.loading = false;
+			world.reading = false;
 			flushSync();
 			expect(addTrove).toHaveBeenCalledTimes(1);
 		});

@@ -167,7 +167,8 @@ describe("a Web3Value read for a component's inputs", () => {
 
 		set(1);
 
-		expect(value.loading).toBe(true);
+		expect(value.reading).toBe(true);
+		expect(value.loading).toBe(false);
 		expect(value.current).toBeNull();
 	});
 
@@ -266,7 +267,7 @@ describe("a Web3Value read for a component's inputs", () => {
 		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 
 		expect(read).not.toHaveBeenCalled();
-		expect(value.loading).toBe(false);
+		expect(value.reading).toBe(false);
 	});
 
 	it('neither waits nor reads for a key it comes back to within its period', async () => {
@@ -285,7 +286,7 @@ describe("a Web3Value read for a component's inputs", () => {
 		set(1);
 
 		expect(value.current).toBe(1);
-		expect(value.loading).toBe(false);
+		expect(value.reading).toBe(false);
 		await vi.advanceTimersByTimeAsync(INPUT_DEBOUNCE_MS);
 		expect(read).toHaveBeenCalledTimes(2);
 	});
@@ -418,7 +419,7 @@ describe("a Web3Value read for a component's inputs", () => {
 		await settle();
 		expect(value.current).toBeNull();
 		expect(value.error).not.toBeNull();
-		expect(value.loading).toBe(false);
+		expect(value.reading).toBe(false);
 		expect(errorSpy).toHaveBeenCalledWith('Failed to read test value:', expect.any(Error));
 	});
 
@@ -461,7 +462,8 @@ describe("a Web3Value read for a component's inputs", () => {
 		value.refresh();
 		flushSync();
 		expect(value.current).toBe(100);
-		expect(value.loading).toBe(true);
+		expect(value.reading).toBe(true);
+		expect(value.loading).toBe(false);
 		await settle();
 		expect(value.current).toBe(40);
 	});
@@ -497,7 +499,7 @@ describe("a Web3Value read for a component's inputs", () => {
 
 		value.refresh();
 		flushSync();
-		expect(value.loading).toBe(true);
+		expect(value.reading).toBe(true);
 		expect(value.error).toBe(failure);
 		expect(value.current).toBe(7);
 
@@ -604,11 +606,11 @@ describe("a Web3Value read for a component's inputs", () => {
 			// Started at 0, 1600 and 3200 ms; the refreshes at 800, 2400 and 4000 joined
 			expect(started).toBe(3);
 			expect(value.current).toBe(2);
-			expect(value.loading).toBe(true);
+			expect(value.reading).toBe(true);
 
 			await vi.advanceTimersByTimeAsync(1000);
 			expect(value.current).toBe(3);
-			expect(value.loading).toBe(false);
+			expect(value.reading).toBe(false);
 		});
 
 		// A transaction landed while it ran: what it brings is from before
@@ -627,12 +629,12 @@ describe("a Web3Value read for a component's inputs", () => {
 			older.resolve(1);
 			await settle();
 			expect(value.current).toBe(0);
-			expect(value.loading).toBe(true);
+			expect(value.reading).toBe(true);
 
 			newer.resolve(2);
 			await settle();
 			expect(value.current).toBe(2);
-			expect(value.loading).toBe(false);
+			expect(value.reading).toBe(false);
 		});
 
 		it('leaves the failure of a read it replaced to the new read', async () => {
@@ -650,13 +652,13 @@ describe("a Web3Value read for a component's inputs", () => {
 			older.reject(new Error('rpc down'));
 			await settle();
 			expect(value.error).toBeNull();
-			expect(value.loading).toBe(true);
+			expect(value.reading).toBe(true);
 
 			newer.resolve(2);
 			await settle();
 			expect(value.current).toBe(2);
 			expect(value.error).toBeNull();
-			expect(value.loading).toBe(false);
+			expect(value.reading).toBe(false);
 		});
 	});
 

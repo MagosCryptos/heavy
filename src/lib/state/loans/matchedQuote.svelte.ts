@@ -81,7 +81,7 @@ export class MatchedQuote<Inputs extends object, Quote extends object> {
 		);
 	}
 
-	/** A quote is being taken */
+	/** The first quote for what the form says is being taken */
 	get loading() {
 		return this.#value.loading;
 	}

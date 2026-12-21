@@ -83,10 +83,6 @@ class SafetyMode {
 		return this.#statuses.current ?? NO_STATUSES;
 	}
 
-	get loading(): boolean {
-		return this.#statuses.loading;
-	}
-
 	get error(): Error | null {
 		return this.#statuses.error;
 	}

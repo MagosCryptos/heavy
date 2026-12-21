@@ -203,6 +203,11 @@ class Governance {
 		return this.#initiatives.loading;
 	}
 
+	/** The initiatives are being read, first or again: what a Retry of them says */
+	get initiativesReading(): boolean {
+		return this.#initiatives.reading;
+	}
+
 	get initiativesError(): Error | null {
 		return this.#initiatives.error;
 	}

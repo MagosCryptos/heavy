@@ -64,7 +64,7 @@ const zombieLoan = makeTrove({
 interface TrovesState {
 	troves: Loan[];
 	source: 'subgraph' | 'chain';
-	loading: boolean;
+	reading: boolean;
 }
 
 let state: TrovesState;
@@ -110,7 +110,7 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 		state = createReactiveState<TrovesState>({
 			troves: [ethLoan, rethLoan, zombieLoan],
 			source: 'subgraph',
-			loading: false
+			reading: false
 		});
 
 		addTrove = vi.fn().mockResolvedValue(undefined);
@@ -130,8 +130,8 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 						get source() {
 							return state.source;
 						},
-						get loading() {
-							return state.loading;
+						get reading() {
+							return state.reading;
 						},
 						addTrove,
 						refresh: vi.fn(),
@@ -202,9 +202,9 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 
 				// The listing refreshes and comes back with the same loans: the same
 				// loan is not asked for again
-				state.loading = true;
+				state.reading = true;
 				flushSync();
-				state.loading = false;
+				state.reading = false;
 				flushSync();
 				await tick();
 				expect(addTrove).toHaveBeenCalledTimes(1);
@@ -217,12 +217,12 @@ describe('/loan: what the layout takes from the URL and the loan', () => {
 			'waits for the listing to load first',
 			async () => {
 				state.source = 'chain';
-				state.loading = true;
+				state.reading = true;
 				const { flushSync } = await mountHost(link);
 				await tick();
 				expect(addTrove).not.toHaveBeenCalled();
 
-				state.loading = false;
+				state.reading = false;
 				flushSync();
 				await tick();
 				expect(addTrove).toHaveBeenCalledWith('999');

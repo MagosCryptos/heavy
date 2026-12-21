@@ -55,8 +55,7 @@
 	const errorId = `${uid}-error`;
 
 	// Interest-rate brackets back the risk pill, the BOLD/year line and the
-	// "redeemable before you" line. Reading them here is what reads them: a
-	// failure is not read again on its own (Retry does).
+	// "redeemable before you" line. Reading them here is what reads them.
 	const bracketsMissing = $derived(branchId !== undefined && !protocolStats.hasBrackets);
 
 	// Shown only when it is the reason the readouts are missing — a failed
@@ -189,10 +188,10 @@
 				<button
 					type="button"
 					class="retry-button"
-					disabled={protocolStats.bracketsLoading}
+					disabled={protocolStats.bracketsReading}
 					onclick={() => protocolStats.refresh()}
 				>
-					{protocolStats.bracketsLoading ? 'Retrying…' : 'Retry'}
+					{protocolStats.bracketsReading ? 'Retrying…' : 'Retry'}
 				</button>
 			</div>
 		{/if}

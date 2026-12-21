@@ -111,7 +111,7 @@ export interface Web3ValueOptions<T, Args extends readonly unknown[] = readonly 
 	forgetUnshown?: boolean;
 	/**
 	 * Wait for the key to stop changing (`config.debounceMs`) before reading
-	 * one it turned to: a value read for what is typed. `loading` is true
+	 * one it turned to: a value read for what is typed. `reading` is true
 	 * while it waits, and that read answers a refresh, a period's tick or a
 	 * transaction that comes meanwhile.
 	 */
@@ -260,12 +260,27 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		return entry && !this.#dropped(entry) ? shownBy(entry, carry) : null;
 	}
 
-	/** A read is in progress, waits for typing to stop, or is about to begin for whatever shows the value */
+	/**
+	 * There is nothing to show yet, and a read is on its way: neither a value
+	 * (of these arguments, or kept from the ones before) nor a failure. It is
+	 * false while a value held is read again, once a block and after each
+	 * transaction, and while a failure that stands is tried again, so what
+	 * shows a spinner on it shows one once, never in place of a figure
+	 */
 	get loading(): boolean {
+		return this.reading && this.updatedAt === null && this.current === null && this.error === null;
+	}
+
+	/**
+	 * A read is in progress, waits for typing to stop, or is about to begin
+	 * for whatever shows the value, whatever is held meanwhile: for a Retry
+	 * that says it is at work, and what must wait for the figures on their way
+	 */
+	get reading(): boolean {
 		this.#shown();
 		const entry = this.#entry;
 		return (
-			(entry?.loading ?? false) || this.#waiting || (entry !== null && this.#aboutToRead(entry))
+			(entry?.reading ?? false) || this.#waiting || (entry !== null && this.#aboutToRead(entry))
 		);
 	}
 
@@ -470,7 +485,8 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 			} else {
 				// Read once typing has stopped: no other key named meanwhile.
 				// Not asked for until then, also when it was before (typed past
-				// and back): it is loading, and that read answers what comes
+				// and back): it counts as being read, and that read answers
+				// what comes
 				this.#asked = null;
 				this.#wait = setTimeout(() => {
 					this.#asked = entry;
@@ -483,8 +499,8 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 	// Shown, and turned to a key it does not hold yet, of which nothing fresh
 	// is held: the effect that holds the key and reads it (`#follow`) runs
 	// after the one that looks, so the first to look at a value, or at one
-	// whose arguments have just changed, would else find it not loading, with
-	// no value and no error, as one with nothing to read is
+	// whose arguments have just changed, would else find it not being read,
+	// with no value and no error, as one with nothing to read is
 	#aboutToRead(entry: Entry<T>): boolean {
 		return ($effect.tracking() || this.#showing > 0) && entry !== this.#held && !this.#fresh(entry);
 	}

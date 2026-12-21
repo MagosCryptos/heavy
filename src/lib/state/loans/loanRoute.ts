@@ -49,14 +49,15 @@ export function selectLoan(troves: readonly Loan[], link: LoanLink): Loan | null
  */
 export function linkedLoanToLookUp(state: {
 	source: 'subgraph' | 'chain';
-	loading: boolean;
+	/** The list is being read, first or again */
+	reading: boolean;
 	/** The loan the link selected from the list, if it did */
 	selected: Loan | null;
 	link: LoanLink;
 	/** The key of the last loan looked up, so a loan is looked up once */
 	lastKey: string | null;
 }): { key: string; troveId: string } | null {
-	if (state.source !== 'chain' || state.loading || state.selected) return null;
+	if (state.source !== 'chain' || state.reading || state.selected) return null;
 	const { coll, trove } = state.link;
 	if (coll === null || trove === null) return null;
 	const key = `${coll}:${trove}`;

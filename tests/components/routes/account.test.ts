@@ -651,20 +651,22 @@ describe('account page: while it is open', () => {
 	);
 
 	it(
-		'keeps the positions on screen while it reads them again',
+		'keeps the positions and the balances on screen while it reads them again',
 		async () => {
 			const { target } = await mountPage();
 			await vi.waitFor(() => expect(cards(target)).toHaveLength(5));
+			await vi.waitFor(() => expect(balanceRows(target).BOLD).toBeDefined());
 
 			readAccountTroves.mockReturnValue(new Promise(() => {}));
 			readEarnPositions.mockReturnValue(new Promise(() => {}));
 			getCollateralSurplus.mockReturnValue(new Promise(() => {}));
+			readTokenBalances.mockReturnValue(new Promise(() => {}));
 			polls[0]!.tick();
 			await vi.waitFor(() => expect(readEarnPositions.mock.calls.length).toBeGreaterThan(1));
+			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBeGreaterThan(1));
 
 			expect(cards(target)).toHaveLength(5);
-			expect(target.textContent).not.toContain('Loading positions');
-			expect(target.textContent).not.toContain('Loading surplus balances');
+			expect(target.textContent).not.toContain('Loading');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

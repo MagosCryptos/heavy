@@ -570,7 +570,7 @@
 			>
 				{#if submit.isSubmitting}
 					Processing...
-				{:else if quote.loading && !currentQuote}
+				{:else if quote.loading}
 					Quoting...
 				{:else}
 					Open Leveraged Position

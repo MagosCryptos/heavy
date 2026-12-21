@@ -191,7 +191,7 @@
 					<div class="stat">
 						<span class="stat-label">APR (7d)</span>
 						<span class="stat-value apr">
-							{#if ybold === null && liquityStats.loading}
+							{#if liquityStats.loading}
 								<span class="loading">...</span>
 							{:else}
 								<Amount value={ybold?.weeklyApr ?? null} units={16} decimals={1} suffix="%" />
@@ -201,7 +201,7 @@
 					<div class="stat">
 						<span class="stat-label">TVL</span>
 						<span class="stat-value">
-							{#if ybold === null && liquityStats.loading}
+							{#if liquityStats.loading}
 								<span class="loading">...</span>
 							{:else}
 								{formatTvl(ybold?.tvl)}

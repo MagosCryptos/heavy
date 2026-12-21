@@ -43,7 +43,7 @@ let stats: Partial<LiquityStats> | null = null;
 // What the chain said of each branch's debt, ETH first; null for a branch not read
 let branchDebts: (bigint | null)[] | null = null;
 let figuresLoading = false;
-let bracketsLoading = false;
+let bracketsReading = false;
 let trovesSource: 'subgraph' | 'chain' = 'subgraph';
 let unlistedCount = 0;
 let unindexedCount = 0;
@@ -107,7 +107,7 @@ beforeEach(() => {
 	};
 
 	figuresLoading = false;
-	bracketsLoading = false;
+	bracketsReading = false;
 	earnPositions = [];
 
 	airdropOn = false;
@@ -175,8 +175,8 @@ beforeEach(() => {
 					get figuresLoading() {
 						return figuresLoading;
 					},
-					get bracketsLoading() {
-						return bracketsLoading;
+					get bracketsReading() {
+						return bracketsReading;
 					},
 					get stats(): ProtocolStats | null {
 						if (!branchDebts) return null;
@@ -238,7 +238,7 @@ describe('dashboard protocol totals', () => {
 		'waits on the branch figures only, not on the brackets',
 		async () => {
 			branchDebts = [10n ** 24n, 10n ** 24n, 10n ** 24n];
-			bracketsLoading = true;
+			bracketsReading = true;
 			const target = await mountPage();
 			const stat = (label: string) =>
 				[...target.querySelectorAll('.stat-card')]
@@ -251,7 +251,7 @@ describe('dashboard protocol totals', () => {
 			cleanup?.();
 
 			figuresLoading = true;
-			bracketsLoading = false;
+			bracketsReading = false;
 			const loading = await mountPage();
 			expect(
 				[...loading.querySelectorAll('.stat-card')]

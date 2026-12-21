@@ -133,10 +133,9 @@ describe('safetyMode', () => {
 			expect(safetyMode.branchStatuses).toEqual([]);
 		});
 
-		it('starts with correct loading/error state', async () => {
+		it('starts with no error', async () => {
 			const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
 
-			expect(safetyMode.loading).toBe(false);
 			expect(safetyMode.error).toBe(null);
 		});
 
@@ -253,24 +252,6 @@ describe('safetyMode', () => {
 			expect(safetyMode.getBranchStatus(0)?.isBelowCcr).toBe(true);
 		});
 
-		it('sets loading state during fetch', async () => {
-			const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
-
-			let resolveRequest: (value: unknown) => void;
-			const promise = new Promise((resolve) => {
-				resolveRequest = resolve;
-			});
-			mockReadContracts.mockReturnValueOnce(promise);
-
-			stops.push(await shown(safetyMode));
-			expect(safetyMode.loading).toBe(true);
-
-			resolveRequest!(createMockTcrResults(TCR_HEALTHY_ETH, TCR_HEALTHY_WSTETH, TCR_HEALTHY_RETH));
-			await settled();
-
-			expect(safetyMode.loading).toBe(false);
-		});
-
 		it('handles errors gracefully', async () => {
 			const { safetyMode } = await import('#lib/state/protocol/safetyMode.svelte.js');
 
@@ -280,7 +261,6 @@ describe('safetyMode', () => {
 
 			expect(safetyMode.error).toBeInstanceOf(Error);
 			expect(safetyMode.error?.message).toBe('RPC error');
-			expect(safetyMode.loading).toBe(false);
 		});
 
 		it('wraps non-Error exceptions', async () => {
@@ -611,7 +591,6 @@ describe('safetyMode', () => {
 
 			await settled();
 
-			expect(safetyMode.loading).toBe(false);
 			expect(safetyMode.error).toBe(null);
 		});
 

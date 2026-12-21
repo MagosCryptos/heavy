@@ -56,9 +56,6 @@
 		}
 	});
 	const loadedDelegates = $derived(delegateData.current ?? []);
-	// The first read alone: the figures are read again each block, and what is
-	// shown stays while they are
-	const isLoadingDelegates = $derived(delegateData.loading && delegateData.updatedAt === null);
 
 	// A pasted address that isn't one of the known delegates is looked up on
 	// its own.
@@ -79,7 +76,6 @@
 		}
 	});
 	const customDelegate = $derived(customLookup.current);
-	const isLoadingCustom = $derived(customLookup.loading && customLookup.updatedAt === null);
 
 	function handleSelect(delegate: Delegate) {
 		onSelectDelegate(delegate);
@@ -124,7 +120,7 @@
 				</div>
 			{:else if customLookup.error}
 				<div class="error-state">Couldn't check this address. Trying again…</div>
-			{:else if isLoadingCustom}
+			{:else if customLookup.loading}
 				<div class="loading-state">Loading custom delegate...</div>
 			{/if}
 
@@ -134,7 +130,7 @@
 				<div class="error-state">Error loading delegates</div>
 			{:else if filteredKnownDelegates.length === 0 && searchValue.trim()}
 				<!-- An address is none once the chain has said so, and not before -->
-				{#if !customDelegate && !customLookup.error && !isLoadingCustom}
+				{#if !customDelegate && !customLookup.error && !customLookup.loading}
 					<div class="empty-state">
 						No delegates found matching "{searchValue}"
 					</div>
@@ -146,7 +142,7 @@
 						strategy.name ? `${groupName} - ${strategy.name}` : groupName
 					)}
 
-					{#if isLoadingDelegates}
+					{#if delegateData.loading}
 						<div class="loading-state">Loading...</div>
 					{:else if delegate}
 						<DelegateBox

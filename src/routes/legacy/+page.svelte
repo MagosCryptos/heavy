@@ -1,7 +1,13 @@
 <script lang="ts">
 	import { Screen, ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { TokenAmount } from '#lib/components/display/index.js';
-	import { Alert, Button, LoadingSpinner, TokenIcon } from '#lib/components/ui/index.js';
+	import {
+		Alert,
+		Button,
+		LoadingSpinner,
+		RetryButton,
+		TokenIcon
+	} from '#lib/components/ui/index.js';
 	import { wallet, legacy } from '#lib/state/index.js';
 	import { isLegacyCheckEnabled } from '#lib/state/deployment/deployment.js';
 	import { getFlowContext, type TxRequest } from '#lib/state/transactions/index.js';
@@ -21,7 +27,7 @@
 	const branchSymbol = (branchId: number) => LEGACY.BRANCHES[branchId]!.symbol;
 
 	const intro = $derived(
-		!positions && legacy.loading
+		legacy.loading
 			? 'Looking for your Liquity V2-Legacy positions…'
 			: legacy.hasAny
 				? "You have positions on Liquity V2-Legacy. They aren't part of Liquity V2, and you can withdraw them from here at any time."
@@ -98,11 +104,11 @@
 
 			{#if legacy.error}
 				<Alert variant="error" title="Couldn't read your legacy positions">
-					<Button variant="secondary" size="sm" onclick={() => legacy.refresh()}>Retry</Button>
+					<RetryButton retrying={legacy.reading} onclick={() => legacy.refresh()} />
 				</Alert>
 			{/if}
 
-			{#if !positions && legacy.loading}
+			{#if legacy.loading}
 				<div class="loading"><LoadingSpinner label="Loading legacy positions..." /></div>
 			{:else if positions}
 				<section class="section">

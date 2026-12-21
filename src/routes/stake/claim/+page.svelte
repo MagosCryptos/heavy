@@ -79,7 +79,7 @@
 					variant="primary"
 					size="lg"
 					onclick={handleClaim}
-					disabled={!hasRewards || submit.isSubmitting || read.loading}
+					disabled={!hasRewards || submit.isSubmitting}
 				>
 					{submit.isSubmitting ? 'Processing...' : 'Claim All Rewards'}
 				</Button>

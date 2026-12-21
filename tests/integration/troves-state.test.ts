@@ -36,7 +36,13 @@ function connect(borrower: string | undefined) {
 function list(borrower: string) {
 	connect(borrower);
 	if (leavePage) return troves.refresh();
-	leavePage = show(() => [troves.troves, troves.loading, troves.error, troves.unlistedCount]);
+	leavePage = show(() => [
+		troves.troves,
+		troves.loading,
+		troves.reading,
+		troves.error,
+		troves.unlistedCount
+	]);
 }
 
 /** The page that shows the loans is left, and the wallet disconnects */
@@ -296,6 +302,44 @@ describe('troves', () => {
 			resolveRequest!({ troves: [] });
 			await settled();
 
+			expect(troves.loading).toBe(false);
+		});
+
+		// The dashboard swapped its cards for a spinner after each transaction
+		it('is not loading while the loans it holds are listed again', async () => {
+			await loadLoans([mockTrove]);
+			vi.mocked(graphQuery).mockReturnValueOnce(new Promise(() => {}));
+
+			list(BORROWER);
+
+			expect(troves.reading).toBe(true);
+			expect(troves.loading).toBe(false);
+			expect(troves.activeTroves).toHaveLength(1);
+		});
+
+		// A first loan, just opened: "no positions" would be the list from before it
+		it('is loading while a list with no open loan is read again', async () => {
+			await loadLoans([mockClosedTrove]);
+			expect(troves.loading).toBe(false);
+			vi.mocked(graphQuery).mockReturnValueOnce(new Promise(() => {}));
+
+			list(BORROWER);
+
+			expect(troves.loading).toBe(true);
+		});
+
+		it('is not loading while a list that failed is tried again: the failure shows', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.mocked(graphQuery).mockRejectedValueOnce(new Error('subgraph down'));
+			list(BORROWER);
+			await settled();
+			expect(troves.error).not.toBe(null);
+			vi.mocked(graphQuery).mockReturnValueOnce(new Promise(() => {}));
+
+			list(BORROWER);
+
+			expect(troves.reading).toBe(true);
+			expect(troves.error).not.toBe(null);
 			expect(troves.loading).toBe(false);
 		});
 
@@ -837,19 +881,55 @@ describe('troves', () => {
 		});
 
 		// The reads behind the check can take a while: the list must not wait
-		it('shows the subgraph’s loans while the chain is checked, and stays loading until then', async () => {
+		it('shows the subgraph’s loans while the chain is checked, and says it is reading until then', async () => {
 			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [mockTrove] });
 			let finish!: (value: ReturnType<typeof found>) => void;
 			mockFindUnindexed.mockReturnValue(new Promise((resolve) => (finish = resolve)));
 
 			list('0xabc123');
 			await vi.waitFor(() => expect(troves.troves).toHaveLength(1));
-			expect(troves.loading).toBe(true);
+			expect(troves.reading).toBe(true);
+			expect(troves.loading).toBe(false);
 
 			finish(found([unindexedTrove]));
 			await settled();
 
 			expect(troves.troves).toHaveLength(2);
+			expect(troves.reading).toBe(false);
+		});
+
+		// "You don't have any positions yet" is what an empty list says
+		it('is loading while the chain is checked for an account the subgraph lists nothing for', async () => {
+			vi.mocked(graphQuery).mockResolvedValueOnce({ troves: [] });
+			let finish!: (value: ReturnType<typeof found>) => void;
+			mockFindUnindexed.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+
+			list('0xabc123');
+			await vi.waitFor(() => expect(mockFindUnindexed).toHaveBeenCalled());
+			expect(troves.loading).toBe(true);
+
+			finish(found([unindexedTrove]));
+			await settled();
+			expect(troves.activeTroves).toHaveLength(1);
+			expect(troves.loading).toBe(false);
+		});
+
+		// It is tried again on its own for as long as it fails: a spinner in
+		// place of "no loans" would come and go with each try
+		it('does not wait for a check that failed while it is tried again', async () => {
+			vi.spyOn(console, 'error').mockImplementation(() => {});
+			vi.mocked(graphQuery).mockResolvedValue({ troves: [] });
+			mockFindUnindexed.mockRejectedValueOnce(new Error('rpc down'));
+			list('0xabc123');
+			await settled();
+			expect(troves.loading).toBe(false);
+			mockFindUnindexed.mockReturnValue(new Promise(() => {}));
+
+			list('0xabc123');
+			await settled();
+
+			expect(mockFindUnindexed).toHaveBeenCalledTimes(2);
+			expect(troves.reading).toBe(false);
 			expect(troves.loading).toBe(false);
 		});
 
@@ -891,7 +971,7 @@ describe('troves', () => {
 
 			list('0xabc123');
 			await vi.waitFor(() => expect(troves.troves).toHaveLength(2));
-			await vi.waitFor(() => expect(troves.loading).toBe(false));
+			await vi.waitFor(() => expect(troves.reading).toBe(false));
 			release();
 
 			await vi.waitFor(() => expect(troves.troves.map((t) => t.figures)).toEqual(['live', 'live']));
@@ -967,11 +1047,11 @@ describe('troves', () => {
 			});
 			list('0xabc123');
 			await vi.waitFor(() => expect(troves.troves).toHaveLength(2));
-			await vi.waitFor(() => expect(troves.loading).toBe(false));
+			await vi.waitFor(() => expect(troves.reading).toBe(false));
 
 			list('0xabc123');
 			await vi.waitFor(() => expect(mockFindUnindexed).toHaveBeenCalledTimes(2));
-			await vi.waitFor(() => expect(troves.loading).toBe(false));
+			await vi.waitFor(() => expect(troves.reading).toBe(false));
 			expect(troves.troves.map((t) => [t.troveId, t.figures])).toEqual([
 				[mockTrove.troveId, 'indexed'],
 				['777', 'indexed']

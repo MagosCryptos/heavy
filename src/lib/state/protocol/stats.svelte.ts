@@ -86,16 +86,16 @@ class ProtocolStatsState {
 		return this.#brackets.current !== null;
 	}
 
-	/** The brackets' read, which the rate readouts wait on */
-	get bracketsLoading(): boolean {
-		return this.#brackets.loading;
+	/** The brackets are being read, first or again: what a Retry of them says */
+	get bracketsReading(): boolean {
+		return this.#brackets.reading;
 	}
 
 	get bracketsError(): Error | null {
 		return this.#brackets.error;
 	}
 
-	/** The branch figures' read, which the dashboard's totals wait on */
+	/** The branch figures' first read, which the dashboard's totals wait on */
 	get figuresLoading(): boolean {
 		return this.#figures.loading;
 	}

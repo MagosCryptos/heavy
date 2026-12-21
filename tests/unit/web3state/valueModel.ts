@@ -97,7 +97,10 @@ export type Event =
 export interface Seen {
 	/** The number of the read that brought `current`, or null */
 	current: number | null;
+	/** Nothing to show yet, neither a value nor a failure, with a read on its way */
 	loading: boolean;
+	/** A read is on its way, whatever is held */
+	reading: boolean;
 	error: boolean;
 	updatedAt: boolean;
 	/** Whether it says the chain it was read on: it does of what it holds */
@@ -393,9 +396,12 @@ export class ValueModel {
 	seen(m: Model): Seen {
 		const kept = m.args === null ? null : m.kept[m.args];
 		const held = kept?.held && !this.hidden(m, kept) ? kept.held : null;
+		const current = kept && !this.hidden(m, kept) ? this.#shownBy(kept, m.carry) : null;
+		const reading = !!kept?.reading || this.waiting(m);
 		return {
-			current: kept && !this.hidden(m, kept) ? this.#shownBy(kept, m.carry) : null,
-			loading: !!kept?.reading || this.waiting(m),
+			current,
+			loading: reading && current === null && !kept?.failed,
+			reading,
 			error: !!kept?.failed,
 			updatedAt: held !== null,
 			chainId: held !== null,

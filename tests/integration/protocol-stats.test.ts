@@ -99,7 +99,7 @@ describe('protocolStats', () => {
 		it('starts with empty state', () => {
 			expect(protocolStats.stats).toBe(null);
 			expect(protocolStats.hasBrackets).toBe(false);
-			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsReading).toBe(false);
 			expect(protocolStats.figuresLoading).toBe(false);
 			expect(protocolStats.bracketsError).toBe(null);
 		});
@@ -114,7 +114,7 @@ describe('protocolStats', () => {
 
 			// One brackets page (short, so no second page)
 			expect(graphQuery).toHaveBeenCalledTimes(1);
-			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsReading).toBe(false);
 			expect(protocolStats.figuresLoading).toBe(false);
 			expect(protocolStats.hasBrackets).toBe(true);
 			expect(protocolStats.stats).not.toBe(null);
@@ -128,7 +128,7 @@ describe('protocolStats', () => {
 			vi.mocked(graphQuery).mockReturnValue(promise as Promise<unknown>);
 
 			protocolStats.refresh();
-			expect(protocolStats.bracketsLoading).toBe(true);
+			expect(protocolStats.bracketsReading).toBe(true);
 			expect(protocolStats.figuresLoading).toBe(true);
 
 			resolveRequest!(mockBracketsResponse);
@@ -145,7 +145,7 @@ describe('protocolStats', () => {
 			await settled();
 
 			expect(protocolStats.bracketsError).toEqual(error);
-			expect(protocolStats.bracketsLoading).toBe(false);
+			expect(protocolStats.bracketsReading).toBe(false);
 			expect(protocolStats.hasBrackets).toBe(false);
 			expect(protocolStats.getDebtInFront(0, 5n * 10n ** 16n)).toBe(null);
 			expect(protocolStats.stats?.totalDebt).toBe(26_490_000n * E18);

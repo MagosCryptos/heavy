@@ -11,7 +11,7 @@ const { statsMock } = vi.hoisted(() => ({
 		getAverageInterestRate: vi.fn(),
 		getRateChartData: vi.fn(),
 		// The Retry button reads these
-		bracketsLoading: false,
+		bracketsReading: false,
 		bracketsError: null as Error | null
 	}
 }));
@@ -26,7 +26,7 @@ describe('InterestRateField', () => {
 		statsMock.hasBrackets = false;
 		statsMock.getAverageInterestRate.mockReset().mockReturnValue(null);
 		statsMock.getRateChartData.mockReset().mockReturnValue([]);
-		statsMock.bracketsLoading = false;
+		statsMock.bracketsReading = false;
 		statsMock.bracketsError = null;
 	});
 

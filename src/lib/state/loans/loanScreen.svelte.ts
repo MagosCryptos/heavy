@@ -191,7 +191,7 @@ export class LoanScreen implements LoanContext {
 		$effect(() => {
 			const lookup = linkedLoanToLookUp({
 				source: troves.source,
-				loading: troves.loading,
+				reading: troves.reading,
 				selected: this.trove,
 				link: this.link,
 				lastKey: lookupKey

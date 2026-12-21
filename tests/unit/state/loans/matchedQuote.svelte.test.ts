@@ -219,7 +219,7 @@ describe('MatchedQuote', () => {
 
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 			expect(take).toHaveBeenCalledTimes(3);
-			expect(quote.loading).toBe(true);
+			expect(quote.loading).toBe(false);
 			expect(quote.current).toBe(null);
 			expect(quote.flashLoanLimit).toBe(5n);
 

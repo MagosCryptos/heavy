@@ -18,6 +18,7 @@ let legacy: {
 	positions: LegacyPositions | null;
 	hasAny: boolean;
 	loading: boolean;
+	reading: boolean;
 	error: Error | null;
 	refresh: ReturnType<typeof vi.fn>;
 	closeBlocker: (trove: LegacyTrove) => string | null;
@@ -83,6 +84,7 @@ beforeEach(async () => {
 		positions: null,
 		hasAny: false,
 		loading: false,
+		reading: false,
 		error: null,
 		refresh: vi.fn(),
 		// The state object's own answer, from the rule: the page shows what it is given
@@ -199,6 +201,10 @@ describe('legacy page', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 			expect(legacy.refresh).toHaveBeenCalledTimes(1);
+			cleanup?.();
+
+			legacy.reading = true;
+			expect(text(await mountPage())).toContain('Retrying…');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

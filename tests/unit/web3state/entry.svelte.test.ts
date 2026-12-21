@@ -201,9 +201,9 @@ describe('the rules of a key', () => {
 			query.refresh();
 
 			await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
-			expect(query.loading).toBe(true);
+			expect(query.reading).toBe(true);
 			await vi.advanceTimersByTimeAsync(1);
-			expect(query.loading).toBe(false);
+			expect(query.reading).toBe(false);
 			expect(query.error?.message).toBe('Failed to read test value: no answer in 120 s');
 
 			await query.freshValue();

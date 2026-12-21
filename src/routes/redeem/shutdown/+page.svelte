@@ -82,7 +82,7 @@
 >
 	<div class="urgent-container">
 		{#if shutdown.branchesInShutdown.length === 0}
-			{#if shutdown.loading && shutdown.branchStatuses.length === 0}
+			{#if shutdown.loading}
 				<span class="hint">Checking branch status…</span>
 			{:else}
 				<Alert variant="info" title="No Branches in Shutdown Mode">
@@ -109,7 +109,7 @@
 						The redeemable troves of this branch could not be fetched. Redemptions are disabled
 						until the list is available.
 					</Alert>
-				{:else if urgent.troves.length === 0 && urgent.trovesState === 'loading'}
+				{:else if urgent.trovesState === 'loading'}
 					<span class="hint">Loading redeemable troves…</span>
 				{:else if urgent.troves.length === 0}
 					<Alert variant="info" title="Nothing to Redeem">

@@ -122,9 +122,8 @@ export class CloseLoanForm extends LoanTab {
 	readonly flashLoanLimit = $derived(
 		this.#quote.error instanceof FlashLoanTooLargeError ? this.#quote.error.available : null
 	);
-	// Loading only until the first answer: a reload keeps the last one up
 	readonly quoteState = $derived(
-		this.#quote.loading && this.#quote.current === null && !this.#quote.error
+		this.#quote.loading
 			? 'loading'
 			: this.flashLoanLimit !== null
 				? 'flashLoanTooLarge'

@@ -220,11 +220,21 @@ class Troves {
 	);
 
 	/**
-	 * Loading covers the check for loans the subgraph lacks, so an empty list
-	 * isn't taken for "no loans" meanwhile
+	 * The loans are being listed, first or again, or the list checked for ones
+	 * the subgraph lacks: a loan that isn't among them may be on its way. A
+	 * check that failed is not waited for while it is tried again
+	 */
+	get reading(): boolean {
+		return this.#listing.reading || (this.#unindexed.reading && this.#unindexed.error === null);
+	}
+
+	/**
+	 * There is no open loan to show, nor a failure, while one may be on its
+	 * way, so an empty list isn't taken for "no loans" meanwhile. The loans
+	 * listed stay while they are listed again
 	 */
 	get loading(): boolean {
-		return this.#listing.loading || this.#unindexed.loading;
+		return this.reading && this.error === null && this.#activeTroves.current.length === 0;
 	}
 
 	get error(): Error | null {

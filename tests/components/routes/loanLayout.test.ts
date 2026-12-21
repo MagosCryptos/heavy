@@ -165,7 +165,7 @@ describe('/loan: which loan it shows', () => {
 					troves: {
 						troves: all,
 						activeTroves: [openReth],
-						loading: false,
+						reading: false,
 						refresh: vi.fn(),
 						refreshLive
 					},
@@ -213,7 +213,7 @@ describe('/loan: which loan it shows', () => {
 						troves: {
 							troves: [],
 							activeTroves: [],
-							loading: false,
+							reading: false,
 							error: new Error('subgraph unavailable'),
 							refresh
 						},
@@ -235,6 +235,46 @@ describe('/loan: which loan it shows', () => {
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 			expect(refresh).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The alert turned into "Loading your loan…" and back with every try
+	it(
+		'keeps saying so while the query is tried again, and that it is',
+		async () => {
+			vi.doMock(
+				'#lib/state/index.js',
+				() =>
+					({
+						wallet: {
+							address: '0x1111111111111111111111111111111111111111',
+							isConnected: true,
+							onContextChange: () => () => {}
+						},
+						troves: {
+							troves: [],
+							activeTroves: [],
+							reading: true,
+							error: new Error('subgraph unavailable'),
+							refresh: vi.fn()
+						},
+						prices: { getPrice: () => 3000, isStale: () => priceIsStale },
+						shutdown: { isBranchShutdown: () => false },
+						protocolStats: {
+							refresh: vi.fn(),
+							getDebtInFront: () => null
+						}
+					}) satisfies StateMock
+			);
+			const target = await mountLayout('');
+
+			expect(target.textContent).toContain("Your loans couldn't be loaded.");
+			expect(target.textContent).not.toContain('Loading your loan');
+			const retrying = [...target.querySelectorAll('button')].find(
+				(b) => b.textContent?.trim() === 'Retrying…'
+			);
+			expect(retrying?.disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -708,7 +748,7 @@ describe('/loan: loans listed from the chain', () => {
 					troves: {
 						troves: [],
 						activeTroves: [],
-						loading: false,
+						reading: false,
 						error: null,
 						source: 'chain',
 						unlistedCount: 1,

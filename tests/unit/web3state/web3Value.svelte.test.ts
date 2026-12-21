@@ -87,7 +87,7 @@ describe('Web3Value', () => {
 			expect(value.updatedAt).toBeInstanceOf(Date);
 		});
 
-		it.each(['loading', 'error', 'updatedAt'] as const)(
+		it.each(['loading', 'reading', 'error', 'updatedAt'] as const)(
 			'is shown by a page that reads only its %s',
 			async (field) => {
 				const read = vi.fn(() => Promise.resolve(1));
@@ -107,7 +107,7 @@ describe('Web3Value', () => {
 			// shown by nobody: the layer's Web3Derived is what works a figure out there
 			function stateObject<T>(
 				value: Web3Value<T>,
-				field: 'current' | 'loading' | 'error' | 'updatedAt' = 'current'
+				field: 'current' | 'loading' | 'reading' | 'error' | 'updatedAt' = 'current'
 			) {
 				class StateObject {
 					figure = $derived(value[field]);
@@ -147,7 +147,7 @@ describe('Web3Value', () => {
 				expect(read).toHaveBeenCalledTimes(1);
 			});
 
-			it.each(['current', 'loading', 'error', 'updatedAt'] as const)(
+			it.each(['current', 'loading', 'reading', 'error', 'updatedAt'] as const)(
 				"refuses a page that reads its %s through a $derived no effect owns, a state object's field",
 				async (field) => {
 					const read = vi.fn(() => Promise.resolve(7));
@@ -451,6 +451,21 @@ describe('Web3Value', () => {
 			expect(read).not.toHaveBeenCalled();
 		});
 
+		// "No position" is an answer: a page would swap its "—" for a spinner at
+		// every block. The table's reads bring a number, never null
+		it('is not loading while a null it was told is read again', async () => {
+			const read = vi.fn(() => new Promise<null>(() => {})).mockResolvedValueOnce(null);
+			const { value, shown } = create<null>(read);
+			shown();
+			await tick();
+
+			value.refresh();
+
+			expect(value.reading).toBe(true);
+			expect(value.current).toBeNull();
+			expect(value.loading).toBe(false);
+		});
+
 		it('is not loading with nothing to read', () => {
 			const { value } = create(() => Promise.resolve(5), {}, null);
 
@@ -526,7 +541,8 @@ describe('Web3Value', () => {
 			set(1);
 
 			expect(value.current).toBe(1);
-			expect(value.loading).toBe(true);
+			expect(value.reading).toBe(true);
+			expect(value.loading).toBe(false);
 			expect(read).toHaveBeenCalledTimes(3);
 		});
 
@@ -758,7 +774,8 @@ describe('Web3Value', () => {
 
 			const refreshed = invalidate(['earn']);
 			expect(value.current).toBe(1);
-			expect(value.loading).toBe(true);
+			expect(value.reading).toBe(true);
+			expect(value.loading).toBe(false);
 			fresh.resolve(2);
 			await refreshed;
 

@@ -319,7 +319,7 @@
 		>
 			{#if submit.isSubmitting}
 				Processing...
-			{:else if form.hasSignificantChange && form.quote.loading && !form.currentQuote}
+			{:else if form.hasSignificantChange && form.quote.loading}
 				Quoting...
 			{:else if !form.hasSignificantChange || form.raisesLtv}
 				Adjust Leverage

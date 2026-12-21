@@ -119,6 +119,23 @@ describe('DelegateModal', () => {
 		expect(other()).not.toContain('Your delegate');
 	});
 
+	it('keeps saying the figures are missing while they are tried again', async () => {
+		readDelegates = async () => {
+			throw new Error('no answer');
+		};
+		const shown = open();
+		await vi.waitFor(() => expect(shown()).toContain('Data unavailable'));
+
+		const again = vi.fn(() => new Promise<Delegate[]>(() => {}));
+		readDelegates = again;
+		void invalidate();
+		await vi.waitFor(() => expect(again).toHaveBeenCalled());
+		flushSync();
+
+		expect(shown()).toContain('Data unavailable');
+		expect(shown()).not.toContain('Loading');
+	});
+
 	// The figures are read again each block: the list turned into "Loading..."
 	// and back under the pointer
 	it('keeps the delegates on screen while it reads them again', async () => {

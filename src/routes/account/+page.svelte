@@ -48,12 +48,6 @@
 		() => account
 	);
 
-	// Loading, with nothing of it to show yet, neither a value nor a failure:
-	// a section read again keeps what it shows meanwhile, rather than a
-	// spinner every block
-	const firstLoad = (value: { loading: boolean; current: unknown; error: Error | null }) =>
-		value.loading && value.current === null && value.error === null;
-
 	const surplusList = $derived(surplus.current ?? []);
 	const submit = new Web3FlowSubmit();
 	// The account a claim was started for: its failure goes when another is shown
@@ -149,7 +143,7 @@
 
 	// Rewards too: the stake card would show them as unknown until they land
 	const positionsLoading = $derived(
-		[loans, deposits, stake, rewards, sboldPosition].some(firstLoad)
+		[loans, deposits, stake, rewards, sboldPosition].some((section) => section.loading)
 	);
 	const hasPositions = $derived(
 		loanCards.length > 0 || earnCards.length > 0 || stakeCard !== null || sboldCard !== null
@@ -230,7 +224,7 @@
 
 		{#if account}
 			<!-- Collateral Surplus Section -->
-			{#if surplusList.length > 0 || firstLoad(surplus) || surplus.error}
+			{#if surplusList.length > 0 || surplus.loading || surplus.error}
 				<div class="surplus-section">
 					<h2 class="section-title">Claimable Collateral</h2>
 					{#if surplus.error}
@@ -250,7 +244,7 @@
 					{#if claimStartError}
 						<Alert variant="error" title="Transaction not started">{claimStartError}</Alert>
 					{/if}
-					{#if firstLoad(surplus)}
+					{#if surplus.loading}
 						<div class="loading">Loading surplus balances...</div>
 					{:else if surplusList.length > 0}
 						<div class="surplus-list">

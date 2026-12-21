@@ -170,7 +170,8 @@ async function showAt(governance: Governance, time = chainTime()) {
 	const { show } = await import('#lib/web3state/testing.svelte.js');
 	stops.push(show(() => governance.blockTime));
 	await settled();
-	expect(governance.blockTime).toBe(time);
+	// The chain's time moves on with the clock, which may turn a second meanwhile
+	expect(governance.blockTime).toBeOneOf([time, time + 1n]);
 }
 
 /** A page shows a share of all staked LQTY from now on, as the account page does: that reads the total */

@@ -31,6 +31,7 @@ let refresh: ReturnType<typeof vi.fn>;
 let governanceState: GovernanceState | null;
 let statesError: Error | null;
 let initiativesError: Error | null;
+let initiativesReading: boolean;
 let initiatives: { address: string; name: string }[];
 let cleanup: (() => void) | null = null;
 
@@ -59,6 +60,7 @@ describe('VotingPanel without a wallet', () => {
 		governanceState = STATE;
 		statesError = null;
 		initiativesError = null;
+		initiativesReading = false;
 		initiatives = [];
 		vi.doMock('#lib/state/index.js', () => ({
 			wallet: {
@@ -85,6 +87,9 @@ describe('VotingPanel without a wallet', () => {
 				},
 				initiativeStates: {},
 				initiativesLoading: false,
+				get initiativesReading() {
+					return initiativesReading;
+				},
 				get initiativesError() {
 					return initiativesError;
 				},
@@ -127,6 +132,20 @@ describe('VotingPanel without a wallet', () => {
 				.click();
 
 			expect(refresh).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'keeps the alert, saying it is retrying, while they are read again',
+		async () => {
+			initiativesError = new Error('Fetch failed');
+			initiativesReading = true;
+			const target = await mountPanel();
+
+			expect(target.textContent).toContain('Couldn’t load the initiatives');
+			expect(target.textContent).toContain('Retrying…');
+			expect(target.textContent).not.toContain('Loading initiatives');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

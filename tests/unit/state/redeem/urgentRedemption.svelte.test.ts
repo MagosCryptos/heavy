@@ -43,7 +43,7 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 }));
 
 const { UrgentRedemption } = await import('#lib/state/redeem/urgentRedemption.svelte.js');
-const { drop } = await import('#lib/web3state/index.js');
+const { drop, invalidate } = await import('#lib/web3state/index.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -201,6 +201,21 @@ describe('UrgentRedemption', () => {
 		flushSync();
 		expect([...urgent.selected]).toEqual([0xbbbbn]);
 		expect(urgent.request(ACCOUNT)).toMatchObject({ troveIds: [0xbbbbn], boldAmount: 1000n * WAD });
+	});
+
+	// "Nothing to Redeem" turned into "Loading redeemable troves…" and back
+	// once a block
+	it('says a branch holds none while its troves are read again', async () => {
+		fetchTroves.mockResolvedValue([]);
+		const urgent = await create();
+		expect(urgent.trovesState).toBe('idle');
+		fetchTroves.mockReturnValue(new Promise(() => {}));
+
+		void invalidate();
+		flushSync();
+
+		expect(fetchTroves).toHaveBeenCalledTimes(2);
+		expect(urgent.trovesState).toBe('idle');
 	});
 
 	it('clears the amount and the picks once the redemption is confirmed', async () => {

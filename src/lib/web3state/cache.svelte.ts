@@ -173,7 +173,7 @@ export class Entry<T> {
 	/** Why the latest read that settled failed; null once one lands */
 	failure = $state.raw<Error | null>(null);
 	/** A read is in progress */
-	loading = $state.raw(false);
+	reading = $state.raw(false);
 	/** How many times it has changed hands: a read settled, or it was emptied */
 	settles = $state.raw(0);
 	/** The count of invalidations and drops when the read of `value` began: lower than the count at the latest that concerns it, the value is from before */
@@ -186,7 +186,7 @@ export class Entry<T> {
 	 */
 	block = $state.raw<Block | null>(null);
 
-	#reading: Reading<T> | null = null;
+	#inProgress: Reading<T> | null = null;
 	// Failures in a row: the first is logged, and each waits longer for its retry
 	#failures = 0;
 	readonly #holders = new Set<Holder>();
@@ -198,7 +198,7 @@ export class Entry<T> {
 	 * joined included. Never rejects.
 	 */
 	ask(ask: Ask<T>): Promise<Outcome<T>> {
-		const running = this.#reading;
+		const running = this.#inProgress;
 		if (!running) return this.#start(ask).outcome;
 		const asked = !ask.anew || inThisTurn(running.turn);
 		if (asked && running.changes >= ask.since) return running.outcome;
@@ -227,7 +227,7 @@ export class Entry<T> {
 		if (this.#holders.size > 0) return;
 		if (forgetUnshown) {
 			this.reset();
-		} else if (this.#reading?.signalTaken) {
+		} else if (this.#inProgress?.signalTaken) {
 			this.#stopReading('nothing shows it any more');
 		}
 	}
@@ -273,8 +273,8 @@ export class Entry<T> {
 			outcome,
 			settle
 		};
-		this.#reading = reading;
-		this.loading = true;
+		this.#inProgress = reading;
+		this.reading = true;
 		const context: ReadContext = {
 			get signal() {
 				reading.signalTaken = true;
@@ -290,7 +290,7 @@ export class Entry<T> {
 		// replaced, forgotten, or stopped
 		withDeadline(read, ask.label, reading.stop).then(
 			(value) => {
-				if (this.#reading !== reading) return;
+				if (this.#inProgress !== reading) return;
 				// The app turned to another chain while it ran: what it asked
 				// after that was asked of the other chain, so it is no value of
 				// the chain this key is kept under
@@ -298,32 +298,32 @@ export class Entry<T> {
 				else this.#land(reading, value);
 			},
 			(error: unknown) => {
-				if (this.#reading === reading) this.#fail(reading, error, ask);
+				if (this.#inProgress === reading) this.#fail(reading, error, ask);
 			}
 		);
 		return reading;
 	}
 
 	#land(reading: Reading<T>, value: T) {
-		this.#reading = null;
+		this.#inProgress = null;
 		this.#failures = 0;
 		this.#dropRetry();
 		// An equal value read again keeps the object held
 		const held = shareEqual(this.value, value);
 		// Known by now: the calls it was asked for have been answered
 		this.put(held, reading.changes, reading.pin?.known ?? null);
-		this.loading = false;
+		this.reading = false;
 		this.settles++;
 		reading.settle({ status: 'landed', value: held });
 	}
 
 	#fail(reading: Reading<T>, thrown: unknown, ask: Ask<T>) {
-		this.#reading = null;
+		this.#inProgress = null;
 		if (this.#failures === 0) config.onError(`Failed to ${ask.label}:`, thrown);
 		this.#failures++;
 		const error = thrown instanceof Error ? thrown : new Error(`Failed to ${ask.label}`);
 		this.failure = error;
-		this.loading = false;
+		this.reading = false;
 		this.settles++;
 		this.#dropRetry();
 		if (this.#wantsRetry()) this.#retryLater();
@@ -333,10 +333,10 @@ export class Entry<T> {
 	// The read in progress is the key's no more: it is told to stop, what it
 	// brings is dropped, and whoever waits on it is let go
 	#stopReading(why: string) {
-		const reading = this.#reading;
+		const reading = this.#inProgress;
 		if (!reading) return;
-		this.#reading = null;
-		this.loading = false;
+		this.#inProgress = null;
+		this.reading = false;
 		reading.stop.abort(new Error(`Read stopped: ${why}`));
 		reading.settle({ status: 'dropped' });
 	}

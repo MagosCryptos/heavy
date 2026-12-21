@@ -208,7 +208,7 @@ describe('loan rate page', () => {
 						getBranchTotals: (branchId: number) => (branchId === totalsBranch ? branchTotals : null)
 					},
 					protocolStats: {
-						bracketsLoading: false,
+						bracketsReading: false,
 						bracketsError: null,
 						// As the stats state object does: the debt of brackets under the rate
 						// The rate is an 18-decimal fraction; the brackets here are percents

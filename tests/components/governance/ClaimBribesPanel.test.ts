@@ -176,10 +176,15 @@ describe('ClaimBribesPanel scan', () => {
 			);
 			expect(target.textContent).not.toContain('No bribes available to claim');
 
+			// The alert stays while it scans, and its button says that it does
+			mockUserHistory.mockReturnValueOnce(new Promise(() => {}));
 			[...target.querySelectorAll('button')]
 				.find((b) => b.textContent?.trim() === 'Retry')!
 				.click();
 			await vi.waitFor(() => expect(mockUserHistory).toHaveBeenCalledTimes(2));
+			await vi.waitFor(() => expect(target.textContent).toContain('Retrying…'));
+			expect(target.textContent).toContain('Failed to load claimable bribes');
+			expect(target.textContent).not.toContain('Checking for claimable bribes');
 		},
 		MOUNT_TEST_TIMEOUT
 	);
