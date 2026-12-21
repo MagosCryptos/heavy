@@ -280,16 +280,18 @@ describe('the rules of a key', () => {
 
 		const hashes = (read: object) =>
 			Array.from({ length: KEYS }, (_, n) => hashKey(valueKey(1, read, [n])));
+		const held = (read: object) =>
+			hashes(read).filter((hash) => entries.get(hash)?.deref() !== undefined);
 
 		it('lets go of an entry that holds nothing once no value names its key', async () => {
 			const read = async (n: number) => n;
 			const value = await typedPast(read);
 
-			await collect();
-
 			// The key it names still is its own
-			const live = hashes(read).filter((hash) => entries.get(hash)?.deref());
-			expect(live.length).toBeLessThanOrEqual(1);
+			await vi.waitFor(async () => {
+				await collect();
+				expect(held(read).length).toBeLessThanOrEqual(1);
+			});
 			expect(value.current).toBeNull();
 		});
 
@@ -308,10 +310,10 @@ describe('the rules of a key', () => {
 				expect(value.current).toBeNull();
 			}
 
-			await collect();
-
-			const live = hashes(read).filter((hash) => entries.get(hash)?.deref());
-			expect(live.length).toBeLessThanOrEqual(1);
+			await vi.waitFor(async () => {
+				await collect();
+				expect(held(read).length).toBeLessThanOrEqual(1);
+			});
 		});
 
 		it('takes the key of an entry it let go of out of the map', async () => {
