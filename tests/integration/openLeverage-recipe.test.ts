@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import { zeroAddress } from 'viem';
 import { tellSending } from '../mocks/sending.js';
 import type { OpenLeverageRequest } from '#lib/internals/recipes/types.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -166,13 +167,17 @@ describe('Open Leverage Flow', () => {
 		);
 	});
 
-	it('makes the zapper the manager and receiver, so later lever and close calls work', async () => {
+	// These are whom the zapper lets act for the owner. It makes itself the
+	// loan's manager at BorrowerOperations whatever they say, which is what a
+	// later lever or close needs; with itself named here, nobody but the owner
+	// could add collateral or repay (simulated on mainnet, 2026-12-21)
+	it('names no manager, as a borrow does, so anyone may top the loan up', async () => {
 		const call = await open(baseRequest);
 
 		expect(call.args[0]).toMatchObject({
-			addManager: contractAddress('LeverageWETHZapper', 0),
-			removeManager: contractAddress('LeverageWETHZapper', 0),
-			receiver: contractAddress('LeverageWETHZapper', 0)
+			addManager: zeroAddress,
+			removeManager: zeroAddress,
+			receiver: zeroAddress
 		});
 	});
 

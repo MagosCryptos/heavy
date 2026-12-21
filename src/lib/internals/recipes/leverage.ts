@@ -127,9 +127,12 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 			annualInterestRate: request.batchManager ? 0n : request.interestRate,
 			batchManager: request.batchManager || zeroAddress,
 			maxUpfrontFee: request.maxUpfrontFee,
-			addManager: zapper.address, // Zapper manages the trove
-			removeManager: zapper.address,
-			receiver: zapper.address
+			// Whom the zapper lets act for the owner: nobody, and so anyone may
+			// add collateral or repay. It manages the loan itself whatever is
+			// said here
+			addManager: zeroAddress,
+			removeManager: zeroAddress,
+			receiver: zeroAddress
 		};
 
 		return writeContract({
