@@ -208,12 +208,14 @@ async function readTroves(account: Address, branches: LegacyBranchState[]): Prom
 		.map((t, i) => {
 			const data = details[3 * i] as { entireDebt: bigint; entireColl: bigint };
 			const [removeManager, receiver] = details[3 * i + 2] as readonly [Address, Address];
+			const { troveCount, shutDown } = branches[t.branchId]!;
 			return {
 				...t,
 				debt: data.entireDebt,
 				coll: data.entireColl,
 				status: Number(details[3 * i + 1]),
-				close: legacyCloseRoute(t.branchId, branches[t.branchId]!, removeManager, receiver)
+				shutDown,
+				close: legacyCloseRoute(t.branchId, troveCount, removeManager, receiver)
 			};
 		})
 		.filter((t) => t.debt > 0n || t.coll > 0n);
@@ -267,7 +269,6 @@ export async function readLegacyClose(
 	);
 	const [removeManager, receiver] = managerReceiver as readonly [Address, Address];
 	const { entireDebt, entireColl } = data as { entireDebt: bigint; entireColl: bigint };
-	const branch = { troveCount: count as bigint, shutDown: (shutdownTime as bigint) > 0n };
 	return {
 		trove: {
 			branchId,
@@ -275,7 +276,8 @@ export async function readLegacyClose(
 			debt: entireDebt,
 			coll: entireColl,
 			status: Number(status),
-			close: legacyCloseRoute(branchId, branch, removeManager, receiver)
+			shutDown: (shutdownTime as bigint) > 0n,
+			close: legacyCloseRoute(branchId, count as bigint, removeManager, receiver)
 		},
 		owner: owner as Address,
 		boldBalance: boldBalance as bigint,

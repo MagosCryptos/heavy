@@ -63,6 +63,7 @@ function trove(extra: Partial<LegacyTrove>): LegacyTrove {
 		debt: 6n * WAD,
 		coll: WAD / 4n,
 		status: 4,
+		shutDown: false,
 		close: { kind: 'zapper', zapper: D929 },
 		...extra
 	};
@@ -148,6 +149,15 @@ describe('legacy close', () => {
 		expect(step!.label).toBe('Close loan (collateral as WETH)');
 	});
 
+	it('asks for the debt and no more on a branch that has shut down, where interest has stopped', async () => {
+		closeState = closing(trove({ shutDown: true }), { boldBalance: 6n * WAD });
+
+		expect((await flows.getLegacyCloseTroveSteps(closeRequest())).map((s) => s.id)).toEqual([
+			'approveLegacyBold',
+			'closeLegacyTrove'
+		]);
+	});
+
 	it.each([
 		[
 			'an unknown remove manager',
@@ -157,7 +167,7 @@ describe('legacy close', () => {
 		[
 			"a branch's last trove",
 			closing(trove({ branchId: 2, close: { kind: 'lastTrove' } })),
-			"This is the last loan on the legacy rETH branch. The protocol doesn't close a branch's last loan unless the branch has shut down."
+			"This is the last loan on the legacy rETH branch, and the legacy protocol never closes a branch's last loan."
 		],
 		[
 			'too little legacy BOLD',
@@ -170,6 +180,11 @@ describe('legacy close', () => {
 			'exactly the debt',
 			closing(trove({}), { boldBalance: 6n * WAD }),
 			'Closing it repays 6.00 legacy BOLD and the interest until it lands, 0.1% more, and this account has 6.00.'
+		],
+		[
+			'too little legacy BOLD on a branch that has shut down',
+			closing(trove({ shutDown: true }), { boldBalance: 5n * WAD }),
+			'Closing it repays 6.00 legacy BOLD, and this account has 5.00.'
 		],
 		[
 			'another account’s trove',

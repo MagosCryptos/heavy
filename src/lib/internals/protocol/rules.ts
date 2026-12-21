@@ -940,8 +940,9 @@ export function isCutoffIllegalUpvote(
  * - borrowerOperations: directly, since it has no remove manager
  * - unknownManager: its remove manager is a contract this app doesn't know
  *   (decision P2: refused)
- * - lastTrove: the protocol won't close a branch's last trove until the
- *   branch shuts down (the TCR check or OnlyOneTroveLeft reverts)
+ * - lastTrove: the legacy contracts never close a branch's last trove, shut
+ *   down or not (OnlyOneTroveLeft). The current ones do once the branch has
+ *   shut down, a rule they were given after Legacy was deployed.
  */
 type LegacyCloseRoute =
 	| { kind: 'zapper'; zapper: Address }
@@ -956,6 +957,8 @@ export interface LegacyTrove {
 	coll: bigint;
 	/** TroveManager status: 1 active, 4 zombie */
 	status: number;
+	/** Whether its branch has shut down, where no more interest is charged */
+	shutDown: boolean;
 	close: LegacyCloseRoute;
 }
 
@@ -968,11 +971,11 @@ function legacyZappers(branchId: LegacyBranchId): Address[] {
 /** See LegacyCloseRoute */
 export function legacyCloseRoute(
 	branchId: LegacyBranchId,
-	branch: { troveCount: bigint; shutDown: boolean },
+	troveCount: bigint,
 	removeManager: Address,
 	receiver: Address
 ): LegacyCloseRoute {
-	if (!branch.shutDown && branch.troveCount <= 1n) return { kind: 'lastTrove' };
+	if (troveCount <= 1n) return { kind: 'lastTrove' };
 	if (isAddressEqual(removeManager, zeroAddress)) return { kind: 'borrowerOperations' };
 	const zapper = legacyZappers(branchId).find(
 		(z) => isAddressEqual(z, removeManager) && isAddressEqual(z, receiver)
@@ -987,26 +990,27 @@ export class LegacyRefusal extends Error {}
  * The BOLD a close repaid from the wallet needs: it burns the whole debt as of
  * the block it lands in, and interest adds to it until then, so 0.1% over the
  * debt read (days of interest at usual rates). Short of it, a close that
- * approves BOLD first pays for the approval and then reverts.
+ * approves BOLD first pays for the approval and then reverts. A branch that has
+ * shut down charges no more interest: there the debt read is what is burned.
  */
-export function closeBoldNeeded(debt: bigint): bigint {
-	return debt + debt / 1000n;
+export function closeBoldNeeded(debt: bigint, shutDown: boolean): bigint {
+	return shutDown ? debt : debt + debt / 1000n;
 }
 
 /** Why a legacy trove can't be closed from here, or null when it can */
 export function legacyCloseBlocker(
-	trove: Pick<LegacyTrove, 'branchId' | 'debt' | 'close'>,
+	trove: Pick<LegacyTrove, 'branchId' | 'debt' | 'shutDown' | 'close'>,
 	boldBalance: bigint
 ): string | null {
 	switch (trove.close.kind) {
 		case 'lastTrove':
-			return `This is the last loan on the legacy ${LEGACY.BRANCHES[trove.branchId].name} branch. The protocol doesn't close a branch's last loan unless the branch has shut down.`;
+			return `This is the last loan on the legacy ${LEGACY.BRANCHES[trove.branchId].name} branch, and the legacy protocol never closes a branch's last loan.`;
 		case 'unknownManager':
 			return 'This loan was opened through a contract this app doesn\u2019t know, so it can\u2019t close it.';
 	}
-	// None of the legacy branches is shut down, so interest still adds to the debt
-	if (boldBalance < closeBoldNeeded(trove.debt)) {
-		return `Closing it repays ${formatAmount(trove.debt)} legacy BOLD and the interest until it lands, 0.1% more, and this account has ${formatAmount(boldBalance)}.`;
+	if (boldBalance < closeBoldNeeded(trove.debt, trove.shutDown)) {
+		const interest = trove.shutDown ? '' : ' and the interest until it lands, 0.1% more';
+		return `Closing it repays ${formatAmount(trove.debt)} legacy BOLD${interest}, and this account has ${formatAmount(boldBalance)}.`;
 	}
 	return null;
 }

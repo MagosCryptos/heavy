@@ -197,6 +197,29 @@ describe('close loan tab', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// The close tab is the only one a shut-down branch leaves open, and its
+	// loans owe no more interest: a wallet that held the debt was turned away
+	it(
+		'asks for the debt and no more once the branch has shut down',
+		async () => {
+			isShutdown = true;
+			boldBalance = 10_020n * WAD;
+			const target = await mountPage();
+			await confirm(target);
+			await vi.waitFor(() => expect(closeButton(target).disabled).toBe(false));
+			expect(target.textContent).not.toContain('Insufficient BOLD balance');
+
+			cleanup?.();
+			boldBalance = 10_019n * WAD;
+			const short = await mountPage();
+			await vi.waitFor(() => expect(short.textContent).toContain('Insufficient BOLD balance'));
+			const alert = short.textContent!.replace(/\s+/g, ' ');
+			expect(alert).toContain('Closing repays the whole debt: 10,020.00 BOLD. Your wallet holds');
+			expect(alert).not.toContain('0.1%');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	it(
 		'closes once the wallet holds the debt and the buffer',
 		async () => {

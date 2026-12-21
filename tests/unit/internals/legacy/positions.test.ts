@@ -112,7 +112,8 @@ beforeEach(() => {
 	readContracts.mockClear();
 	// Mainnet's legacy troves, roughly: two ETH zombies opened through 0xD929
 	// (one with no debt left), the lone wstETH loan with no manager, and the
-	// lone rETH zombie opened through the legacy rETH zapper
+	// lone rETH zombie opened through the legacy rETH zapper, on a branch that
+	// shut down on 2026-12-06
 	chain = {
 		troves: [
 			[
@@ -131,7 +132,7 @@ beforeEach(() => {
 				}
 			]
 		],
-		shutdownTime: [0n, 0n, 0n],
+		shutdownTime: [0n, 0n, 1_796_539_415n],
 		// wstETH: a deposit; rETH: used up by liquidations, with gains left
 		sp: [
 			noSp,
@@ -153,8 +154,9 @@ describe('readLegacyPositions', () => {
 			[2, 0x2d4an, 1746n * WAD, WAD, 4]
 		]);
 		expect(positions.troves[0]!.close).toEqual({ kind: 'zapper', zapper: D929.toLowerCase() });
-		// The branch's only trove can't close
+		// The branch's only trove can't close, and is charged no more interest
 		expect(positions.troves[1]!.close).toEqual({ kind: 'lastTrove' });
+		expect(positions.troves.map((t) => t.shutDown)).toEqual([false, true]);
 		expect(positions.branches.map((b) => b.troveCount)).toEqual([2n, 1n, 1n]);
 	});
 
@@ -279,6 +281,7 @@ describe('readLegacyClose', () => {
 				debt: 1746n * WAD,
 				coll: WAD,
 				status: 4,
+				shutDown: true,
 				close: { kind: 'lastTrove' }
 			},
 			owner: ACCOUNT,
@@ -299,18 +302,16 @@ describe('readLegacyClose', () => {
 		expect(state.trove.close).toEqual({ kind: 'zapper', zapper: D929.toLowerCase() });
 	});
 
-	it("refuses a branch's only trove while the branch is running", async () => {
-		const state = await readLegacyClose(1, 0xbc7fn, OTHER);
+	// The current contracts let the last trove of a shut-down branch close; the
+	// legacy ones were deployed before that. Asked of the rETH branch, shut down
+	// with one trove, on 2026-12-20: OnlyOneTroveLeft, and with a second trove in
+	// the list the same close went through
+	it("refuses a branch's only trove, whether the branch is running or has shut down", async () => {
+		const running = await readLegacyClose(1, 0xbc7fn, OTHER);
+		expect(running.trove).toMatchObject({ shutDown: false, close: { kind: 'lastTrove' } });
 
-		expect(state.trove.close).toEqual({ kind: 'lastTrove' });
-	});
-
-	it('closes the only trove of a shut-down branch on BorrowerOperations', async () => {
-		chain.shutdownTime[1] = 1_700_000_000n;
-
-		const state = await readLegacyClose(1, 0xbc7fn, OTHER);
-
-		expect(state.trove.close).toEqual({ kind: 'borrowerOperations' });
+		const shutDown = await readLegacyClose(2, 0x2d4an, ACCOUNT);
+		expect(shutDown.trove).toMatchObject({ shutDown: true, close: { kind: 'lastTrove' } });
 	});
 
 	it('throws when a read fails, rather than closing on a guess', async () => {
@@ -321,19 +322,18 @@ describe('readLegacyClose', () => {
 });
 
 describe('legacyCloseRoute', () => {
-	const open = { troveCount: 2n, shutDown: false };
 	const eth = LEGACY.BRANCHES[0];
 
 	it('closes on BorrowerOperations when the trove has no remove manager', () => {
-		expect(legacyCloseRoute(1, open, ZERO, ZERO)).toEqual({ kind: 'borrowerOperations' });
+		expect(legacyCloseRoute(1, 2n, ZERO, ZERO)).toEqual({ kind: 'borrowerOperations' });
 	});
 
 	it('closes through a known zapper that is both remove manager and receiver', () => {
-		expect(legacyCloseRoute(0, open, D929, D929)).toEqual({
+		expect(legacyCloseRoute(0, 2n, D929, D929)).toEqual({
 			kind: 'zapper',
 			zapper: D929.toLowerCase()
 		});
-		expect(legacyCloseRoute(0, open, eth.LEVERAGE_ZAPPER, eth.LEVERAGE_ZAPPER)).toEqual({
+		expect(legacyCloseRoute(0, 2n, eth.LEVERAGE_ZAPPER, eth.LEVERAGE_ZAPPER)).toEqual({
 			kind: 'zapper',
 			zapper: eth.LEVERAGE_ZAPPER
 		});
@@ -341,22 +341,11 @@ describe('legacyCloseRoute', () => {
 
 	// Decision P2: refuse a remove manager this app doesn't know
 	it('refuses an unknown remove manager, a known one on another branch, or a different receiver', () => {
-		expect(legacyCloseRoute(0, open, UNKNOWN, UNKNOWN)).toEqual({
+		expect(legacyCloseRoute(0, 2n, UNKNOWN, UNKNOWN)).toEqual({
 			kind: 'unknownManager',
 			manager: UNKNOWN
 		});
-		expect(legacyCloseRoute(2, open, D929, D929).kind).toBe('unknownManager');
-		expect(legacyCloseRoute(0, open, D929, UNKNOWN).kind).toBe('unknownManager');
-	});
-
-	// Live: closing the lone wstETH and rETH troves reverts (TCRBelowCCR,
-	// OnlyOneTroveLeft), and the second ETH close after the first
-	it("refuses a branch's last trove unless the branch has shut down", () => {
-		expect(legacyCloseRoute(1, { troveCount: 1n, shutDown: false }, ZERO, ZERO)).toEqual({
-			kind: 'lastTrove'
-		});
-		expect(legacyCloseRoute(1, { troveCount: 1n, shutDown: true }, ZERO, ZERO)).toEqual({
-			kind: 'borrowerOperations'
-		});
+		expect(legacyCloseRoute(2, 2n, D929, D929).kind).toBe('unknownManager');
+		expect(legacyCloseRoute(0, 2n, D929, UNKNOWN).kind).toBe('unknownManager');
 	});
 });

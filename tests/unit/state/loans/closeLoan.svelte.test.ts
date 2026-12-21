@@ -20,6 +20,7 @@ const latest = vi.hoisted(() => ({
 }));
 // The oracle's price as the prices object holds it; undefined when it has none
 const price = vi.hoisted(() => ({ wei: (2000n * 10n ** 18n) as bigint | undefined }));
+const branch = vi.hoisted(() => ({ shutDown: false }));
 const freshBoldBalance = vi.hoisted(() => vi.fn());
 const quoteCloseFromCollateral = vi.hoisted(() => vi.fn());
 
@@ -28,7 +29,7 @@ vi.mock('#lib/state/index.js', () => ({
 	// when the close is prepared
 	wallet: { boldBalance: 50_000n * 10n ** 18n, freshBoldBalance: freshBoldBalance },
 	prices: { getPrice: () => 2000, getRawPrice: () => price.wei },
-	shutdown: { isBranchShutdown: () => false },
+	shutdown: { isBranchShutdown: () => branch.shutDown },
 	safetyMode: { getBranchTotals: () => null }
 }));
 vi.mock('#lib/state/loans/latestTrove.svelte.js', () => ({
@@ -51,6 +52,7 @@ beforeEach(() => {
 	freshBoldBalance.mockReset();
 	quoteCloseFromCollateral.mockReset();
 	price.wei = 2000n * WAD;
+	branch.shutDown = false;
 });
 
 describe('CloseLoanForm', () => {
@@ -193,6 +195,19 @@ describe('CloseLoanForm', () => {
 				kind: 'wallet',
 				request: { recipeId: 'closeTrove', troveId: '123' }
 			});
+		});
+
+		it('asks for the debt and no more on a branch that has shut down', async () => {
+			branch.shutDown = true;
+			const form = create();
+			form.confirmed = true;
+
+			freshBoldBalance.mockResolvedValue(10_004n * WAD);
+			expect(await form.prepare(ACCOUNT)).toBeNull();
+			expect(form.closeError).toContain('it needs the debt as it is now. The figures');
+
+			freshBoldBalance.mockResolvedValue(10_005n * WAD);
+			expect(await form.prepare(ACCOUNT)).toMatchObject({ kind: 'wallet' });
 		});
 
 		it('forgets an earlier refusal when it goes again', async () => {

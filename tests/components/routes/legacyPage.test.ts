@@ -60,6 +60,7 @@ function trove(extra: Partial<LegacyTrove>): LegacyTrove {
 		debt: 0n,
 		coll: WAD,
 		status: 1,
+		shutDown: false,
 		close: { kind: 'borrowerOperations' },
 		...extra
 	};
@@ -139,14 +140,17 @@ describe('legacy page', () => {
 			});
 			const target = await mountPage();
 
-			expect(text(target)).toContain('You have positions on Liquity V2-Legacy.');
+			// Not that all of it can be withdrawn at any time: one of the loans can't be closed
+			expect(text(target)).toContain(
+				"You have positions on Liquity V2-Legacy. They aren't part of Liquity V2. You can close the loans and withdraw the deposits and stakes from here."
+			);
 			const [eth, reth] = [...target.querySelectorAll('.row.loan')];
 			expect(text(eth!)).toContain('ETH');
 			expect(text(eth!)).toContain('Redeemed below minimum');
 			expect(text(eth!)).toContain('0.7000 ETH');
 			expect(text(reth!)).toContain('1,746.0000 Legacy BOLD');
 			expect(text(reth!)).toContain(
-				"This is the last loan on the legacy rETH branch. The protocol doesn't close a branch's last loan unless the branch has shut down."
+				"This is the last loan on the legacy rETH branch, and the legacy protocol never closes a branch's last loan."
 			);
 			expect(text(target)).toContain('Your legacy BOLD: 12.0000 Legacy BOLD');
 			expect(text(target)).toContain('wstETH pool');

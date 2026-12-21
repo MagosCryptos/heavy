@@ -79,6 +79,7 @@ const loan: LegacyTrove = {
 	debt: 100n * WAD,
 	coll: WAD,
 	status: 1,
+	shutDown: false,
 	close: { kind: 'borrowerOperations' }
 };
 

@@ -30,9 +30,9 @@ import { SwapCheck, swapInWords } from './swapCheck.svelte.js';
 // it again either way.
 
 // Repaying from the wallet burns the entire debt as of the block the close
-// lands in, so the wallet needs a little more than the debt on screen
-// (closeBoldNeeded). Short of it, an ETH-branch close would pay for its
-// approval and then revert.
+// lands in, so the wallet needs a little more than the debt on screen, but on a
+// branch that has shut down, where interest has stopped (closeBoldNeeded).
+// Short of it, an ETH-branch close would pay for its approval and then revert.
 
 const amountOf = (wei: bigint, places: number) => formatNumber(toFloat(wei), places);
 
@@ -174,8 +174,10 @@ export class CloseLoanForm extends LoanTab {
 	get boldBalance(): bigint | null {
 		return wallet.boldBalance;
 	}
+	/** Whether the loan's branch has shut down, where no more interest is charged */
+	readonly shutDown = $derived(shutdown.isBranchShutdown(this.loan.branchId));
 	readonly boldNeeded = $derived(
-		this.#latestDebt !== null ? closeBoldNeeded(this.#latestDebt.entireDebt) : null
+		this.#latestDebt !== null ? closeBoldNeeded(this.#latestDebt.entireDebt, this.shutDown) : null
 	);
 	readonly boldShort = $derived(
 		!this.repayFromCollateral &&
@@ -213,7 +215,7 @@ export class CloseLoanForm extends LoanTab {
 					'close',
 					this.loan.branchId,
 					{ collDecrease: this.#latestDebt.entireColl, debtDecrease: this.#latestDebt.entireDebt },
-					{ shutDown: shutdown.isBranchShutdown(this.loan.branchId) }
+					{ shutDown: this.shutDown }
 				)
 	);
 
@@ -323,9 +325,11 @@ export class CloseLoanForm extends LoanTab {
 		// the approval is mined first, so a wallet that has fallen short
 		// since the page read it would pay for the approval and then revert.
 		const balance = await wallet.freshBoldBalance();
-		if (balance < closeBoldNeeded(latest.entireDebt)) {
-			this.closeError =
-				'Your wallet no longer holds enough BOLD to close this loan: it needs the debt as it is now, plus 0.1% for the interest until the transaction lands. The figures above are up to date. Top up, or repay from collateral.';
+		if (balance < closeBoldNeeded(latest.entireDebt, this.shutDown)) {
+			const interest = this.shutDown
+				? ''
+				: ', plus 0.1% for the interest until the transaction lands';
+			this.closeError = `Your wallet no longer holds enough BOLD to close this loan: it needs the debt as it is now${interest}. The figures above are up to date. Top up, or repay from collateral.`;
 			return null;
 		}
 		return {

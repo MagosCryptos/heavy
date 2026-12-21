@@ -30,7 +30,7 @@
 		legacy.loading
 			? 'Looking for your Liquity V2-Legacy positions…'
 			: legacy.hasAny
-				? "You have positions on Liquity V2-Legacy. They aren't part of Liquity V2, and you can withdraw them from here at any time."
+				? "You have positions on Liquity V2-Legacy. They aren't part of Liquity V2. You can close the loans and withdraw the deposits and stakes from here."
 				: positions
 					? "You don't have any positions on Liquity V2-Legacy."
 					: null
