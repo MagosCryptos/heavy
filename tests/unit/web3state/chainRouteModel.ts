@@ -29,7 +29,8 @@ export type By =
 	| "wagmi's readContract"
 	| "wagmi's simulateContract"
 	| "wagmi's getBalance"
-	| "viem's getBalance";
+	| "viem's getBalance"
+	| "viem's multicall";
 
 export interface Sent {
 	by: By;
@@ -123,7 +124,7 @@ export function expected(client: Client, kind: Kind, named: Named): Sent | null 
 		// Through Multicall3, with the tick's other reads, and confirmed
 		case 'merged':
 			return {
-				by: "wagmi's readContracts",
+				by: "viem's multicall",
 				times: 1,
 				names: hash,
 				confirmed: true,

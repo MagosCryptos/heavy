@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createConfig, type Config } from '@wagmi/core';
 import { mainnet } from '@wagmi/core/chains';
 import {
@@ -11,6 +11,7 @@ import {
 	type Address,
 	type Hex
 } from 'viem';
+import { chainHeadSeen } from '#lib/web3state/blockClock.js';
 import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import {
@@ -35,9 +36,17 @@ import {
  * confirmation was sent: a batch that named who makes its calls went out
  * alone, and was counted confirmed (2026-12-02). A chain wagmi was not given
  * can't be read here, so that client is the mocked table's alone.
+ *
+ * The second table is a tick of more calls than one request carries, where a
+ * request may be answered at another block than the one it named: whichever
+ * it is, none of what it said reaches a reader.
  */
 
 const PIN = { number: 7n, hash: `0x${'7'.repeat(64)}` as Hex };
+// Where a node that ignores the block a call names answers it: its own head
+const ELSEWHERE = 8n;
+// The block after the pin's
+const NEXT = { number: 9n, hash: `0x${'9'.repeat(64)}` as Hex };
 const MULTICALL = mainnet.contracts.multicall3.address;
 const TOKEN: Address = '0x00000000000000000000000000000000000000aa';
 const ALICE: Address = '0x00000000000000000000000000000000000000a1';
@@ -57,32 +66,41 @@ const MULTICALL_ABI = [
 ] as const;
 
 // What a request to the node carried: the calls in it, by name
-type Carried = 'balanceOf ALICE' | 'balanceOf BOB' | 'getEthBalance' | 'getBlockNumber';
 interface Request {
 	method: string;
 	block: unknown;
-	carries: Carried[];
+	carries: string[];
 }
 
 let requests: Request[] = [];
+// Whether the node answers a request that carries these calls at its own
+// head, whatever block it names
+let ignoresTheBlock: (carries: readonly string[]) => boolean = () => false;
 
-// One call of a contract the node holds, and what it answers it with
-function answer(target: Address, data: Hex, carries: Carried[]): Hex {
-	if (target.toLowerCase() === MULTICALL.toLowerCase()) {
-		const { functionName } = decodeFunctionData({ abi: MULTICALL_ABI, data });
-		if (functionName === 'getBlockNumber') {
-			carries.push('getBlockNumber');
-			return encodeFunctionResult({ abi: MULTICALL_ABI, functionName, result: PIN.number });
-		}
-		if (functionName === 'getEthBalance') {
-			carries.push('getEthBalance');
-			return encodeFunctionResult({ abi: MULTICALL_ABI, functionName, result: 5n });
-		}
-		throw new Error(`Multicall3's ${functionName} is not scripted`);
-	}
+const accounts = new Map<string, string>([
+	[ALICE, 'ALICE'],
+	[BOB, 'BOB']
+]);
+const nameOf = (account: Address) => accounts.get(account.toLowerCase()) ?? account.toLowerCase();
+
+// One call of a contract the node holds, by name
+function called(target: Address, data: Hex): string {
+	if (target.toLowerCase() === MULTICALL.toLowerCase())
+		return decodeFunctionData({ abi: MULTICALL_ABI, data }).functionName;
 	const { args } = decodeFunctionData({ abi: erc20Abi, data });
-	carries.push(`balanceOf ${(args[0] as Address).toLowerCase() === ALICE ? 'ALICE' : 'BOB'}`);
-	return encodeFunctionResult({ abi: erc20Abi, functionName: 'balanceOf', result: 5n });
+	return `balanceOf ${nameOf(args[0] as Address)}`;
+}
+
+// What it is answered with by a node at `block`: every balance is the number
+// of the block it is read at, so an answer says which block it is of
+function answer(call: string, block: bigint): Hex {
+	switch (call) {
+		case 'getBlockNumber':
+		case 'getEthBalance':
+			return encodeFunctionResult({ abi: MULTICALL_ABI, functionName: call, result: block });
+	}
+	if (!call.startsWith('balanceOf ')) throw new Error(`${call} is not scripted`);
+	return encodeFunctionResult({ abi: erc20Abi, functionName: 'balanceOf', result: block });
 }
 
 // The node: its chain, its head, a balance, and the calls of the token and
@@ -90,7 +108,7 @@ function answer(target: Address, data: Hex, carries: Carried[]): Hex {
 const node = {
 	async request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
 		const list = (params as unknown[] | undefined) ?? [];
-		const carries: Carried[] = [];
+		const carries: string[] = [];
 		requests.push({ method, block: list[1], carries });
 		switch (method) {
 			case 'eth_chainId':
@@ -114,17 +132,19 @@ const node = {
 					const decoded = decodeFunctionData({ abi: MULTICALL_ABI, data });
 					if (decoded.functionName === 'aggregate3') {
 						const calls = decoded.args[0] as readonly { target: Address; callData: Hex }[];
+						carries.push(...calls.map((call) => called(call.target, call.callData)));
+						const { blockHash } = list[1] as { blockHash?: Hex };
+						const named = blockHash === NEXT.hash ? NEXT.number : PIN.number;
+						const block = ignoresTheBlock(carries) ? ELSEWHERE : named;
 						return encodeFunctionResult({
 							abi: multicall3Abi,
 							functionName: 'aggregate3',
-							result: calls.map((call) => ({
-								success: true,
-								returnData: answer(call.target, call.callData, carries)
-							}))
+							result: carries.map((call) => ({ success: true, returnData: answer(call, block) }))
 						});
 					}
 				}
-				return answer(to, data, carries);
+				carries.push(called(to, data));
+				return answer(carries[0]!, PIN.number);
 			}
 		}
 		throw Object.assign(new Error(`${method} is not scripted`), { code: -32601 });
@@ -231,10 +251,12 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 	beforeEach(() => {
 		emptyCache();
 		requests = [];
+		ignoresTheBlock = () => false;
 	});
 
 	afterEach(() => {
 		emptyCache();
+		vi.useRealTimers();
 	});
 
 	const cells = (Object.keys(CONFIG) as Exclude<Client, 'none'>[]).flatMap((client) =>
@@ -287,5 +309,145 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 		expect(carrying.map((request) => request.carries.toSorted())).toEqual([
 			['balanceOf ALICE', 'balanceOf BOB', 'getBlockNumber', 'getEthBalance']
 		]);
+	});
+
+	// Until 2026-12-21 the layer left it to viem to put a tick's calls in one
+	// request, which puts what is over 1,024 bytes of calldata in another: 29
+	// calls of one argument, which the account and the vote page pass at each
+	// block. The confirmation rode in the first, and what the others said was
+	// believed whatever block they were answered at
+	describe('a tick of many calls', () => {
+		const config = CONFIG['batches through Multicall3'];
+		const holder = (index: number): Address =>
+			`0x${(0xa0000 + index).toString(16).padStart(40, '0')}`;
+		type Ended = { values: readonly bigint[] } | { thrown: Error };
+		const ended = (read: Promise<readonly bigint[]>): Promise<Ended> =>
+			read.then(
+				(values) => ({ values }),
+				(thrown: Error) => ({ thrown })
+			);
+		const batchOf = async (holders: readonly Address[]) => {
+			const outcomes = await readContracts(config, { contracts: holders.map(balanceOf) });
+			return outcomes.map((each) => {
+				if (each.status === 'failure') throw each.error;
+				return each.result;
+			});
+		};
+		// The readers of a tick, each with the accounts it reads
+		const SHAPES = {
+			'read one by one': (holders: readonly Address[]) =>
+				holders.map((each) => ({
+					reads: [each],
+					ends: ended(readContract(config, balanceOf(each)).then((value) => [value]))
+				})),
+			'read as one batch': (holders: readonly Address[]) => [
+				{ reads: holders, ends: ended(batchOf(holders)) }
+			],
+			'read in batches of 40': (holders: readonly Address[]) =>
+				holders
+					.map((_, index) => holders.slice(index * 40, index * 40 + 40))
+					.filter((part) => part.length > 0)
+					.map((reads) => ({ reads, ends: ended(batchOf(reads)) }))
+		};
+
+		const ticks = (Object.keys(SHAPES) as (keyof typeof SHAPES)[]).flatMap((shape) =>
+			[2, 28, 29, 100, 101, 250].flatMap((count) => [
+				{ shape, count, whose: 'no', times: 0 },
+				// Whichever request carries the balance of this account
+				...(['the first', 'the last'] as const).flatMap((whose) =>
+					[1, Infinity].map((times) => ({ shape, count, whose, times }))
+				)
+			])
+		);
+
+		it.each(ticks)(
+			'$count $shape, the request with $whose account answered at another block $times times',
+			async ({ shape, count, whose, times }) => {
+				vi.useFakeTimers();
+				const holders = Array.from({ length: count }, (_, index) => holder(index));
+				const missed = `balanceOf ${whose === 'the first' ? holders[0]! : holders.at(-1)!}`;
+				let left = times;
+				ignoresTheBlock = (carries) => carries.includes(missed) && left-- > 0;
+
+				const readers = SHAPES[shape](holders);
+				await vi.advanceTimersByTimeAsync(10_000);
+
+				// Each request says which block it was answered at
+				const carrying = requests.filter((request) => request.carries.length > 0);
+				expect(carrying.filter((each) => !each.carries.includes('getBlockNumber'))).toEqual([]);
+				// What shared a request with the account, each time it was asked
+				const shared = carrying.filter((each) => each.carries.includes(missed));
+				for (const { reads, ends } of readers) {
+					const end = await ends;
+					const lost =
+						times === Infinity &&
+						reads.some((each) => shared.at(-1)!.carries.includes(`balanceOf ${each}`));
+					// Never an answer of another block: the reader's own, or a failure
+					if (lost)
+						expect('thrown' in end && end.thrown.message).toBe(
+							'The node answered at block 8, where it was asked at block 7'
+						);
+					else expect(end).toEqual({ values: reads.map(() => PIN.number) });
+				}
+			}
+		);
+
+		it('goes out in more than one request when it is large, and never in one for each call', async () => {
+			const holders = Array.from({ length: 1_000 }, (_, index) => holder(index));
+
+			await batchOf(holders);
+
+			const carrying = requests.filter((request) => request.carries.length > 0);
+			expect(carrying.length).toBeGreaterThan(1);
+			expect(carrying.length).toBeLessThanOrEqual(20);
+			// Each call once
+			const calls = carrying
+				.flatMap((each) => each.carries)
+				.filter((each) => each !== 'getBlockNumber');
+			expect(calls.toSorted()).toEqual(holders.map((each) => `balanceOf ${each}`).toSorted());
+		});
+
+		it('is one request for reads that begin some promises apart, as the values of a page do', async () => {
+			chainHeadSeen(PIN);
+			const later = async () => {
+				for (let promises = 0; promises < 20; promises++) await null;
+				return readContract(config, balanceOf(BOB));
+			};
+
+			await Promise.all([readContract(config, balanceOf(ALICE)), later()]);
+
+			const carrying = requests.filter((request) => request.carries.length > 0);
+			expect(carrying.map((each) => each.carries.toSorted())).toEqual([
+				['balanceOf ALICE', 'balanceOf BOB', 'getBlockNumber']
+			]);
+		});
+
+		it('is read at the block that was the head as each call was made', async () => {
+			chainHeadSeen(PIN);
+			const before = readContract(config, balanceOf(ALICE));
+			chainHeadSeen(NEXT);
+			const after = readContract(config, balanceOf(ALICE));
+
+			expect(await Promise.all([before, after])).toEqual([PIN.number, NEXT.number]);
+		});
+
+		// The app reads through one config; a library's user may have two
+		it('is judged by the node that answered it, where a tick reads through two configs', async () => {
+			vi.useFakeTimers();
+			const other = createConfig({
+				chains: [mainnet],
+				transports: { [mainnet.id]: custom(node, { retryCount: 0 }) }
+			});
+			ignoresTheBlock = (carries) => carries.includes('balanceOf BOB');
+
+			const right = ended(readContract(config, balanceOf(ALICE)).then((value) => [value]));
+			const wrong = ended(readContract(other, balanceOf(BOB)).then((value) => [value]));
+			await vi.advanceTimersByTimeAsync(10_000);
+
+			expect(await right).toEqual({ values: [PIN.number] });
+			expect(await wrong).toEqual({
+				thrown: new Error('The node answered at block 8, where it was asked at block 7')
+			});
+		});
 	});
 });

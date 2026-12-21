@@ -19,13 +19,14 @@ const { sent, blockAt } = vi.hoisted(() => {
 			readContracts: vi.fn(),
 			getBalance: vi.fn(),
 			simulateContract: vi.fn(),
-			balanceOf: vi.fn()
+			balanceOf: vi.fn(),
+			multicall: vi.fn()
 		}
 	};
 });
 
 vi.mock('@wagmi/core', () => sent);
-vi.mock('viem/actions', () => ({ getBalance: sent.balanceOf }));
+vi.mock('viem/actions', () => ({ getBalance: sent.balanceOf, multicall: sent.multicall }));
 
 import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
 import { chainHeadSeen } from '#lib/web3state/blockClock.js';
@@ -759,10 +760,14 @@ describe('the reads of the chain, answered by the call', () => {
 			});
 		});
 
-		// viem puts a single call that names a hash in no batch of its own
-		// making, so the layer sends it as a batch of one, which viem merges
-		// with the tick's other calls
+		// Where the client batches through Multicall3 the layer puts a tick's
+		// calls in one request itself (chainRouteTable.test.ts and
+		// chainWireTable.test.ts say how, and what becomes of each answer)
 		describe('through the chain’s client', () => {
+			beforeEach(() => {
+				vi.useRealTimers();
+			});
+
 			const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
 			const chain = (contracts?: object) => ({
 				id: 1,
@@ -775,37 +780,75 @@ describe('the reads of the chain, answered by the call', () => {
 			};
 			const withChains = { chains: [] } as unknown as Config;
 			const at100 = { blockHash: blockAt(100n).hash, requireCanonical: true };
-			// What the batches are answered with: `outcomes` for a read's own, and
-			// the block's number for the confirmation that rides with it
-			// (chainRouteTable.test.ts says what a confirmation does)
-			const answering = (outcomes: unknown[]) =>
-				sent.readContracts.mockImplementation(async (_config, { contracts }) =>
-					contracts[0].functionName === 'getBlockNumber' ? [100n] : outcomes
+			// What a request's calls are answered with: `outcome` for each of a
+			// read's own, and the block's number where it is asked
+			const answering = (outcome: unknown) =>
+				sent.multicall.mockImplementation(async (_client, { contracts }) =>
+					(contracts as { functionName: string }[]).map(({ functionName }) =>
+						functionName === 'getBlockNumber' ? { status: 'success', result: 100n } : outcome
+					)
 				);
-			const ownBatches = () =>
-				sent.readContracts.mock.calls
-					.map(([, batch]) => batch)
-					.filter(({ contracts }) => contracts[0].functionName !== 'getBlockNumber');
+			const ownCalls = () =>
+				sent.multicall.mock.calls.map(([, { contracts }]) =>
+					(contracts as { functionName: string }[]).filter(
+						({ functionName }) => functionName !== 'getBlockNumber'
+					)
+				);
 
-			it('sends a single call as a batch of one where the client batches through Multicall3', async () => {
+			it('sends a single call through Multicall3 where the client batches through it', async () => {
 				sent.getClient.mockReturnValue(batching);
-				answering([{ status: 'success', result: 5n }]);
+				answering({ status: 'success', result: 5n });
 
 				expect(await readContract(config, balanceOf(ALICE))).toBe(5n);
 
 				expect(sent.getClient).toHaveBeenCalledWith(config, { chainId: 1 });
 				expect(sent.readContract).not.toHaveBeenCalled();
-				expect(ownBatches()).toEqual([
-					{ ...at100, chainId: 1, allowFailure: true, contracts: [balanceOf(ALICE)] }
-				]);
+				// As one request, which the client is not left to merge with another
+				expect(sent.multicall).toHaveBeenCalledExactlyOnceWith(
+					{ ...batching, batch: undefined },
+					expect.objectContaining(at100)
+				);
+				expect(ownCalls()).toMatchObject([[balanceOf(ALICE)]]);
 			});
 
-			it('throws what the call of such a batch failed with', async () => {
+			it('throws what the call of such a request failed with', async () => {
 				sent.getClient.mockReturnValue(batching);
 				const reverted = new Error('execution reverted');
-				answering([{ status: 'failure', error: reverted }]);
+				answering({ status: 'failure', error: reverted });
 
 				await expect(readContract(config, balanceOf(ALICE))).rejects.toBe(reverted);
+			});
+
+			// A reader takes one call's failure as the contract's answer (no such
+			// function, no such loan): one the RPC never answered is none
+			it('tells a call that failed from a request that did, to a batch whose calls another reader made', async () => {
+				sent.getClient.mockReturnValue(batching);
+				const reverted = new Error('execution reverted');
+				answering({ status: 'failure', error: reverted });
+				const [single, batch] = await Promise.allSettled([
+					readContract(config, balanceOf(ALICE)),
+					readContracts(config, { contracts: [balanceOf(ALICE)] })
+				]);
+				expect(single).toMatchObject({ reason: reverted });
+				expect(batch).toMatchObject({ value: [{ status: 'failure', error: reverted }] });
+
+				const down = new Error('HTTP request failed.');
+				sent.multicall.mockImplementation(async (_client, { contracts }) =>
+					(contracts as unknown[]).map(() => ({ status: 'failure', error: down }))
+				);
+				const failed = await Promise.allSettled([
+					readContract(config, balanceOf(BOB)),
+					readContracts(config, { contracts: [balanceOf(BOB)] })
+				]);
+				expect(failed).toMatchObject([{ reason: down }, { reason: down }]);
+
+				// Nor is one that viem could make nothing of
+				sent.multicall.mockRejectedValue(down);
+				const garbled = await Promise.allSettled([
+					readContract(config, totalSupply),
+					readContracts(config, { contracts: [totalSupply] })
+				]);
+				expect(garbled).toMatchObject([{ reason: down }, { reason: down }]);
 			});
 
 			it('sends a call that names more than the contract’s own as itself, and every call where the client batches none', async () => {
@@ -814,6 +857,7 @@ describe('the reads of the chain, answered by the call', () => {
 				sent.getClient.mockReturnValue({ chain: batching.chain });
 				await readContract(config, balanceOf(BOB));
 
+				expect(sent.multicall).not.toHaveBeenCalled();
 				expect(sent.readContracts).not.toHaveBeenCalled();
 				expect(sent.readContract.mock.calls.map(([, call]) => call)).toEqual([
 					{ ...balanceOf(ALICE), account: BOB, chainId: 1, ...at100 },
@@ -823,7 +867,7 @@ describe('the reads of the chain, answered by the call', () => {
 
 			it('reads a balance through Multicall3 where the client batches through it, as wagmi says one', async () => {
 				sent.getClient.mockReturnValue(batching);
-				answering([{ status: 'success', result: 9n }]);
+				answering({ status: 'success', result: 9n });
 
 				expect(await getBalance(withChains, { address: ALICE })).toEqual({
 					value: 9n,
@@ -832,12 +876,8 @@ describe('the reads of the chain, answered by the call', () => {
 				});
 
 				expect(sent.getBalance).not.toHaveBeenCalled();
-				expect(ownBatches()).toMatchObject([
-					{
-						...at100,
-						chainId: 1,
-						contracts: [{ address: MULTICALL3, functionName: 'getEthBalance', args: [ALICE] }]
-					}
+				expect(ownCalls()).toMatchObject([
+					[{ address: MULTICALL3, functionName: 'getEthBalance', args: [ALICE] }]
 				]);
 			});
 

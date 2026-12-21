@@ -20,8 +20,6 @@ import type { Address, BranchId } from '#lib/types/index.js';
 
 const OWNER_INDEX_COUNT = 12;
 const SORTED_LIST_CHUNK = 500n;
-// Bytes of calldata per multicall; ~900 ownerOf calls each
-const OWNER_SCAN_BATCH_SIZE = 32_768;
 
 export interface OwnerTrove {
 	branchId: BranchId;
@@ -132,7 +130,6 @@ async function scanSortedList(branchId: BranchId, owner: Address): Promise<bigin
 	// reverts; only a read where every call failed is an error
 	const nft = getBranchContract(branchId, 'TroveNFT');
 	const owners = await readContracts(wagmiConfig, {
-		batchSize: OWNER_SCAN_BATCH_SIZE,
 		contracts: ids.map((id) => ({ ...nft, functionName: 'ownerOf' as const, args: [id] as const }))
 	});
 	if (owners.every((r) => r.status === 'failure')) {

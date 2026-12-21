@@ -4,7 +4,7 @@ For every kind of read the layer makes, through every kind of client wagmi can h
 
 ## A client that batches through Multicall3
 
-- a plain call that names no block: merged. wagmi's readContracts; naming the pin's hash, and to refuse a block that left the chain; the block confirmed; the head asked for
+- a plain call that names no block: merged. viem's multicall; naming the pin's hash, and to refuse a block that left the chain; the block confirmed; the head asked for
 - a plain call that names its own number: as asked. wagmi's readContract; naming the block it named; the block not confirmed; no head asked for
 - a plain call that names its own tag: as asked. wagmi's readContract; naming the block it named; the block not confirmed; no head asked for
 - a plain call that names its own hash: as asked. wagmi's readContract; naming the block it named; the block not confirmed; no head asked for
@@ -12,7 +12,7 @@ For every kind of read the layer makes, through every kind of client wagmi can h
 - a call that names who makes it that names its own number: as asked. wagmi's readContract; naming the block it named; the block not confirmed; no head asked for
 - a call that names who makes it that names its own tag: as asked. wagmi's readContract; naming the block it named; the block not confirmed; no head asked for
 - a call that names who makes it that names its own hash: as asked. wagmi's readContract; naming the block it named; the block not confirmed; no head asked for
-- a batch of two calls that names no block: merged. wagmi's readContracts; naming the pin's hash, and to refuse a block that left the chain; the block confirmed; the head asked for
+- a batch of two calls that names no block: merged. viem's multicall; naming the pin's hash, and to refuse a block that left the chain; the block confirmed; the head asked for
 - a batch of two calls that names its own number: as asked. wagmi's readContracts; naming the block it named; the block not confirmed; no head asked for
 - a batch of two calls that names its own tag: as asked. wagmi's readContracts; naming the block it named; the block not confirmed; no head asked for
 - a batch of two calls that names its own hash: as asked. wagmi's readContracts; naming the block it named; the block not confirmed; no head asked for
@@ -20,7 +20,7 @@ For every kind of read the layer makes, through every kind of client wagmi can h
 - a batch of two calls that names who makes them that names its own number: as asked. wagmi's readContracts; naming the block it named; the block not confirmed; no head asked for
 - a batch of two calls that names who makes them that names its own tag: as asked. wagmi's readContracts; naming the block it named; the block not confirmed; no head asked for
 - a batch of two calls that names who makes them that names its own hash: as asked. wagmi's readContracts; naming the block it named; the block not confirmed; no head asked for
-- a balance that names no block: merged. wagmi's readContracts; naming the pin's hash, and to refuse a block that left the chain; the block confirmed; the head asked for
+- a balance that names no block: merged. viem's multicall; naming the pin's hash, and to refuse a block that left the chain; the block confirmed; the head asked for
 - a balance that names its own number: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
 - a balance that names its own tag: as asked. wagmi's getBalance; naming the block it named; the block not confirmed; no head asked for
 - a simulation that names no block: alone. wagmi's simulateContract; naming the pin's hash, and to refuse a block that left the chain; the block not confirmed; the head asked for

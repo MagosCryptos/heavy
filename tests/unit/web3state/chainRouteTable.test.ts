@@ -12,12 +12,13 @@ const { sent, PIN } = vi.hoisted(() => ({
 		readContracts: vi.fn(),
 		getBalance: vi.fn(),
 		simulateContract: vi.fn(),
-		balanceOf: vi.fn()
+		balanceOf: vi.fn(),
+		multicall: vi.fn()
 	}
 }));
 
 vi.mock('@wagmi/core', () => sent);
-vi.mock('viem/actions', () => ({ getBalance: sent.balanceOf }));
+vi.mock('viem/actions', () => ({ getBalance: sent.balanceOf, multicall: sent.multicall }));
 
 import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
 import { config as settings, configure } from '#lib/web3state/config.js';
@@ -42,7 +43,8 @@ import {
  * the real chain.ts, and what was sent for it must be what the model says
  * (chainRouteModel.ts): through which function, how many times, naming which
  * block, and whether the block it was answered at was confirmed. The second
- * table is what a confirmation does with each thing a node can answer it.
+ * table is what becomes of a merged read for each thing a node can answer
+ * its request with.
  */
 
 const config = { chains: [] } as unknown as Config;
@@ -74,40 +76,62 @@ const OWN_BLOCK: Record<Exclude<Named, 'no block'>, Record<string, unknown>> = {
 	'its own hash': { blockHash: `0x${'3'.repeat(64)}` }
 };
 
-// How the node answers the confirmation of each sending of it, in turn (the
-// last one for every sending after): the block's number, another, or a failure
-type Confirms = 'the block' | 'another block' | 'a failure';
-let confirms: Confirms[] = ['the block'];
+// How the node answers each request of merged reads, in turn (the last one
+// for every request after)
+type Answered =
+	| 'at the block'
+	| 'at another block'
+	| 'that it lacks the block'
+	| 'with no answer'
+	| 'without its block';
+let answered: Answered[] = ['at the block'];
 // What the read itself is answered with
 let reverts = false;
-const REVERT = new Error('execution reverted');
+const REVERT = 'execution reverted';
+const LACKS = 'RPC Request failed.\nDetails: header not found';
+const LIMITED = 'HTTP request failed. Status: 429';
+const UNSAID = 'The contract function "getBlockNumber" returned no data ("0x").';
 
 // What the mocks were sent, a line for each sending
-let log: { by: By; parameters: Record<string, unknown>; confirmation: boolean }[] = [];
+let log: { by: By; parameters: Record<string, unknown>; confirmed: boolean }[] = [];
+const asksItsBlock = (contract: unknown) =>
+	(contract as { functionName: string }).functionName === 'getBlockNumber';
 const record = (by: By, parameters: Record<string, unknown>) => {
-	const [first] = (parameters.contracts ?? []) as { functionName?: string }[];
-	const confirmation = by === "wagmi's readContracts" && first?.functionName === 'getBlockNumber';
-	log.push({ by, parameters, confirmation });
-	return confirmation;
+	const contracts = (parameters.contracts ?? []) as unknown[];
+	log.push({ by, parameters, confirmed: contracts.some(asksItsBlock) });
+	return contracts;
 };
+
+// As viem says how each call of a request ended: a request that failed is
+// every call's failure, the same one
+const failure = (error: Error) => ({ status: 'failure', error });
+function outcomesOf(contracts: unknown[], how: Answered) {
+	const failed =
+		how === 'that it lacks the block' ? LACKS : how === 'with no answer' ? LIMITED : null;
+	if (failed) {
+		const each = failure(new Error(failed));
+		return contracts.map(() => each);
+	}
+	return contracts.map((contract) => {
+		if (!asksItsBlock(contract))
+			return reverts ? failure(new Error(REVERT)) : { status: 'success', result: 5n };
+		if (how === 'without its block') return failure(new Error(UNSAID));
+		return { status: 'success', result: how === 'at the block' ? PIN.number : PIN.number + 1n };
+	});
+}
 
 function answer() {
 	sent.getBlock.mockImplementation(async () => PIN);
 	sent.readContract.mockImplementation(async (_config, parameters) => {
 		record("wagmi's readContract", parameters);
-		if (reverts) throw REVERT;
 		return 5n;
 	});
-	sent.readContracts.mockImplementation(async (_config, parameters) => {
-		if (record("wagmi's readContracts", parameters)) {
-			const asked = log.filter((each) => each.confirmation).length;
-			const says = confirms[Math.min(asked, confirms.length) - 1]!;
-			if (says === 'a failure') throw new Error('The request failed');
-			return [says === 'the block' ? PIN.number : PIN.number + 1n];
-		}
-		return (parameters.contracts as unknown[]).map(() =>
-			reverts ? { status: 'failure', error: REVERT } : { status: 'success', result: 5n }
-		);
+	sent.readContracts.mockImplementation(async (_config, parameters) =>
+		record("wagmi's readContracts", parameters).map(() => ({ status: 'success', result: 5n }))
+	);
+	sent.multicall.mockImplementation(async (_client, parameters) => {
+		const contracts = record("viem's multicall", parameters);
+		return outcomesOf(contracts, answered[Math.min(log.length, answered.length) - 1]!);
 	});
 	sent.getBalance.mockImplementation(async (_config, parameters) => {
 		record("wagmi's getBalance", parameters);
@@ -155,11 +179,10 @@ function make(kind: Kind, block: Record<string, unknown> = {}): Promise<unknown>
 
 // What was sent for the read, as the model says it
 function wasSent(named: Named): Sent | string {
-	const sendings = log.filter((each) => !each.confirmation);
-	const by = new Set(sendings.map((each) => each.by));
+	const by = new Set(log.map((each) => each.by));
 	if (by.size !== 1) return `sent through ${[...by].join(' and ') || 'nothing'}`;
 	const names = new Set(
-		sendings.map(({ parameters }) => {
+		log.map(({ parameters }) => {
 			const { blockHash, blockNumber, blockTag, requireCanonical } = parameters;
 			if (named !== 'no block') {
 				const [name, value] = Object.entries(OWN_BLOCK[named])[0]!;
@@ -175,17 +198,11 @@ function wasSent(named: Named): Sent | string {
 		})
 	);
 	if (names.size !== 1) return `naming ${[...names].join(' and ')}`;
-	const confirmations = log.filter((each) => each.confirmation);
-	// A confirmation is of the same block, in the same words
-	const confirmed = confirmations.every(
-		({ parameters }) => parameters.blockHash === PIN.hash && parameters.requireCanonical === true
-	);
-	if (!confirmed) return 'confirmed at another block than the read';
 	return {
 		by: [...by][0]!,
-		times: sendings.length,
+		times: log.length,
 		names: [...names][0] as Sent['names'],
-		confirmed: confirmations.length > 0,
+		confirmed: log.every((each) => each.confirmed),
 		headAsked: sent.getBlock.mock.calls.length > 0
 	};
 }
@@ -196,7 +213,7 @@ describe('the table of how a read of the chain goes out', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		log = [];
-		confirms = ['the block'];
+		answered = ['at the block'];
 		reverts = false;
 		answer();
 	});
@@ -230,93 +247,127 @@ describe('the table of how a read of the chain goes out', () => {
 		}
 	);
 
-	// What rides with a route rides with every read that takes it: the reads
-	// of a tick go out in one request, so one confirmation is theirs
-	describe('the confirmation', () => {
+	// Every merged read goes out by the one route, so what belongs to it
+	// belongs to each of them
+	describe('a request of merged reads', () => {
 		const merged = ['a plain call', 'a batch of two calls', 'a balance'] as const;
-		const confirmations = () => log.filter((each) => each.confirmation).length;
-		const sendings = () => log.filter((each) => !each.confirmation).length;
+		const calls = (at = 0) =>
+			(log[at]!.parameters.contracts as { functionName: string }[]).map(
+				(each) => each.functionName
+			);
 
 		beforeEach(() => {
 			sent.getClient.mockReturnValue(CLIENT['batches through Multicall3']);
 		});
 
-		it('is one for all the merged reads of a tick', async () => {
+		it('carries all of a tick, and asks which block it is answered at', async () => {
 			await Promise.all(merged.map((kind) => make(kind)));
 
-			expect(sendings()).toBe(3);
-			expect(confirmations()).toBe(1);
-			expect(log.find((each) => each.confirmation)!.parameters).toEqual({
-				blockHash: PIN.hash,
-				requireCanonical: true,
-				chainId: 1,
-				allowFailure: false,
-				contracts: [{ abi: expect.anything(), address: MULTICALL, functionName: 'getBlockNumber' }]
+			expect(log.length).toBe(1);
+			expect(log[0]!.parameters).toMatchObject({ blockHash: PIN.hash, requireCanonical: true });
+			expect(calls().toSorted()).toEqual([
+				'balanceOf',
+				'balanceOf',
+				'getBlockNumber',
+				'getEthBalance'
+			]);
+			expect(log[0]!.parameters.contracts).toContainEqual({
+				abi: expect.anything(),
+				address: MULTICALL,
+				functionName: 'getBlockNumber'
 			});
 		});
 
-		it('is asked again for the reads of another tick', async () => {
-			vi.useFakeTimers();
+		it('is another for the reads of another tick, which asks again', async () => {
 			await make('a plain call');
-			await vi.advanceTimersByTimeAsync(0);
-
 			await make('a balance');
 
-			expect(confirmations()).toBe(2);
+			expect(log.map((each) => each.confirmed)).toEqual([true, true]);
 		});
 
-		it("is not asked on a chain whose Multicall3 says another chain's block", async () => {
+		it("does not ask on a chain whose Multicall3 says another chain's block", async () => {
 			configure({ chain: { id: () => 1, confirmsBlock: (chainId) => chainId !== 1 } });
 
 			await Promise.all(merged.map((kind) => make(kind)));
 
-			expect(sendings()).toBe(3);
-			expect(confirmations()).toBe(0);
+			expect(log.length).toBe(1);
+			expect(log[0]!.confirmed).toBe(false);
 		});
 
 		// The chain a read names is the one whose Multicall3 answers it
-		it('is asked or not by the chain of the read, whichever chain the app reads', async () => {
+		it('asks or not by the chain of the read, whichever chain the app reads', async () => {
 			configure({ chain: { id: () => 1, confirmsBlock: (chainId) => chainId !== 5 } });
-
 			await readContract(config, { ...balanceOf(ALICE), chainId: 5 } as never);
-			expect(confirmations()).toBe(0);
+			expect(log.map((each) => each.confirmed)).toEqual([false]);
 
 			configure({ chain: { id: () => 5, confirmsBlock: (chainId) => chainId !== 5 } });
 			await readContract(config, { ...balanceOf(BOB), chainId: 1 } as never);
-			expect(confirmations()).toBe(1);
-			expect(log.find((each) => each.confirmation)!.parameters.chainId).toBe(1);
+			expect(log.map((each) => each.confirmed)).toEqual([false, true]);
 		});
 
-		it('is asked on the chains the app says nothing of', async () => {
+		it('asks on the chains the app says nothing of', async () => {
 			configure({ chain: { id: () => 1, confirmsBlock: (chainId) => chainId !== 5 } });
 
 			await make('a plain call');
 
-			expect(confirmations()).toBe(1);
+			expect(log.map((each) => each.confirmed)).toEqual([true]);
 		});
 
-		// What a node can answer a confirmation with, by when it comes right:
-		// at once, at the second asking, at the seventh and last, or never
-		const answers = (['another block', 'a failure'] as const).flatMap((wrong) =>
+		// What a node can answer it with, by when it comes right: at once, at
+		// the second asking, at the seventh and last, or never
+		const answers = (
+			[
+				'at another block',
+				'that it lacks the block',
+				'with no answer',
+				'without its block'
+			] as const
+		).flatMap((wrong) =>
 			([1, 2, 7, Infinity] as const).flatMap((rightAt) =>
 				merged.flatMap((kind) =>
 					[false, true].flatMap((reverting) =>
-						[true, false].map((on) => ({ wrong, rightAt, kind, reverting, on }))
+						[true, false].map((asks) => ({ wrong, rightAt, kind, reverting, asks }))
 					)
 				)
 			)
 		);
 
+		// How often it is asked, and what the read is handed at last: the
+		// request's own failure, or null for what the read was answered
+		function becomesOf(wrong: Answered, rightAt: number, asks: boolean) {
+			const askings = Math.min(rightAt, 7);
+			const right = rightAt <= 7;
+			switch (wrong) {
+				// Told only where it is asked
+				case 'at another block':
+					if (!asks) return { askings: 1, failure: null };
+					return {
+						askings,
+						failure: right ? null : 'The node answered at block 8, where it was asked at block 7'
+					};
+				case 'without its block':
+					// Nothing more to learn from asking again: it goes on not saying
+					return { askings: 1, failure: asks && rightAt > 1 ? UNSAID : null };
+				case 'that it lacks the block':
+					return { askings, failure: right ? null : LACKS };
+				// No block's doing: asked again seven times a tick, an RPC that
+				// limits the rate went on limiting it
+				default:
+					return { askings: 1, failure: rightAt > 1 ? LIMITED : null };
+			}
+		}
+
 		it.each(answers)(
-			'answered $wrong until asking $rightAt, for $kind (the read reverts: $reverting; confirming: $on)',
-			async ({ wrong, rightAt, kind, reverting, on }) => {
+			'answered $wrong until asking $rightAt, for $kind (the read reverts: $reverting; it asks its block: $asks)',
+			async ({ wrong, rightAt, kind, reverting, asks }) => {
 				vi.useFakeTimers();
-				if (!on) configure({ chain: { id: () => 1, confirmsBlock: () => false } });
-				confirms =
+				if (!asks) configure({ chain: { id: () => 1, confirmsBlock: () => false } });
+				answered =
 					rightAt === Infinity
 						? [wrong]
-						: [...Array<Confirms>(rightAt - 1).fill(wrong), 'the block'];
+						: [...Array<Answered>(rightAt - 1).fill(wrong), 'at the block'];
 				reverts = reverting;
+				const becomes = becomesOf(wrong, rightAt, asks);
 
 				const ended = make(kind).then(
 					(value) => ({ value }),
@@ -326,47 +377,32 @@ describe('the table of how a read of the chain goes out', () => {
 				await vi.advanceTimersByTimeAsync(10_000);
 				const result = await ended;
 
-				// The read is asked again as often as its confirmation is
-				const askings = on ? Math.min(rightAt, 7) : 1;
-				expect(sendings()).toBe(askings);
-				expect(confirmations()).toBe(on ? askings : 0);
-
-				const unconfirmed = on && rightAt === Infinity;
-				// A balance is a call of Multicall3's here, which fails as any other
-				const failsItself = reverting;
-				if (unconfirmed) {
-					// Whatever the request said, a revert too, it said of another block
-					expect('thrown' in result && result.thrown.message).toBe(
-						wrong === 'another block'
-							? 'The node answered at block 8, where it was asked at block 7'
-							: 'The node did not say which block it answered at'
-					);
-				} else if (failsItself && kind === 'a batch of two calls') {
-					// Each call's own failure, as the batch allows
+				expect(log.length).toBe(becomes.askings);
+				expect(new Set(log.map((each) => each.confirmed))).toEqual(new Set([asks]));
+				const failed = becomes.failure ?? (reverting ? REVERT : null);
+				// A request that failed has every read of it fail, a batch as a
+				// whole; one call's failure is the call's, as the batch allows, and
+				// so is the request's where nothing tells the two apart
+				if (failed && kind === 'a batch of two calls' && (becomes.failure === null || !asks))
 					expect(result).toEqual({
-						value: [
-							{ status: 'failure', error: REVERT },
-							{ status: 'failure', error: REVERT }
-						]
+						value: [failure(new Error(failed)), failure(new Error(failed))]
 					});
-				} else if (failsItself) {
-					expect(result).toEqual({ thrown: REVERT });
-				} else {
-					expect('value' in result).toBe(true);
-				}
+				else if (failed) expect(result).toEqual({ thrown: new Error(failed) });
+				else expect('value' in result).toBe(true);
 			}
 		);
 
-		it('asks again a quarter of a second apart', async () => {
+		it('is asked again a quarter of a second later', async () => {
 			vi.useFakeTimers();
-			confirms = ['another block', 'the block'];
+			answered = ['at another block', 'at the block'];
 
 			void make('a plain call');
 			await vi.advanceTimersByTimeAsync(249);
-			expect(confirmations()).toBe(1);
-			await vi.advanceTimersByTimeAsync(1);
+			expect(log.length).toBe(1);
+			// And the tick its calls are gathered in, which is 1 ms of a faked clock
+			await vi.advanceTimersByTimeAsync(2);
 
-			expect(confirmations()).toBe(2);
+			expect(log.length).toBe(2);
 		});
 	});
 
