@@ -28,6 +28,7 @@ const OPEN_BUTTON = 'Open Leveraged Position';
 const DIALOG = { role: 'dialog' };
 // What the modal says over the review, once the flow's steps are built from the chain
 const REVIEW_NOTE = 'Check these figures. Nothing is sent until you confirm.';
+const SWAP_ACCEPTED = 'I understand what this swap gives up and want to proceed';
 // Seconds the app may take for its live reads and the swap quote
 const LIVE_READS_SEC = 40;
 
@@ -230,10 +231,15 @@ Scenario(
 		I.dontSee('Retry', DIALOG);
 		I.seeWalletNotAsked();
 
-		// Back on the form as it was typed, which takes a quote at the new price
+		// Back on the form as it was typed, which takes a quote at the new price.
+		// It buys the ETH about 6% over the oracle, which the page says, and has
+		// accepted before the position may open
 		I.click('Start again', DIALOG);
 		I.dontSeeElement(DIALOG);
 		I.seeInField(DEPOSIT_FIELD, '2');
+		I.waitForText('Bought over the oracle price', LIVE_READS_SEC, 'main');
+		I.waitForButtonDisabled(OPEN_BUTTON, LIVE_READS_SEC);
+		I.click(SWAP_ACCEPTED, 'main');
 		I.waitForButtonEnabled(OPEN_BUTTON, LIVE_READS_SEC);
 		I.click(OPEN_BUTTON);
 		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);

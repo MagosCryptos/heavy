@@ -16,6 +16,7 @@ Feature('Loans you hold: leverage');
 const DIALOG = { role: 'dialog' };
 const TABS = { role: 'tablist' };
 const REVIEW_NOTE = 'Check these figures. Nothing is sent until you confirm.';
+const SWAP_ACCEPTED = 'I understand what this swap gives up and want to proceed';
 
 type Tx = { to: string; data: `0x${string}`; value?: string };
 
@@ -54,9 +55,14 @@ Scenario(
 		I.dontSee('Retry', DIALOG);
 		I.seeWalletNotAsked();
 
-		// Back on the form, which quotes again at the new price
+		// Back on the form, which quotes again at the new price. It buys the
+		// wstETH about 6% over the oracle, which the page says, and has accepted
+		// before the change may be sent
 		I.click('Start again', DIALOG);
 		I.dontSeeElement(DIALOG);
+		I.waitForText('Bought over the oracle price', LIVE_READS_SEC, 'main');
+		I.waitForButtonDisabled('Increase to 2.0x', LIVE_READS_SEC);
+		I.click(SWAP_ACCEPTED, 'main');
 		I.waitForButtonEnabled('Increase to 2.0x', LIVE_READS_SEC);
 		I.click('Increase to 2.0x', 'main');
 		I.waitForText(REVIEW_NOTE, LIVE_READS_SEC, DIALOG);
