@@ -22,6 +22,7 @@ beforeEach(() => {
 const STATE: GovernanceState = {
 	epoch: 5n,
 	epochStart: BigInt(Math.floor(Date.now() / 1000) - 3600),
+	cutoffStart: BigInt(Math.floor(Date.now() / 1000) - 3600 + 518400),
 	epochEnd: BigInt(Math.floor(Date.now() / 1000) - 3600 + 604800),
 	countedVoteLQTY: 0n,
 	countedVoteOffset: 0n

@@ -31,7 +31,11 @@ import { httpsUrl } from '#lib/utils/safeUrl.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { fetchApiInitiatives, fetchLatestCompletedEpoch } from './api.js';
 import { readBribeToken } from './bribes.js';
-import { EPOCH_DURATION, initiativeStatusFromNumber } from '#lib/internals/protocol/rules.js';
+import {
+	EPOCH_DURATION,
+	EPOCH_VOTING_CUTOFF,
+	initiativeStatusFromNumber
+} from '#lib/internals/protocol/rules.js';
 
 // The votes of an allocation as its source sends them: decimal strings, and an
 // epoch the governance API writes as a number and the subgraph as text
@@ -211,6 +215,7 @@ export async function readGovernanceState(): Promise<GovernanceState> {
 	return {
 		epoch,
 		epochStart,
+		cutoffStart: epochStart + EPOCH_VOTING_CUTOFF,
 		epochEnd: epochStart + EPOCH_DURATION,
 		countedVoteLQTY: globalState[0],
 		countedVoteOffset: globalState[1]

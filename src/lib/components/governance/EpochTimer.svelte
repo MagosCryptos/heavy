@@ -12,39 +12,39 @@
 
 	let { governanceState, period, blockTime }: Props = $props();
 
-	// What is left of the epoch, or null until it is known
-	const timeRemaining = $derived.by(() => {
-		if (!governanceState || blockTime === null) return null;
-
-		const seconds = Math.max(0, Number(governanceState.epochEnd - blockTime));
+	/** What is left until `end`, in days and hours, hours and minutes, or the last minutes */
+	function timeLeft(end: bigint, now: bigint): string {
+		const seconds = Math.max(0, Number(end - now));
 		const days = Math.floor(seconds / 86400);
 		const hours = Math.floor((seconds % 86400) / 3600);
 		const minutes = Math.floor((seconds % 3600) / 60);
 
-		if (days > 0) {
-			return `${days}d ${hours}h`;
-		} else if (hours > 0) {
-			return `${hours}h ${minutes}m`;
-		} else {
-			// The time moves once a block, so no seconds
-			return minutes > 0 ? `${minutes}m` : '<1m';
-		}
-	});
-
-	const periodLabel = $derived(period === 'cutoff' ? 'Voting Cutoff' : 'Voting Period');
+		if (days > 0) return `${days}d ${hours}h`;
+		if (hours > 0) return `${hours}h ${minutes}m`;
+		// The time moves once a block, so no seconds
+		return minutes > 0 ? `${minutes}m` : '<1m';
+	}
 </script>
 
-{#if governanceState && timeRemaining !== null}
+{#if governanceState && blockTime !== null}
 	<div class="epoch-timer">
 		<div class="epoch-info">
 			<span class="epoch-label">Epoch</span>
 			<span class="epoch-number">{governanceState.epoch.toString()}</span>
 		</div>
+		<!-- New and larger upvotes close a day before the epoch does -->
 		<div class="timer-info">
-			<span class="timer-label">{periodLabel}</span>
-			<span class={['timer-value', { cutoff: period === 'cutoff' }]}>
-				{timeRemaining}
-			</span>
+			{#if period === 'cutoff'}
+				<span class="timer-label">Upvotes</span>
+				<span class="timer-value cutoff">Closed</span>
+			{:else}
+				<span class="timer-label">Upvotes close in</span>
+				<span class="timer-value open">{timeLeft(governanceState.cutoffStart, blockTime)}</span>
+			{/if}
+		</div>
+		<div class="timer-info">
+			<span class="timer-label">Epoch ends in</span>
+			<span class="timer-value">{timeLeft(governanceState.epochEnd, blockTime)}</span>
 		</div>
 	</div>
 {:else}
@@ -58,6 +58,7 @@
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
+		gap: var(--space-16);
 		padding: var(--space-16);
 		background-color: var(--color-surface);
 		border: 1px solid var(--color-border);
@@ -90,6 +91,9 @@
 	.timer-value {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-semibold);
+	}
+
+	.timer-value.open {
 		color: var(--color-success-text);
 	}
 

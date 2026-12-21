@@ -445,6 +445,7 @@ describe('governance readers', () => {
 			expect(state).toEqual({
 				epoch: 5n,
 				epochStart: 1_700_000_000n,
+				cutoffStart: 1_700_518_400n,
 				epochEnd: 1_700_604_800n,
 				countedVoteLQTY: 11n,
 				countedVoteOffset: 22n

@@ -28,6 +28,7 @@ function governanceState(epoch: bigint): GovernanceState {
 	return {
 		epoch,
 		epochStart: 1_700_000_000n,
+		cutoffStart: 1_700_518_400n,
 		epochEnd: 1_700_604_800n,
 		countedVoteLQTY: 0n,
 		countedVoteOffset: 0n

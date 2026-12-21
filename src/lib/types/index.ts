@@ -279,6 +279,8 @@ export type GovernancePeriod = 'voting' | 'cutoff';
 export interface GovernanceState {
 	epoch: bigint;
 	epochStart: bigint;
+	/** The last second Governance takes a new or larger upvote, a day before the epoch ends */
+	cutoffStart: bigint;
 	epochEnd: bigint;
 	countedVoteLQTY: bigint;
 	countedVoteOffset: bigint;

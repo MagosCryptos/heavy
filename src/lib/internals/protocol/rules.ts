@@ -891,7 +891,7 @@ export const INITIATIVE_STATUS_LABELS: Record<InitiativeStatus, string> = {
 export const EPOCH_DURATION = 604_800n;
 
 /** Seconds into an epoch after which upvotes are refused: 6 of its 7 days */
-const EPOCH_VOTING_CUTOFF = 518_400n;
+export const EPOCH_VOTING_CUTOFF = 518_400n;
 
 /**
  * The epoch's period at the chain's time: voting for its first 6 days, then
