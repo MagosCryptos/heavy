@@ -21,7 +21,11 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	})
 }));
 
-import { findFreeOwnerIndex, getZapperTroveId } from '#lib/internals/troves/ownerIndex.js';
+import {
+	findFreeOwnerIndex,
+	getDirectTroveId,
+	getZapperTroveId
+} from '#lib/internals/troves/ownerIndex.js';
 
 // The mainnet ETH-branch zapper (LeverageWETHZapper)
 const ETH_ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
@@ -32,6 +36,24 @@ const OWNER = '0x1234567890123456789012345678901234567890' as const;
 const NON_EXISTENT = 0;
 const ACTIVE = 1;
 const CLOSED = 2;
+
+// Loans on mainnet's ETH branch opened by calling BorrowerOperations itself:
+// each id's owner as TroveNFT gives it (block 26678589), and no zapper is its
+// receiver. The chain-only listing finds such loans by this id
+describe('getDirectTroveId', () => {
+	it.each([
+		[
+			'0xd06AC2cb3B119e5c83F1c9d5E54BD3f5fC2774A0',
+			'0x14af6bc807db047254b5f656ce53a40b630442ec32794aa3f0ec562a4b603b63'
+		],
+		[
+			'0xbe8205805C5697088989c633421814567f91Daee',
+			'0x2c1391c476c118ef814fe32b9cc1cf86b085db5d63cbfb5ae9a4b6baaec196fa'
+		]
+	] as const)('is the id of the first loan %s opened that way', (owner, troveId) => {
+		expect(getDirectTroveId(owner, 0n)).toBe(BigInt(troveId));
+	});
+});
 
 describe('getZapperTroveId', () => {
 	// Real troves opened through the mainnet ETH zapper, read from the subgraph

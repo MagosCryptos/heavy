@@ -417,6 +417,21 @@ describe('borrow form: typed amounts to calldata', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	it(
+		'opens at the minimum debt of 2,000 BOLD, and not a BOLD under it',
+		async () => {
+			const target = await mountPage();
+			fill(target, ['2', '1999', '5']);
+			await tick();
+			expect(submitButton(target).disabled).toBe(true);
+
+			fill(target, ['2', '2000', '5']);
+			await tick();
+			expect(submitButton(target).disabled).toBe(false);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// The open sends the collateral and the 0.0375 ETH gas deposit as ETH. The
 	// form refused neither, and the open reverted.
 	it(

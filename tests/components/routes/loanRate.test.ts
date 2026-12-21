@@ -516,6 +516,32 @@ describe('loan rate page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// BorrowerOperations takes 0.5% to 250%, and refuses any change of a loan a
+	// redemption left under the minimum debt
+	it(
+		'takes a typed rate within the protocol’s bounds only, and none for a zombie loan',
+		async () => {
+			const target = await mountPage(makeTrove());
+			for (const [rate, takes] of [
+				['0.4', false],
+				['0.5', true],
+				['250', true],
+				['250.1', false]
+			] as const) {
+				setRate(target, rate);
+				await tick();
+				expect([rate, !submitButton(target).disabled]).toEqual([rate, takes]);
+			}
+			cleanup?.();
+
+			const zombie = await mountPage(makeTrove({ debt: 1500n * WAD, isZombie: true }));
+			setRate(zombie, '7');
+			await tick();
+			expect(submitButton(zombie).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	describe('leaving a delegate', () => {
 		// A batch rate whose percentage does not survive a Number round-trip:
 		// parsing the displayed value back gives a different bigint.
