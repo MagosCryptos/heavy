@@ -15,6 +15,9 @@ const MOCK_TROVE_ID = '12345';
 
 const JOIN_FEE = 100n;
 const REMOVE_FEE = 50n;
+// What the form showed, a little before the fees above were predicted
+const SHOWN_JOIN_FEE = 98n;
+const SHOWN_REMOVE_FEE = 49n;
 // The batch's current rate, between its 4% minimum and 8% maximum
 const BATCH_RATE = 65000000000000000n;
 
@@ -28,6 +31,23 @@ function makeSetRequest(overrides: Partial<SetBatchManagerRequest> = {}): SetBat
 		branchId: 1,
 		troveId: MOCK_TROVE_ID,
 		batchManager: MOCK_BATCH_MANAGER,
+		shownFee: SHOWN_JOIN_FEE,
+		...overrides
+	};
+}
+
+function makeSwitchRequest(
+	overrides: Partial<SwitchBatchManagerRequest> = {}
+): SwitchBatchManagerRequest {
+	return {
+		recipeId: 'switchBatchManager',
+		account: MOCK_ACCOUNT,
+		branchId: 1,
+		troveId: MOCK_TROVE_ID,
+		newBatchManager: MOCK_BATCH_MANAGER,
+		currentInterestRate: 45000000000000000n,
+		newInterestRate: 60000000000000000n,
+		shownFee: SHOWN_JOIN_FEE,
 		...overrides
 	};
 }
@@ -41,7 +61,7 @@ function makeRemoveRequest(
 		branchId: 1,
 		troveId: MOCK_TROVE_ID,
 		newInterestRate: 55000000000000000n,
-		noFee: false,
+		shownFee: SHOWN_REMOVE_FEE,
 		...overrides
 	};
 }
@@ -102,7 +122,13 @@ describe('BatchDelegation Flow Integration', () => {
 			expect(call.functionName).toBe('setInterestBatchManager');
 			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
 			// [troveId, batchManager, upperHint, lowerHint, maxUpfrontFee]
-			expect(call.args).toEqual([12345n, MOCK_BATCH_MANAGER, 111n, 222n, (JOIN_FEE * 110n) / 100n]);
+			expect(call.args).toEqual([
+				12345n,
+				MOCK_BATCH_MANAGER,
+				111n,
+				222n,
+				(SHOWN_JOIN_FEE * 110n) / 100n
+			]);
 		});
 
 		it('predicts the join fee for the right trove and batch', async () => {
@@ -154,21 +180,9 @@ describe('BatchDelegation Flow Integration', () => {
 	});
 
 	describe('switchBatchManager (already in a batch)', () => {
-		function makeSwitchRequest(): SwitchBatchManagerRequest {
-			return {
-				recipeId: 'switchBatchManager',
-				account: MOCK_ACCOUNT,
-				branchId: 1,
-				troveId: MOCK_TROVE_ID,
-				newBatchManager: MOCK_BATCH_MANAGER,
-				currentInterestRate: 45000000000000000n,
-				newInterestRate: 60000000000000000n
-			};
-		}
-
-		// It was uncapped (maxUint256) while a plain join is capped at the
-		// prediction plus 10%. A switch is a free leave and then a join.
-		it('calls switchBatchManager with remove/add hints and the join fee plus headroom', async () => {
+		// It was uncapped (maxUint256) while a plain join is capped a tenth over
+		// the fee. A switch is a free leave and then a join.
+		it('calls switchBatchManager with remove/add hints and the shown join fee plus headroom', async () => {
 			const { getSwitchBatchManagerSteps } =
 				await import('#lib/internals/recipes/batchDelegation.js');
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
@@ -188,7 +202,7 @@ describe('BatchDelegation Flow Integration', () => {
 				MOCK_BATCH_MANAGER,
 				111n,
 				222n,
-				(JOIN_FEE * 110n) / 100n
+				(SHOWN_JOIN_FEE * 110n) / 100n
 			]);
 			const predictCall = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'predictJoinBatchInterestRateUpfrontFee'
@@ -209,8 +223,24 @@ describe('BatchDelegation Flow Integration', () => {
 		});
 	});
 
+	// The step predicts the fee once more as it is sent: past a tenth over the
+	// one the user confirmed, nothing is
+	it('sends no join, switch or leave for much more than the fee shown', async () => {
+		const recipes = await import('#lib/internals/recipes/batchDelegation.js');
+		const under = (fee: bigint) => ({ shownFee: (fee * 9n) / 10n });
+
+		for (const steps of [
+			await recipes.getSetBatchManagerSteps(makeSetRequest(under(JOIN_FEE))),
+			await recipes.getSwitchBatchManagerSteps(makeSwitchRequest(under(JOIN_FEE))),
+			await recipes.getRemoveFromBatchSteps(makeRemoveRequest(under(REMOVE_FEE)))
+		]) {
+			await expect(steps[0]!.send()).rejects.toThrow('than the one you were shown');
+		}
+		expect(mockWriteContract).not.toHaveBeenCalled();
+	});
+
 	describe('removeFromBatch (leave a batch)', () => {
-		it('calls removeFromBatch with the predicted fee plus headroom', async () => {
+		it('calls removeFromBatch with the shown fee plus headroom', async () => {
 			const { getRemoveFromBatchSteps } = await import('#lib/internals/recipes/batchDelegation.js');
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest());
 			expect(steps).toHaveLength(1);
@@ -226,7 +256,7 @@ describe('BatchDelegation Flow Integration', () => {
 				55000000000000000n,
 				111n,
 				222n,
-				(REMOVE_FEE * 110n) / 100n
+				(SHOWN_REMOVE_FEE * 110n) / 100n
 			]);
 		});
 
@@ -234,7 +264,7 @@ describe('BatchDelegation Flow Integration', () => {
 		// once the delegate has moved that rate, which the page has yet to read
 		it('does not leave a batch the form called free to leave once the chain would charge for it', async () => {
 			const { getRemoveFromBatchSteps } = await import('#lib/internals/recipes/batchDelegation.js');
-			const steps = await getRemoveFromBatchSteps(makeRemoveRequest({ noFee: true }));
+			const steps = await getRemoveFromBatchSteps(makeRemoveRequest({ shownFee: 0n }));
 
 			await expect(steps[0]!.send()).rejects.toThrow('This change was free when you started');
 			expect(mockWriteContract).not.toHaveBeenCalled();

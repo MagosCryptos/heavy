@@ -200,8 +200,8 @@ export class RateChangeForm extends LoanTab {
 	// previous one is charged an upfront fee of roughly a week's interest on
 	// the *entire* debt — on a large loan that is hundreds of BOLD, and the
 	// protocol gives no warning. Predict it here so the user sees the number
-	// before signing; the flows cap the transaction just above the same
-	// prediction.
+	// before signing; the request carries it, and its recipe holds the
+	// transaction to it.
 	//
 	// Whether the cooldown is over is the chain's to say, by its own time. By
 	// this device's clock, one that ran ahead had the page call a change free
@@ -274,6 +274,13 @@ export class RateChangeForm extends LoanTab {
 			? this.#joining !== null
 			: this.#isValidManualChange && this.cooldown.running && !this.leavesAtCurrentRate
 	);
+	// The fee the change is said to add: none where it is free, and null while it
+	// isn't known, as while the row above still shows the one of the rate typed
+	// before (a value kept from other inputs was read at no time)
+	readonly #shownFee = $derived.by(() => {
+		if (!this.#chargesFee) return 0n;
+		return this.upfrontFee.updatedAt === null ? null : this.upfrontFee.current;
+	});
 	readonly ccrBlock = $derived(
 		this.hasTrove && !this.isZombie && this.#chargesFee
 			? ccrRestrictionFor('fee', this.loan.branchId, {
@@ -296,7 +303,7 @@ export class RateChangeForm extends LoanTab {
 	readonly feeReview = $derived.by((): TxReviewItem[] | undefined => {
 		const effectiveRate = this.#effectiveRate;
 		if (!this.#chargesFee || effectiveRate === null) return undefined;
-		const fee = this.upfrontFee.current;
+		const fee = this.#shownFee;
 		return [
 			...(this.#joining ? [{ label: 'Delegate', value: this.#joining.name }] : []),
 			{
@@ -378,6 +385,7 @@ export class RateChangeForm extends LoanTab {
 		if (!this.isValid || !trove) return null;
 		const branchId = this.loan.branchId;
 		const troveId = this.loan.troveId;
+		const shownFee = this.#shownFee;
 
 		if (joining && this.isInBatch) {
 			// Already delegated: setInterestBatchManager reverts for troves
@@ -389,7 +397,8 @@ export class RateChangeForm extends LoanTab {
 				troveId,
 				newBatchManager: joining.address,
 				currentInterestRate: trove.interestRate,
-				newInterestRate: joining.interestRate
+				newInterestRate: joining.interestRate,
+				shownFee
 			};
 		}
 		if (joining) {
@@ -399,7 +408,8 @@ export class RateChangeForm extends LoanTab {
 				account,
 				branchId,
 				troveId,
-				batchManager: joining.address
+				batchManager: joining.address,
+				shownFee
 			};
 		}
 		if (typed === null) return null;
@@ -411,7 +421,7 @@ export class RateChangeForm extends LoanTab {
 				branchId,
 				troveId,
 				newInterestRate: removeFromBatchRate(trove.interestRate, this.keepingRate, typed),
-				noFee: !this.#chargesFee
+				shownFee
 			};
 		}
 		// Simple rate adjustment, at exactly the typed rate
@@ -421,7 +431,7 @@ export class RateChangeForm extends LoanTab {
 			branchId,
 			troveId,
 			newInterestRate: typed,
-			noFee: !this.#chargesFee
+			shownFee
 		};
 	}
 }

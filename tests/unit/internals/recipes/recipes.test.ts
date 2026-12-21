@@ -656,7 +656,7 @@ describe('Transaction Flow Steps', () => {
 						...loan,
 						recipeId: 'adjustInterestRate',
 						newInterestRate: 1n,
-						noFee: false
+						shownFee: 0n
 					}),
 				'loan/rate/',
 				'/'
@@ -664,7 +664,12 @@ describe('Transaction Flow Steps', () => {
 			[
 				'setBatchManager',
 				() =>
-					linksOf(setBatchManagerRecipe, { ...loan, recipeId: 'setBatchManager', batchManager }),
+					linksOf(setBatchManagerRecipe, {
+						...loan,
+						recipeId: 'setBatchManager',
+						batchManager,
+						shownFee: 0n
+					}),
 				'loan/rate/',
 				'loan/'
 			],
@@ -676,7 +681,8 @@ describe('Transaction Flow Steps', () => {
 						recipeId: 'switchBatchManager',
 						newBatchManager: batchManager,
 						currentInterestRate: 1n,
-						newInterestRate: 1n
+						newInterestRate: 1n,
+						shownFee: 0n
 					}),
 				'loan/rate/',
 				'loan/'
@@ -688,7 +694,7 @@ describe('Transaction Flow Steps', () => {
 						...loan,
 						recipeId: 'removeFromBatch',
 						newInterestRate: 1n,
-						noFee: false
+						shownFee: 0n
 					}),
 				'loan/rate/',
 				'loan/'

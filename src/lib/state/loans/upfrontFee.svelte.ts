@@ -1,6 +1,7 @@
 // The upfront fee a transaction would be charged, predicted for the page's
-// inputs. Display-only: the on-chain cap is set by the flow. Create during
-// component initialisation.
+// inputs, to show. A rate change is held to what was shown
+// (`internals/recipes/rateChangeFee.ts`); the forms that borrow send no limit
+// (docs/decisions.md). Create during component initialisation.
 
 import {
 	predictAdjustInterestRateUpfrontFee,

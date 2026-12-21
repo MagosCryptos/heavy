@@ -60,7 +60,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<Wa
 			request.newInterestRate,
 			upperHint,
 			lowerHint,
-			rateChangeFeeCap(predictedFee, request)
+			rateChangeFeeCap(predictedFee, request.shownFee)
 		]
 	});
 }

@@ -337,6 +337,7 @@ describe('loan rate page', () => {
 			async () => {
 				const target = await mountPage(makeTrove());
 				await pickDelegate(target);
+				await vi.waitFor(() => expect(target.textContent).toContain('42.00'));
 
 				expect(submitButton(target).disabled).toBe(false);
 				target
@@ -347,7 +348,8 @@ describe('loan rate page', () => {
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					recipeId: 'setBatchManager',
-					batchManager: DELEGATE_ADDRESS
+					batchManager: DELEGATE_ADDRESS,
+					shownFee: 42n * WAD
 				});
 			},
 			MOUNT_TEST_TIMEOUT
@@ -405,6 +407,7 @@ describe('loan rate page', () => {
 					makeTrove({ isInBatch: true, batchManager: '0x3333333333333333333333333333333333333333' })
 				);
 				await pickDelegate(target);
+				await vi.waitFor(() => expect(target.textContent).toContain('42.00'));
 
 				target
 					.querySelector('form')!
@@ -414,7 +417,8 @@ describe('loan rate page', () => {
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					recipeId: 'switchBatchManager',
 					newBatchManager: DELEGATE_ADDRESS,
-					newInterestRate: delegate.interestRate
+					newInterestRate: delegate.interestRate,
+					shownFee: 42n * WAD
 				});
 			},
 			MOUNT_TEST_TIMEOUT
@@ -623,8 +627,8 @@ describe('loan rate page', () => {
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					recipeId: 'removeFromBatch',
 					newInterestRate: batchRate,
-					// The page says so, inside the cooldown too: the recipe holds it to that
-					noFee: true
+					// The page says it is free, inside the cooldown too: the recipe holds it to that
+					shownFee: 0n
 				});
 			},
 			MOUNT_TEST_TIMEOUT
@@ -674,7 +678,7 @@ describe('loan rate page', () => {
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					recipeId: 'removeFromBatch',
 					newInterestRate: batchRate,
-					noFee: true
+					shownFee: 0n
 				});
 			},
 			MOUNT_TEST_TIMEOUT
@@ -694,10 +698,18 @@ describe('loan rate page', () => {
 			MOUNT_TEST_TIMEOUT
 		);
 
+		// Leaving at the delegate's rate is free and at another is not. While the
+		// fee of the rate just typed was on its way, the review said the other's:
+		// "0.00 BOLD, added to your debt"
 		it(
-			'sends the entered rate when leaving at a new one',
+			'sends the entered rate when leaving at a new one, with the fee of that one',
 			async () => {
+				mockPredictRemoveFromBatchFee.mockImplementation(
+					async (_branch: BranchId, _trove: bigint, rate: bigint) =>
+						rate === batchRate ? 0n : 12n * WAD
+				);
 				const target = await mountPage(batchedTrove());
+				await vi.waitFor(() => expect(previewValue(target, 'Upfront Fee')).toBe('0.00BOLD'));
 				setRate(target, '6');
 				await tick();
 
@@ -706,12 +718,19 @@ describe('loan rate page', () => {
 
 				submit(target);
 				await settle();
+				await vi.waitFor(() => expect(previewValue(target, 'Upfront Fee')).toBe('12.00BOLD'));
+				submit(target);
+				await settle();
 
-				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
-					recipeId: 'removeFromBatch',
-					newInterestRate: parseEther('0.06'),
-					noFee: false
-				});
+				const sent = mockStartFlow.mock.calls.map(([request, { review }]) => ({
+					...request,
+					said: review.at(-1).value
+				}));
+				const leave = { recipeId: 'removeFromBatch', newInterestRate: parseEther('0.06') };
+				expect(sent).toMatchObject([
+					{ ...leave, shownFee: null, said: 'About a week of interest on your whole debt' },
+					{ ...leave, shownFee: 12n * WAD, said: '12.00 BOLD, added to your debt' }
+				]);
 			},
 			MOUNT_TEST_TIMEOUT
 		);
@@ -1000,14 +1019,17 @@ describe('loan rate page', () => {
 				const daysAgo = (days: number, chainTime: bigint) =>
 					makeTrove({ lastInterestRateAdjTime: chainTime - BigInt(days * 86400) });
 
+				const fees = await import('#lib/internals/troves/fees.js');
+				vi.mocked(fees.predictAdjustInterestRateUpfrontFee).mockResolvedValue(12n * WAD);
 				// The device's clock says the cooldown ended years ago
 				const charged = await mountPage(daysAgo(5, CHAIN_TIME));
 				setRate(charged, '6');
 				await vi.waitFor(() => expect(charged.textContent).toContain('This change is not free'));
 				expect(charged.textContent).toContain('Waiting 2d 0h avoids it');
 				expect(charged.textContent).not.toContain('No upfront fee');
+				await vi.waitFor(() => expect(charged.textContent).toContain('12.00'));
 				await submitted(charged);
-				expect(mockStartFlow.mock.calls[0]![0].noFee).toBe(false);
+				expect(mockStartFlow.mock.calls[0]![0].shownFee).toBe(12n * WAD);
 				expect(mockStartFlow.mock.calls[0]![1].review).toBeDefined();
 				cleanup?.();
 
@@ -1020,7 +1042,7 @@ describe('loan rate page', () => {
 				await vi.waitFor(() => expect(free.textContent).toContain('No upfront fee'));
 				expect(free.textContent).not.toContain('This change is not free');
 				await submitted(free);
-				expect(mockStartFlow.mock.calls[1]![0].noFee).toBe(true);
+				expect(mockStartFlow.mock.calls[1]![0].shownFee).toBe(0n);
 				expect(mockStartFlow.mock.calls[1]![1].review).toBeUndefined();
 			},
 			MOUNT_TEST_TIMEOUT

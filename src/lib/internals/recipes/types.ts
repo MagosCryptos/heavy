@@ -122,16 +122,23 @@ export interface UrgentRedemptionRequest extends BaseTxRequest {
 	minCollateral: bigint;
 }
 
-// Adjust interest rate
-export interface AdjustInterestRateRequest extends BaseTxRequest {
-	recipeId: 'adjustInterestRate';
+// What every change of a loan's rate names: a rate typed, or a batch joined,
+// switched or left
+interface RateChangeBase extends BaseTxRequest {
 	branchId: BranchId;
 	troveId: string;
+	/**
+	 * The upfront fee the form showed for it: 0 where it said there is none,
+	 * null where it had no figure. The recipe holds the change to it
+	 * (`rateChangeFeeCap`)
+	 */
+	shownFee: bigint | null;
+}
+
+// Adjust interest rate
+export interface AdjustInterestRateRequest extends RateChangeBase {
+	recipeId: 'adjustInterestRate';
 	newInterestRate: bigint;
-	/** The form said it is charged no upfront fee: one that would be is not sent */
-	noFee: boolean;
-	// No maxUpfrontFee: the recipe predicts the fee at execution time and caps
-	// the transaction just above it, the same way the batch recipes do.
 }
 
 // Open leveraged position (multiply)
@@ -182,18 +189,14 @@ export interface CloseLeverageRequest extends BaseTxRequest {
 }
 
 // Join a batch manager for interest rate delegation
-export interface SetBatchManagerRequest extends BaseTxRequest {
+export interface SetBatchManagerRequest extends RateChangeBase {
 	recipeId: 'setBatchManager';
-	branchId: BranchId;
-	troveId: string;
 	batchManager: Address; // The batch manager to delegate to
 }
 
 // Switch to a different batch manager (trove already delegated)
-export interface SwitchBatchManagerRequest extends BaseTxRequest {
+export interface SwitchBatchManagerRequest extends RateChangeBase {
 	recipeId: 'switchBatchManager';
-	branchId: BranchId;
-	troveId: string;
 	newBatchManager: Address;
 	// The trove's current (old batch) rate — locates its list position for removal
 	currentInterestRate: bigint;
@@ -202,13 +205,9 @@ export interface SwitchBatchManagerRequest extends BaseTxRequest {
 }
 
 // Leave a batch manager (return to manual interest rate management)
-export interface RemoveFromBatchRequest extends BaseTxRequest {
+export interface RemoveFromBatchRequest extends RateChangeBase {
 	recipeId: 'removeFromBatch';
-	branchId: BranchId;
-	troveId: string;
 	newInterestRate: bigint; // Rate to set after leaving batch
-	/** The form said it is charged no upfront fee: one that would be is not sent */
-	noFee: boolean;
 }
 
 // Governance voting - allocate voting power to initiatives

@@ -250,14 +250,14 @@ const CASES: Record<BranchRequest['recipeId'], Case[]> = {
 				...loan,
 				recipeId: 'adjustInterestRate',
 				newInterestRate: WAD / 10n,
-				noFee: false
+				shownFee: 0n
 			},
 			eth: ['BorrowerOperations.adjustTroveInterestRate']
 		}
 	],
 	setBatchManager: [
 		{
-			request: { ...loan, recipeId: 'setBatchManager', batchManager: DELEGATE },
+			request: { ...loan, recipeId: 'setBatchManager', batchManager: DELEGATE, shownFee: 0n },
 			eth: ['BorrowerOperations.setInterestBatchManager']
 		}
 	],
@@ -268,14 +268,15 @@ const CASES: Record<BranchRequest['recipeId'], Case[]> = {
 				recipeId: 'switchBatchManager',
 				newBatchManager: DELEGATE,
 				currentInterestRate: WAD / 20n,
-				newInterestRate: WAD / 10n
+				newInterestRate: WAD / 10n,
+				shownFee: 0n
 			},
 			eth: ['BorrowerOperations.switchBatchManager']
 		}
 	],
 	removeFromBatch: [
 		{
-			request: { ...loan, recipeId: 'removeFromBatch', newInterestRate: WAD / 10n, noFee: false },
+			request: { ...loan, recipeId: 'removeFromBatch', newInterestRate: WAD / 10n, shownFee: 0n },
 			eth: ['BorrowerOperations.removeFromBatch']
 		}
 	],

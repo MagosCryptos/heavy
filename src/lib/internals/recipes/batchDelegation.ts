@@ -7,7 +7,6 @@ import {
 	predictJoinBatchUpfrontFee,
 	predictRemoveFromBatchUpfrontFee
 } from '#lib/internals/troves/fees.js';
-import { withFeeHeadroom } from '#lib/internals/protocol/rules.js';
 import { getBatchInterestRate } from '#lib/internals/troves/troveData.js';
 import { defineRecipe } from './defineRecipe.js';
 import type {
@@ -55,10 +54,9 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 	const batchRate = await getBatchInterestRate(request.branchId, request.batchManager);
 	const { upperHint, lowerHint } = await getTroveOperationHints(request.branchId, batchRate);
 
-	// Joining a batch charges an upfront fee when the trove's rate changed
-	// recently — predict it instead of passing 0, which reverts in that case.
-	// The batch's rate limits and change period are registration parameters
-	// of the batch itself, not arguments to setInterestBatchManager.
+	// Joining a batch always charges the upfront fee, whenever the trove's rate
+	// last changed. The batch's rate limits and change period are registration
+	// parameters of the batch itself, not arguments to setInterestBatchManager.
 	const predictedFee = await predictJoinBatchUpfrontFee(
 		request.branchId,
 		troveId,
@@ -69,7 +67,13 @@ async function executeSetBatchManager(request: SetBatchManagerRequest): Promise<
 		...borrowerOps,
 		account: request.account,
 		functionName: 'setInterestBatchManager',
-		args: [troveId, request.batchManager, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
+		args: [
+			troveId,
+			request.batchManager,
+			upperHint,
+			lowerHint,
+			rateChangeFeeCap(predictedFee, request.shownFee)
+		]
 	});
 }
 
@@ -120,8 +124,7 @@ async function executeSwitchBatchManager(
 	// Hints for the trove's current position (old batch rate) and its
 	// insert position in the new batch. A switch leaves the old batch at its
 	// own rate, which is free, then joins the new one, which always charges
-	// the join fee: so the join prediction, with the same headroom a plain
-	// join gets, caps it.
+	// the join fee.
 	const [removeHints, addHints, predictedFee] = await Promise.all([
 		getTroveOperationHints(request.branchId, request.currentInterestRate),
 		getTroveOperationHints(request.branchId, request.newInterestRate),
@@ -139,7 +142,7 @@ async function executeSwitchBatchManager(
 			request.newBatchManager,
 			addHints.upperHint,
 			addHints.lowerHint,
-			withFeeHeadroom(predictedFee)
+			rateChangeFeeCap(predictedFee, request.shownFee)
 		]
 	});
 }
@@ -190,8 +193,8 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 		request.newInterestRate
 	);
 
-	// Leaving a batch at another rate than the batch's can charge an upfront
-	// fee — predict it instead of passing 0, which reverts in that case
+	// Leaving a batch at another rate than the batch's is charged an upfront
+	// fee while the cooldown runs
 	const predictedFee = await predictRemoveFromBatchUpfrontFee(
 		request.branchId,
 		troveId,
@@ -207,7 +210,7 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 			request.newInterestRate,
 			upperHint,
 			lowerHint,
-			rateChangeFeeCap(predictedFee, request)
+			rateChangeFeeCap(predictedFee, request.shownFee)
 		]
 	});
 }

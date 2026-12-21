@@ -20,7 +20,7 @@ const request: AdjustInterestRateRequest = {
 	branchId: 0,
 	troveId: MOCK_TROVE_ID,
 	newInterestRate: NEW_RATE,
-	noFee: false
+	shownFee: PREDICTED_FEE
 };
 
 /**
@@ -81,20 +81,48 @@ describe('AdjustRate flow', () => {
 		vi.resetModules();
 	});
 
-	it('caps maxUpfrontFee just above the predicted fee, not at maxUint256', async () => {
-		// A rate change inside the 7-day cooldown is charged roughly a week's
-		// interest on the whole debt. The form shows this same prediction before
-		// the user signs, so an uncapped call would let an unbounded fee through
-		// whatever figure they agreed to.
-		stubReads();
+	// A rate change inside the 7-day cooldown is charged roughly a week's
+	// interest on the whole debt, which the form shows before the user confirms.
+	// The cap was a tenth over whatever the step itself predicted, however far
+	// from the figure they had agreed to
+	it.each([
+		['the same', PREDICTED_FEE],
+		['less', PREDICTED_FEE / 2n],
+		['a tenth more', (PREDICTED_FEE * 110n) / 100n]
+	])('caps the fee a tenth over the one shown, with %s predicted by then', async (_, predicted) => {
+		stubReads(predicted);
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		await steps[0]!.send();
 
-		const args = mockWriteContract.mock.calls[0]![1].args;
-		expect(args[4]).toBe((PREDICTED_FEE * 110n) / 100n);
-		expect(args[4]).toBeLessThan(2n ** 256n - 1n);
+		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe((PREDICTED_FEE * 110n) / 100n);
+	});
+
+	it('does not send a change that would be charged more than that', async () => {
+		stubReads((PREDICTED_FEE * 110n) / 100n + 1n);
+		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
+		const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+
+		const steps = await getAdjustInterestRateSteps(request);
+		const sent = steps[0]!.send();
+
+		await expect(sent).rejects.toThrow(
+			'This change would now add an upfront fee over 10% higher than the one you were shown'
+		);
+		await expect(sent).rejects.toBeInstanceOf(Web3TermsMovedError);
+		expect(mockWriteContract).not.toHaveBeenCalled();
+	});
+
+	// The review said it in words then, a week's interest on the whole debt
+	it('caps it a tenth over its own prediction where the form had no figure', async () => {
+		stubReads();
+		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
+
+		const steps = await getAdjustInterestRateSteps({ ...request, shownFee: null });
+		await steps[0]!.send();
+
+		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe((PREDICTED_FEE * 110n) / 100n);
 	});
 
 	it('passes the trove, new rate and hints through unchanged', async () => {
@@ -119,7 +147,7 @@ describe('AdjustRate flow', () => {
 		stubReads(0n);
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
-		const steps = await getAdjustInterestRateSteps({ ...request, noFee: true });
+		const steps = await getAdjustInterestRateSteps({ ...request, shownFee: 0n });
 		await steps[0]!.send();
 
 		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe(0n);
@@ -132,7 +160,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 		const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
-		const steps = await getAdjustInterestRateSteps({ ...request, noFee: true });
+		const steps = await getAdjustInterestRateSteps({ ...request, shownFee: 0n });
 		const sent = steps[0]!.send();
 
 		await expect(sent).rejects.toThrow(

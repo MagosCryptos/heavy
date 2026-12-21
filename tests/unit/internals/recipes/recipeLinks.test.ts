@@ -91,7 +91,7 @@ const requests = {
 		account,
 		...loan,
 		newInterestRate: amount / 20n,
-		noFee: false
+		shownFee: 0n
 	},
 	openLeverage: {
 		recipeId: 'openLeverage',
@@ -124,7 +124,8 @@ const requests = {
 		recipeId: 'setBatchManager',
 		account,
 		...loan,
-		batchManager: manager
+		batchManager: manager,
+		shownFee: 0n
 	},
 	switchBatchManager: {
 		recipeId: 'switchBatchManager',
@@ -132,14 +133,15 @@ const requests = {
 		...loan,
 		newBatchManager: manager,
 		currentInterestRate: 0n,
-		newInterestRate: 0n
+		newInterestRate: 0n,
+		shownFee: 0n
 	},
 	removeFromBatch: {
 		recipeId: 'removeFromBatch',
 		account,
 		...loan,
 		newInterestRate: amount / 20n,
-		noFee: false
+		shownFee: 0n
 	},
 	allocateVotingPower: {
 		recipeId: 'allocateVotingPower',

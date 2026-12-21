@@ -161,7 +161,7 @@ describe('trove ownership', () => {
 						...base,
 						recipeId: 'adjustInterestRate',
 						newInterestRate: 60n * 10n ** 15n,
-						noFee: false
+						shownFee: 0n
 					});
 				}
 			},
@@ -173,7 +173,8 @@ describe('trove ownership', () => {
 					return setBatchManagerRecipe.getSteps({
 						...base,
 						recipeId: 'setBatchManager',
-						batchManager: STRANGER
+						batchManager: STRANGER,
+						shownFee: 0n
 					});
 				}
 			},
@@ -187,7 +188,8 @@ describe('trove ownership', () => {
 						recipeId: 'switchBatchManager',
 						newBatchManager: STRANGER,
 						currentInterestRate: 55n * 10n ** 15n,
-						newInterestRate: 60n * 10n ** 15n
+						newInterestRate: 60n * 10n ** 15n,
+						shownFee: 0n
 					});
 				}
 			},
@@ -200,7 +202,7 @@ describe('trove ownership', () => {
 						...base,
 						recipeId: 'removeFromBatch',
 						newInterestRate: 60n * 10n ** 15n,
-						noFee: false
+						shownFee: 0n
 					});
 				}
 			},

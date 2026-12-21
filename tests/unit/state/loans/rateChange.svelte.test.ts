@@ -24,7 +24,7 @@ let quoted: () => { operation: string } | null;
 vi.mock('#lib/state/loans/upfrontFee.svelte.js', () => ({
 	valueOfPredictedUpfrontFee: (of: typeof quoted) => {
 		quoted = of;
-		return { current: null };
+		return { current: null, updatedAt: null };
 	}
 }));
 
