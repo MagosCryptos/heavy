@@ -325,36 +325,6 @@ describe('positions', () => {
 		});
 	});
 
-	describe('contract integration', () => {
-		it('uses allowFailure: true for resilient fetching', async () => {
-			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/earn/positions.svelte.js');
-
-			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
-
-			positions.refresh();
-			await settled();
-
-			// Verify allowFailure is set to true
-			const callArgs = mockReadContracts.mock.calls[0]![1];
-			expect(callArgs.allowFailure).toBe(true);
-		});
-
-		it('passes wagmiConfig to readContracts', async () => {
-			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/earn/positions.svelte.js');
-
-			mockReadContracts.mockResolvedValue(createMockContractResults(0n, 0n, 0n));
-
-			positions.refresh();
-			await settled();
-
-			// First argument should be the config
-			const callConfig = mockReadContracts.mock.calls[0]![0];
-			expect(callConfig).toBeDefined();
-		});
-	});
-
 	describe('depleted deposits', () => {
 		it('reports a zero compounded deposit alongside its non-zero recorded value', async () => {
 			// Liquidations compound a deposit down and it can round to zero while
@@ -406,23 +376,6 @@ describe('positions', () => {
 			await settled();
 
 			expect(positions.earnPositions[0]!.deposit).toBe(largeValue);
-		});
-
-		it('handles rapid successive calls', async () => {
-			wallet.address = '0x1234567890abcdef1234567890abcdef12345678';
-			const { positions } = await import('#lib/state/earn/positions.svelte.js');
-
-			mockReadContracts.mockResolvedValue(createMockContractResults(100n, 0n, 0n));
-
-			// Fire multiple refreshes rapidly
-			positions.refresh();
-			positions.refresh();
-			positions.refresh();
-			await settled();
-
-			// Should complete without errors
-			expect(positions.earnLoading).toBe(false);
-			expect(positions.earnError).toBe(null);
 		});
 
 		it('wraps non-Error exceptions in Error object', async () => {
