@@ -32,14 +32,13 @@ import { requireResults } from '#lib/internals/web3/results.js';
 import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
-import { fetchApiInitiatives } from './api.js';
+import { fetchApiInitiatives, fetchLatestCompletedEpoch } from './api.js';
 import { EPOCH_DURATION, initiativeStatusFromNumber } from '#lib/internals/protocol/rules.js';
 
-// A row of the governance API's allocation history. initiative is only in a
-// user's; the numbers are decimal strings.
-interface ApiAllocation {
-	epoch: number;
-	initiative?: string;
+// The votes of an allocation as its source sends them: decimal strings, and an
+// epoch the governance API writes as a number and the subgraph as text
+interface SentAllocation {
+	epoch: number | string;
 	voteLQTY: string;
 	vetoLQTY: string;
 	voteOffset: string;
@@ -63,6 +62,17 @@ export interface TotalAllocationRow {
 	vetoLQTY: bigint;
 	voteOffset: bigint;
 	vetoOffset: bigint;
+}
+
+/** The votes of a row as either source sends it. Throws for one that lacks a figure, its epoch too. */
+function allocationOf(row: SentAllocation): TotalAllocationRow {
+	return {
+		epoch: Number(BigInt(row.epoch)),
+		voteLQTY: BigInt(row.voteLQTY),
+		vetoLQTY: BigInt(row.vetoLQTY),
+		voteOffset: BigInt(row.voteOffset),
+		vetoOffset: BigInt(row.vetoOffset)
+	};
 }
 
 /** Initiatives the governance repository names, by lowercased address. Empty, not a failure, when it is unset or can't be read. */
@@ -391,96 +401,76 @@ export async function readCurrentEpochBribes(
 	return bribes;
 }
 
-/** The account's allocations to each initiative, newest first. A failed read throws. */
-export async function fetchUserAllocationHistory(account: Address): Promise<UserAllocationRow[]> {
-	// Try governance API first
-	if (LIQUITY_GOVERNANCE_URL) {
-		try {
-			const data = await fetchJson(
-				`${LIQUITY_GOVERNANCE_URL}/allocation/user/${account.toLowerCase()}.json`,
-				{ validate: expectArray }
-			);
-
-			return (data as ApiAllocation[])
-				.map((a) => ({
-					epoch: a.epoch,
-					initiative: a.initiative as Address,
-					voteLQTY: BigInt(a.voteLQTY),
-					vetoLQTY: BigInt(a.vetoLQTY),
-					voteOffset: BigInt(a.voteOffset),
-					vetoOffset: BigInt(a.vetoOffset)
-				}))
-				.sort((a, b) => b.epoch - a.epoch);
-		} catch (error) {
-			console.error('Failed to fetch from governance API:', error);
-		}
-	}
-
-	// Fall back to subgraph
-	try {
-		const data = await graphQuery<UserAllocationHistoryResponse>(USER_ALLOCATION_HISTORY, {
-			user: account.toLowerCase()
-		});
-
-		return data.governanceAllocations.map((a) => ({
-			epoch: Number(a.epoch),
-			initiative: a.initiative.id as Address,
-			voteLQTY: BigInt(a.voteLQTY),
-			vetoLQTY: BigInt(a.vetoLQTY),
-			voteOffset: BigInt(a.voteOffset),
-			vetoOffset: BigInt(a.vetoOffset)
-		}));
-	} catch (error) {
-		// Not "never voted": that would hide every bribe the account can claim
-		console.error('Failed to fetch user allocation history:', error);
-		throw error;
-	}
+/** An allocation history: its rows, newest first, and the last epoch they cover, null for every one there is */
+export interface AllocationHistory<Row> {
+	rows: Row[];
+	upTo: number | null;
 }
 
-/** An initiative's total allocation in each epoch, newest first. A failed read throws. */
-export async function fetchTotalAllocationHistory(
-	initiative: Address
-): Promise<TotalAllocationRow[]> {
-	// Try governance API first
-	if (LIQUITY_GOVERNANCE_URL) {
-		try {
-			const data = await fetchJson(
-				`${LIQUITY_GOVERNANCE_URL}/allocation/total/${initiative.toLowerCase()}.json`,
-				{ validate: expectArray }
-			);
-
-			return (data as ApiAllocation[])
-				.map((a) => ({
-					epoch: a.epoch,
-					voteLQTY: BigInt(a.voteLQTY),
-					vetoLQTY: BigInt(a.vetoLQTY),
-					voteOffset: BigInt(a.voteOffset),
-					vetoOffset: BigInt(a.vetoOffset)
-				}))
-				.sort((a, b) => b.epoch - a.epoch);
-		} catch (error) {
-			console.error('Failed to fetch from governance API:', error);
-		}
-	}
-
-	// Fall back to subgraph
+/**
+ * A history from the subgraph, which follows the chain block by block, or with
+ * the subgraph down from the governance API's file. That one comes with the
+ * last epoch it covers: for a later one its newest row may not be the latest
+ * there is, and a bribe claim that names it reverts. A history that neither
+ * answers throws: read as empty it says "never voted", and hides every bribe
+ * the account can claim.
+ */
+async function readHistory<Sent, Row extends { epoch: number }>(
+	fromSubgraph: () => Promise<Row[]>,
+	file: string,
+	rowOf: (sent: Sent) => Row
+): Promise<AllocationHistory<Row>> {
 	try {
-		const data = await graphQuery<TotalAllocationHistoryResponse>(TOTAL_ALLOCATION_HISTORY, {
-			initiative: initiative.toLowerCase()
-		});
-
-		return data.governanceAllocations.map((a) => ({
-			epoch: Number(a.epoch),
-			voteLQTY: BigInt(a.voteLQTY),
-			vetoLQTY: BigInt(a.vetoLQTY),
-			voteOffset: BigInt(a.voteOffset),
-			vetoOffset: BigInt(a.vetoOffset)
-		}));
+		return { rows: await fromSubgraph(), upTo: null };
 	} catch (error) {
-		// Not "nobody voted": the bribe share can't be worked out
-		console.error('Failed to fetch total allocation history:', error);
-		throw error;
+		if (!LIQUITY_GOVERNANCE_URL) throw error;
+		console.error('Failed to fetch allocation history from subgraph:', error);
 	}
+	const [data, upTo] = await Promise.all([
+		fetchJson(`${LIQUITY_GOVERNANCE_URL}/allocation/${file}`, { validate: expectArray }),
+		fetchLatestCompletedEpoch()
+	]);
+	return { rows: (data as Sent[]).map(rowOf).sort((a, b) => b.epoch - a.epoch), upTo };
+}
+
+/** The account's allocations to each initiative. A failed read throws. */
+export function fetchUserAllocationHistory(
+	account: Address
+): Promise<AllocationHistory<UserAllocationRow>> {
+	const user = account.toLowerCase();
+	return readHistory(
+		async () => {
+			const data = await graphQuery<UserAllocationHistoryResponse>(USER_ALLOCATION_HISTORY, {
+				user
+			});
+			return data.governanceAllocations.map((sent) => ({
+				...allocationOf(sent),
+				initiative: sent.initiative.id as Address
+			}));
+		},
+		`user/${user}.json`,
+		(sent: SentAllocation & { initiative: string }) => ({
+			...allocationOf(sent),
+			initiative: sent.initiative as Address
+		})
+	);
+}
+
+/** An initiative's total allocation in each epoch. A failed read throws. */
+export function fetchTotalAllocationHistory(
+	initiative: Address
+): Promise<AllocationHistory<TotalAllocationRow>> {
+	const id = initiative.toLowerCase();
+	return readHistory(
+		async () => {
+			const data = await graphQuery<TotalAllocationHistoryResponse>(TOTAL_ALLOCATION_HISTORY, {
+				initiative: id
+			});
+			return data.governanceAllocations.map(allocationOf);
+		},
+		`total/${id}.json`,
+		allocationOf
+	);
 }
 
 /**
@@ -501,7 +491,7 @@ export async function readInitiativeCandidates(
 		graphQuery<GovernanceGlobalDataResponse>(GOVERNANCE_GLOBAL_DATA).then((data) =>
 			data.governanceInitiatives.map((i) => i.id)
 		),
-		fetchUserAllocationHistory(account).then((rows) => rows.map((row) => row.initiative)),
+		fetchUserAllocationHistory(account).then(({ rows }) => rows.map((row) => row.initiative)),
 		fetchApiInitiatives().then((data) => Object.keys(data))
 	]);
 

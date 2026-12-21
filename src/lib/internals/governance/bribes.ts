@@ -12,7 +12,7 @@ import { readContracts } from '#lib/web3state/index.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import type { Address, Initiative } from '#lib/types/index.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
-import type { TotalAllocationRow, UserAllocationRow } from './readers.js';
+import type { AllocationHistory, TotalAllocationRow, UserAllocationRow } from './readers.js';
 import { EPOCH_DURATION, votingPower } from '#lib/internals/protocol/rules.js';
 
 /** How many completed epochs back a scan looks; matches the reference frontend's window */
@@ -212,12 +212,12 @@ async function epochsWithNoTotal(initiative: Address, epochs: number[]): Promise
  */
 export async function scanClaimableBribes(scan: {
 	account: Address;
-	/** The bribe initiatives, not just the ones currently voted for: a bribe voted for in a past epoch and since reset to 0 is still owed */
+	/** The bribe initiatives: the ones the history says the account ever voted for are read, since a bribe voted for in a past epoch and since reset to 0 is still owed */
 	initiatives: Initiative[];
 	epoch: bigint;
 	epochStart: bigint;
-	readUserHistory: (account: Address) => Promise<UserAllocationRow[]>;
-	readTotalHistory: (initiative: Address) => Promise<TotalAllocationRow[]>;
+	readUserHistory: (account: Address) => Promise<AllocationHistory<UserAllocationRow>>;
+	readTotalHistory: (initiative: Address) => Promise<AllocationHistory<TotalAllocationRow>>;
 	/** The symbol of an initiative's bribe token, when it is known */
 	tokenSymbolOf: (initiative: Address) => string | undefined;
 	/** A newer scan has begun: stop reading */
@@ -231,32 +231,48 @@ export async function scanClaimableBribes(scan: {
 	// which the user's (and the total) allocation was last set at or before
 	// that epoch: the "predecessor" allocation epoch. Read it from allocation
 	// history (newest-first) rather than guessing epoch - 1.
-	const userHistory = (await scan.readUserHistory(account)).sort((a, b) => b.epoch - a.epoch);
+	const userHistory = await scan.readUserHistory(account);
+	if (signal.aborted) return null;
+
+	// An initiative the account never voted for owes it nothing
+	const votedFor = scan.initiatives.flatMap((initiative) => {
+		const userAllocs = userHistory.rows
+			.filter((a) => a.initiative.toLowerCase() === initiative.address.toLowerCase())
+			.sort((a, b) => b.epoch - a.epoch);
+		return userAllocs.some((a) => a.voteLQTY > 0n) ? [{ initiative, userAllocs }] : [];
+	});
+	const totalHistories = await Promise.all(
+		votedFor.map(({ initiative }) => scan.readTotalHistory(initiative.address))
+	);
 	if (signal.aborted) return null;
 
 	const claimable: ClaimableBribe[] = [];
 	const unread: Initiative[] = [];
 	let failure: unknown;
 
-	// Check past epochs for each bribe initiative
-	for (const initiative of scan.initiatives) {
-		const userAllocs = userHistory.filter(
-			(a) => a.initiative.toLowerCase() === initiative.address.toLowerCase()
+	// Check past epochs for each of them
+	for (const [index, { initiative, userAllocs }] of votedFor.entries()) {
+		const totalHistory = totalHistories[index]!;
+		// Past the last epoch a history covers, its newest row may not be the
+		// predecessor the contract asks for
+		const end = Math.min(
+			window.end,
+			userHistory.upTo ?? window.end,
+			totalHistory.upTo ?? window.end
 		);
-		const totalAllocs = (await scan.readTotalHistory(initiative.address)).sort(
-			(a, b) => b.epoch - a.epoch
-		);
-		if (signal.aborted) return null;
 
 		try {
-			const bribes = await readEpochBribes(initiative.address, account, window);
+			const bribes = await readEpochBribes(initiative.address, account, {
+				start: window.start,
+				end
+			});
 			if (signal.aborted) return null;
 
 			// Each claim names a total the contract holds: a row it holds none for
 			// is left out, and the claims are sized again from the rows before it
 			// (a veto's row carries the votes of the one before, so the amounts
 			// stay), until every total named is one the contract confirmed
-			let totals = totalAllocs;
+			let totals = totalHistory.rows.toSorted((a, b) => b.epoch - a.epoch);
 			const held = new Set<number>();
 			for (;;) {
 				const claims = bribes.flatMap((bribe) => {
@@ -299,6 +315,6 @@ export async function scanClaimableBribes(scan: {
 		}
 	}
 
-	if (unread.length === scan.initiatives.length) throw failure;
+	if (unread.length > 0 && unread.length === votedFor.length) throw failure;
 	return { claimable, unread };
 }

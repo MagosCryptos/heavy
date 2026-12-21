@@ -90,9 +90,10 @@ export const allocateVotingPowerRecipe = defineRecipe<AllocateVotingPowerRequest
 export async function getClaimBribesSteps(
 	request: ClaimBribesRequest
 ): Promise<Web3FlowStepOptions[]> {
-	// The BribeInitiative contract accepts a whole array of epochs per call and
-	// requires it sorted ascending by epoch. Batch each initiative's claims into
-	// a single claimBribes() step (one tx per initiative, not one per epoch).
+	// The BribeInitiative contract accepts a whole array of epochs per call, and
+	// its interface asks for them oldest first (it checks each on its own). Batch
+	// each initiative's claims into a single claimBribes() step (one tx per
+	// initiative, not one per epoch).
 	const byInitiative = new Map<Address, ClaimBribesRequest['claims']>();
 	for (const claim of request.claims) {
 		const list = byInitiative.get(claim.initiative) ?? [];
@@ -114,6 +115,9 @@ export async function getClaimBribesSteps(
 		steps.push({
 			id: `claimBribe-${initiative}`,
 			label: `Claim from ${initiative.slice(0, 8)}...`,
+			// The epochs named are the scan's, and a claim that names a wrong one
+			// reverts however often it is sent
+			drops: ['quotes'],
 			send: () =>
 				writeContract({
 					account: request.account,

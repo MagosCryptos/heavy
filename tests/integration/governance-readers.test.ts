@@ -314,151 +314,113 @@ describe('governance readers', () => {
 		});
 	});
 
-	describe('fetchUserAllocationHistory', () => {
-		it('fetches from governance API when available', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/internals/governance/readers.js');
+	// A claim of bribes names rows of these two, and the contract refuses one
+	// that is not the latest there is
+	describe('an allocation history', () => {
+		const GOVERNANCE = 'https://governance.example.com';
+		const row = { voteLQTY: '1000', vetoLQTY: '30', voteOffset: '500', vetoOffset: '7' };
+		const votes = { voteLQTY: 1000n, vetoLQTY: 30n, voteOffset: 500n, vetoOffset: 7n };
 
-			mockFetch.mockResolvedValueOnce({
-				ok: true,
-				json: () =>
-					Promise.resolve([
-						{
-							epoch: 5,
-							initiative: INITIATIVE_1,
-							voteLQTY: '1000',
-							vetoLQTY: '0',
-							voteOffset: '500',
-							vetoOffset: '0'
-						}
-					])
+		/** The governance API's files, by their name; one it lacks is a 404 */
+		function serve(files: Record<string, unknown>) {
+			mockGovernanceUrl = GOVERNANCE;
+			mockFetch.mockImplementation(async (url: string) => {
+				const file = files[url.slice(GOVERNANCE.length + 1)];
+				return { ok: file !== undefined, status: 404, json: async () => file };
 			});
-
-			const result = await readers.fetchUserAllocationHistory(USER_ADDRESS);
-
-			expect(mockFetch).toHaveBeenCalledWith(
-				`${mockGovernanceUrl}/allocation/user/${USER_ADDRESS.toLowerCase()}.json`,
-				{ signal: expect.any(AbortSignal) }
+		}
+		const user = async () =>
+			(await import('#lib/internals/governance/readers.js')).fetchUserAllocationHistory(
+				USER_ADDRESS
 			);
-			expect(result).toHaveLength(1);
-			expect(result[0]!.epoch).toBe(5);
-			expect(result[0]!.voteLQTY).toBe(1000n);
+		const total = async () =>
+			(await import('#lib/internals/governance/readers.js')).fetchTotalAllocationHistory(
+				INITIATIVE_1
+			);
+		const USER_FILE = `allocation/user/${USER_ADDRESS.toLowerCase()}.json`;
+		const TOTAL_FILE = `allocation/total/${INITIATIVE_1}.json`;
+
+		// It has the epoch that has just ended, and the API's files not for an hour or more
+		it('is the subgraph’s, which has every row there is, and asks the API for nothing', async () => {
+			serve({ [USER_FILE]: [], [TOTAL_FILE]: [], 'latest_completed_epoch.json': 4 });
+			// An epoch is a BigInt there, so it arrives as text. Left so, the
+			// bribe scan never found the row it was to leave out, and asked the
+			// chain without end
+			mockGraphqlRequest.mockImplementation(async (query: string) => ({
+				governanceAllocations: [
+					query === 'USER_ALLOCATION_HISTORY'
+						? { epoch: '5', initiative: { id: INITIATIVE_1 }, ...row }
+						: { epoch: '5', ...row }
+				]
+			}));
+
+			expect(await user()).toEqual({
+				rows: [{ epoch: 5, initiative: INITIATIVE_1, ...votes }],
+				upTo: null
+			});
+			expect(await total()).toEqual({ rows: [{ epoch: 5, ...votes }], upTo: null });
+			expect(mockFetch).not.toHaveBeenCalled();
 		});
 
-		it('falls back to subgraph when API fails', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/internals/governance/readers.js');
-
-			mockFetch.mockRejectedValueOnce(new Error('API error'));
-			mockGraphqlRequest.mockResolvedValueOnce({
-				governanceAllocations: [
-					{
-						epoch: '5',
-						initiative: { id: INITIATIVE_1 },
-						voteLQTY: '1000',
-						vetoLQTY: '0',
-						voteOffset: '500',
-						vetoOffset: '0'
-					}
-				]
+		it('is the API’s with the subgraph down, newest first, up to the epoch its files cover', async () => {
+			mockGraphqlRequest.mockRejectedValue(new Error('Subgraph error'));
+			serve({
+				[USER_FILE]: [2, 9, 5].map((epoch) => ({ epoch, initiative: INITIATIVE_1, ...row })),
+				[TOTAL_FILE]: [3, 8].map((epoch) => ({ epoch, ...row })),
+				'latest_completed_epoch.json': 9
 			});
 
-			const result = await readers.fetchUserAllocationHistory(USER_ADDRESS);
-
-			expect(result).toHaveLength(1);
-			expect(result[0]!.initiative).toBe(INITIATIVE_1);
-			// The subgraph sends an epoch as text. Left so, the bribe scan never
-			// found the row it was to leave out, and asked the chain without end
-			expect(result[0]!.epoch).toBe(5);
+			expect(await user()).toEqual({
+				rows: [9, 5, 2].map((epoch) => ({ epoch, initiative: INITIATIVE_1, ...votes })),
+				upTo: 9
+			});
+			expect(await total()).toEqual({
+				rows: [8, 3].map((epoch) => ({ epoch, ...votes })),
+				upTo: 9
+			});
 		});
 
 		// An empty history means "never voted": the bribes panel said "No bribes
 		// available to claim" to a voter whose history it couldn't read
-		it('throws on complete failure', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/internals/governance/readers.js');
+		it('fails when neither has it, or the API does not say what its file covers', async () => {
+			mockGraphqlRequest.mockRejectedValue(new Error('Subgraph error'));
+			serve({ 'latest_completed_epoch.json': 9 });
+			await expect(user()).rejects.toThrow('HTTP 404');
+			await expect(total()).rejects.toThrow('HTTP 404');
 
-			mockFetch.mockRejectedValueOnce(new Error('API error'));
-			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
+			vi.resetModules();
+			serve({ [USER_FILE]: [], [TOTAL_FILE]: [] });
+			await expect(user()).rejects.toThrow('HTTP 404');
+			await expect(total()).rejects.toThrow('HTTP 404');
 
-			await expect(readers.fetchUserAllocationHistory(USER_ADDRESS)).rejects.toThrow(
-				'Subgraph error'
-			);
+			vi.resetModules();
+			serve({ [USER_FILE]: [], [TOTAL_FILE]: [], 'latest_completed_epoch.json': {} });
+			await expect(user()).rejects.toThrow('Expected an epoch');
+			await expect(total()).rejects.toThrow('Expected an epoch');
 		});
 
-		it('returns an empty history for an account that never voted', async () => {
-			mockGovernanceUrl = '';
-			const readers = await import('#lib/internals/governance/readers.js');
-			mockGraphqlRequest.mockResolvedValueOnce({ governanceAllocations: [] });
+		// The scan would skip the row and take an older one for the latest
+		it('fails with a row that says no epoch', async () => {
+			mockGraphqlRequest.mockRejectedValue(new Error('Subgraph error'));
+			serve({ [TOTAL_FILE]: [row], 'latest_completed_epoch.json': 9 });
 
-			expect(await readers.fetchUserAllocationHistory(USER_ADDRESS)).toEqual([]);
-		});
-	});
-
-	describe('fetchTotalAllocationHistory', () => {
-		it('throws on complete failure', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/internals/governance/readers.js');
-
-			mockFetch.mockRejectedValueOnce(new Error('API error'));
-			mockGraphqlRequest.mockRejectedValueOnce(new Error('Subgraph error'));
-
-			await expect(readers.fetchTotalAllocationHistory(INITIATIVE_1)).rejects.toThrow(
-				'Subgraph error'
-			);
+			await expect(total()).rejects.toThrow();
 		});
 
-		it('fetches from governance API when available', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/internals/governance/readers.js');
+		it('fails with the subgraph where no API is configured', async () => {
+			mockGraphqlRequest.mockRejectedValue(new Error('Subgraph error'));
 
-			mockFetch.mockResolvedValueOnce({
-				ok: true,
-				json: () =>
-					Promise.resolve([
-						{
-							epoch: 5,
-							voteLQTY: '10000',
-							vetoLQTY: '500',
-							voteOffset: '5000',
-							vetoOffset: '250'
-						}
-					])
-			});
-
-			const result = await readers.fetchTotalAllocationHistory(INITIATIVE_1);
-
-			expect(mockFetch).toHaveBeenCalledWith(
-				`${mockGovernanceUrl}/allocation/total/${INITIATIVE_1.toLowerCase()}.json`,
-				{ signal: expect.any(AbortSignal) }
-			);
-			expect(result).toHaveLength(1);
-			expect(result[0]!.voteLQTY).toBe(10000n);
+			await expect(user()).rejects.toThrow('Subgraph error');
+			await expect(total()).rejects.toThrow('Subgraph error');
 		});
 
-		it('falls back to subgraph when API fails', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/internals/governance/readers.js');
+		it('is empty for an account that never voted', async () => {
+			mockGraphqlRequest.mockResolvedValue({ governanceAllocations: [] });
 
-			mockFetch.mockRejectedValueOnce(new Error('API error'));
-			mockGraphqlRequest.mockResolvedValueOnce({
-				governanceAllocations: [
-					{
-						epoch: '5',
-						voteLQTY: '10000',
-						vetoLQTY: '500',
-						voteOffset: '5000',
-						vetoOffset: '250'
-					}
-				]
-			});
-
-			const result = await readers.fetchTotalAllocationHistory(INITIATIVE_1);
-
-			expect(result).toHaveLength(1);
-			expect(result[0]!.epoch).toBe(5);
+			expect((await user()).rows).toEqual([]);
 		});
 	});
+
 	describe('fetchKnownInitiatives keys', () => {
 		it('lists each initiative under its lowercased address', async () => {
 			mockKnownInitiativesUrl = 'https://example.com/initiatives.json';
@@ -473,29 +435,6 @@ describe('governance readers', () => {
 
 			expect(Object.keys(result)).toEqual([checksummed.toLowerCase()]);
 			expect(result[checksummed.toLowerCase()]?.address).toBe(checksummed);
-		});
-	});
-
-	describe('fetchUserAllocationHistory order', () => {
-		it('puts the newest epoch first, whatever order the governance API lists them in', async () => {
-			mockGovernanceUrl = 'https://governance.example.com';
-			const readers = await import('#lib/internals/governance/readers.js');
-			const row = (epoch: number) => ({
-				epoch,
-				initiative: INITIATIVE_1,
-				voteLQTY: '1',
-				vetoLQTY: '0',
-				voteOffset: '0',
-				vetoOffset: '0'
-			});
-			mockFetch.mockResolvedValueOnce({
-				ok: true,
-				json: () => Promise.resolve([row(3), row(9), row(5)])
-			});
-
-			const result = await readers.fetchUserAllocationHistory(USER_ADDRESS);
-
-			expect(result.map((r) => r.epoch)).toEqual([9, 5, 3]);
 		});
 	});
 

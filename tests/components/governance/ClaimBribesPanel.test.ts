@@ -58,6 +58,28 @@ let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
+/** A history as its reader hands it back, with every row there is */
+const whole = (rows: object[]) => ({ rows, upTo: null });
+const VOTES = { voteLQTY: 1n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n };
+
+/**
+ * Each of `initiatives` owes the account a bribe: it votes 1 of their 2 LQTY
+ * since epoch 1, and 10 tokens are left of the last completed epoch's bribe
+ */
+function owe(...initiatives: string[]) {
+	mockUserHistory.mockImplementation(async () =>
+		whole(initiatives.map((initiative) => ({ epoch: 1, initiative, ...VOTES })))
+	);
+	mockTotalHistory.mockImplementation(async () => whole([{ epoch: 1, ...VOTES, voteLQTY: 2n }]));
+	mockReadContracts.mockImplementation(async (_config, { contracts }) => bribeOfTheLast(contracts));
+}
+
+/** What the calls for an initiative's epochs answer: nothing claimed, and a bribe in the last one alone */
+const bribeOfTheLast = (contracts: unknown[]) =>
+	contracts.map((_, i) =>
+		i % 2 === 0 ? false : i === contracts.length - 1 ? [0n, 10n * 10n ** 18n, 0n] : [0n, 0n, 0n]
+	);
+
 async function mountPanel() {
 	const { mount, unmount, flushSync } = await import('svelte');
 	const Panel = (await import('../../../src/lib/components/governance/ClaimBribesPanel.svelte'))
@@ -98,8 +120,9 @@ describe('ClaimBribesPanel scan', () => {
 		mockReadContracts = vi.fn(async (_config, { contracts }: { contracts: unknown[] }) =>
 			contracts.map((_, i) => (i % 2 === 0 ? false : [0n, 0n, 0n]))
 		);
-		mockUserHistory = vi.fn(async () => []);
-		mockTotalHistory = vi.fn(async () => []);
+		// The account votes for the initiative: one it never voted for is not scanned
+		mockUserHistory = vi.fn(async () => whole([{ epoch: 1, initiative: INITIATIVE, ...VOTES }]));
+		mockTotalHistory = vi.fn(async () => whole([{ epoch: 1, ...VOTES }]));
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			...(await importOriginal<typeof import('@wagmi/core')>()),
@@ -192,7 +215,6 @@ describe('ClaimBribesPanel scan', () => {
 	it(
 		'says the bribes couldn’t be loaded when an initiative’s total allocations can’t be read',
 		async () => {
-			mockUserHistory.mockResolvedValue([]);
 			mockTotalHistory.mockRejectedValueOnce(new Error('totals down'));
 			vi.spyOn(console, 'error').mockImplementation(() => {});
 			const { target } = await mountPanel();
@@ -246,7 +268,7 @@ describe('ClaimBribesPanel scan', () => {
 	it(
 		'stops a superseded scan before it sends its reads',
 		async () => {
-			let releaseFirst!: (value: []) => void;
+			let releaseFirst!: (history: unknown) => void;
 			mockUserHistory.mockImplementationOnce(
 				() => new Promise((resolve) => (releaseFirst = resolve))
 			);
@@ -258,7 +280,7 @@ describe('ClaimBribesPanel scan', () => {
 			flushSync();
 			await vi.waitFor(() => expect(mockReadContracts).toHaveBeenCalledTimes(1));
 
-			releaseFirst([]);
+			releaseFirst(whole([{ epoch: 1, initiative: INITIATIVE, ...VOTES }]));
 			await tick();
 			await tick();
 
@@ -279,30 +301,12 @@ describe('ClaimBribesPanel scan', () => {
 				initiative,
 				{ ...initiative, address: OTHER, name: 'Broken bribes' }
 			];
-			mockUserHistory.mockImplementation(async () => [
-				{
-					epoch: 1,
-					initiative: INITIATIVE,
-					voteLQTY: 1n,
-					vetoLQTY: 0n,
-					voteOffset: 0n,
-					vetoOffset: 0n
-				}
-			]);
-			mockTotalHistory.mockImplementation(async () => [
-				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
-			]);
+			owe(INITIATIVE, OTHER);
 			mockReadContracts.mockImplementation(async (_config, { contracts }) => {
 				if ((contracts[0] as { address: string }).address === OTHER) {
 					throw new Error('execution reverted');
 				}
-				return contracts.map((_: unknown, i: number) =>
-					i % 2 === 0
-						? false
-						: i === contracts.length - 1
-							? [0n, 10n * 10n ** 18n, 0n]
-							: [0n, 0n, 0n]
-				);
+				return bribeOfTheLast(contracts);
 			});
 			const { target } = await mountPanel();
 
@@ -327,30 +331,7 @@ describe('ClaimBribesPanel scan', () => {
 				{ ...initiative, address: OTHER, name: 'Other bribes', bribeToken: TOKEN_B }
 			];
 			// The user's 1 LQTY and the initiative's 2 at every epoch: half of what's left
-			mockUserHistory.mockImplementation(async () => [
-				{
-					epoch: 1,
-					initiative: INITIATIVE,
-					voteLQTY: 1n,
-					vetoLQTY: 0n,
-					voteOffset: 0n,
-					vetoOffset: 0n
-				},
-				{ epoch: 1, initiative: OTHER, voteLQTY: 1n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
-			]);
-			mockTotalHistory.mockImplementation(async () => [
-				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
-			]);
-			// Only the last completed epoch has a bribe: 10 tokens left
-			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
-				contracts.map((_: unknown, i: number) =>
-					i % 2 === 0
-						? false
-						: i === contracts.length - 1
-							? [0n, 10n * 10n ** 18n, 0n]
-							: [0n, 0n, 0n]
-				)
-			);
+			owe(INITIATIVE, OTHER);
 			const { target } = await mountPanel();
 
 			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(2));
@@ -371,28 +352,7 @@ describe('ClaimBribesPanel scan', () => {
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
-			mockUserHistory.mockImplementation(async () => [
-				{
-					epoch: 1,
-					initiative: INITIATIVE,
-					voteLQTY: 1n,
-					vetoLQTY: 0n,
-					voteOffset: 0n,
-					vetoOffset: 0n
-				}
-			]);
-			mockTotalHistory.mockImplementation(async () => [
-				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
-			]);
-			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
-				contracts.map((_: unknown, i: number) =>
-					i % 2 === 0
-						? false
-						: i === contracts.length - 1
-							? [0n, 10n * 10n ** 18n, 0n]
-							: [0n, 0n, 0n]
-				)
-			);
+			owe(INITIATIVE);
 			const { target } = await mountPanel();
 			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
 
@@ -419,28 +379,7 @@ describe('ClaimBribesPanel scan', () => {
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
-			mockUserHistory.mockImplementation(async () => [
-				{
-					epoch: 1,
-					initiative: INITIATIVE,
-					voteLQTY: 1n,
-					vetoLQTY: 0n,
-					voteOffset: 0n,
-					vetoOffset: 0n
-				}
-			]);
-			mockTotalHistory.mockImplementation(async () => [
-				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
-			]);
-			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
-				contracts.map((_: unknown, i: number) =>
-					i % 2 === 0
-						? false
-						: i === contracts.length - 1
-							? [0n, 10n * 10n ** 18n, 0n]
-							: [0n, 0n, 0n]
-				)
-			);
+			owe(INITIATIVE);
 			const { target } = await mountPanel();
 			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
 
@@ -467,34 +406,53 @@ describe('ClaimBribesPanel scan', () => {
 		},
 		MOUNT_TEST_TIMEOUT
 	);
+
+	// The contract refuses a claim that names another predecessor than its own
+	it(
+		'claims with the epochs the scan found, the account’s last vote and the initiative’s apart',
+		async () => {
+			const startFlow = vi.fn().mockResolvedValue(true);
+			flowContext = standInFlowContext(startFlow);
+			owe(INITIATIVE);
+			mockUserHistory.mockResolvedValue(whole([{ epoch: 2, initiative: INITIATIVE, ...VOTES }]));
+			mockTotalHistory.mockResolvedValue(whole([{ epoch: 3, ...VOTES, voteLQTY: 2n }]));
+			const { target } = await mountPanel();
+			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
+
+			for (const name of ['Claim', 'Claim All Bribes']) {
+				startFlow.mockClear();
+				await vi.waitFor(() => {
+					const button = [...target.querySelectorAll('button')].find(
+						(b) => b.textContent?.trim() === name && !b.disabled
+					);
+					button!.click();
+				});
+
+				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+				expect(startFlow.mock.calls[0]![0]).toEqual({
+					recipeId: 'claimBribes',
+					account: ACCOUNT,
+					claims: [
+						{
+							initiative: INITIATIVE,
+							epoch: 9n,
+							prevLQTYAllocationEpoch: 2n,
+							prevTotalLQTYAllocationEpoch: 3n
+						}
+					]
+				});
+			}
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	describe('while a claim starts', () => {
 		async function mountWithOneBribe(startFlow: ReturnType<typeof vi.fn>) {
 			flowContext = standInFlowContext(startFlow);
 			stateObject.initiatives = [
 				{ ...initiative, bribeToken: '0x00000000000000000000000000000000000000aa' }
 			];
-			mockUserHistory.mockImplementation(async () => [
-				{
-					epoch: 1,
-					initiative: INITIATIVE,
-					voteLQTY: 1n,
-					vetoLQTY: 0n,
-					voteOffset: 0n,
-					vetoOffset: 0n
-				}
-			]);
-			mockTotalHistory.mockImplementation(async () => [
-				{ epoch: 1, voteLQTY: 2n, vetoLQTY: 0n, voteOffset: 0n, vetoOffset: 0n }
-			]);
-			mockReadContracts.mockImplementation(async (_config, { contracts }) =>
-				contracts.map((_: unknown, i: number) =>
-					i % 2 === 0
-						? false
-						: i === contracts.length - 1
-							? [0n, 10n * 10n ** 18n, 0n]
-							: [0n, 0n, 0n]
-				)
-			);
+			owe(INITIATIVE);
 			const { target } = await mountPanel();
 			await vi.waitFor(() => expect(target.querySelectorAll('.bribe-item')).toHaveLength(1));
 			return target;
@@ -574,7 +532,7 @@ describe('ClaimBribesPanel scan', () => {
 				button(target, 'Claim All Bribes')!.click();
 				await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 
-				let land!: (rows: []) => void;
+				let land!: (history: unknown) => void;
 				mockUserHistory.mockImplementationOnce(() => new Promise((resolve) => (land = resolve)));
 				// Not awaited: it settles once the scan it starts has
 				const landed = landFlow(startFlow.mock.calls[0]);
@@ -584,7 +542,7 @@ describe('ClaimBribesPanel scan', () => {
 				expect(button(target, 'Claim')?.disabled).toBe(true);
 				expect(target.textContent).not.toContain('Checking for claimable bribes');
 
-				land([]);
+				land(whole([]));
 				await landed;
 				await vi.waitFor(() =>
 					expect(target.textContent).toContain('No bribes available to claim')

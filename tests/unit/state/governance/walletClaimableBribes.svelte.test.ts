@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { invalidate } from '#lib/web3state/invalidation.js';
+import { drop, invalidate } from '#lib/web3state/index.js';
 import { showModel } from '../../../mocks/show.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
@@ -85,6 +85,20 @@ describe('valueOfWalletClaimableBribes', () => {
 		await invalidate(['loans', 'balances', 'earn']);
 
 		expect(scanBribes).toHaveBeenCalledTimes(1);
+	});
+
+	// The epochs a claim names come from the scan, so the same claim reverts
+	// again: "Start again" must find what a new scan says
+	it('is dropped, and scanned again, once a claim built from it reverts', async () => {
+		const bribes = create();
+		await tick();
+		scanBribes.mockReturnValueOnce(new Promise(() => {}));
+
+		drop(['quotes']);
+		flushSync();
+
+		expect(bribes.current).toBe(null);
+		expect(scanBribes).toHaveBeenCalledTimes(2);
 	});
 
 	it('stops the scan of the account the wallet left, and scans for the new one', async () => {

@@ -616,8 +616,11 @@ describe('Transaction Flow Steps', () => {
 				]
 			});
 
-			expect(steps).toHaveLength(2);
-			expect(steps.map((s) => s.id)).toEqual([`claimBribe-${INIT_A}`, `claimBribe-${INIT_B}`]);
+			// Each bound to the scan its epochs come from
+			expect(steps.map((s) => [s.id, s.drops?.includes('quotes') === true])).toEqual([
+				[`claimBribe-${INIT_A}`, true],
+				[`claimBribe-${INIT_B}`, true]
+			]);
 		});
 	});
 

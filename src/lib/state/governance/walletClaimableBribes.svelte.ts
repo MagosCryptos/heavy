@@ -42,6 +42,8 @@ export function valueOfWalletClaimableBribes(): Web3Value<BribeScan> {
 		// to be shown, and after a transaction that changes the stake
 		every: Infinity,
 		invalidatedBy: 'stake',
+		// A claim that would revert was built from a scan that no longer holds
+		droppedBy: 'quotes',
 		readWith: scan,
 		of: () => {
 			const account = wallet.address;

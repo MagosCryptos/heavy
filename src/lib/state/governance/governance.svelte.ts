@@ -32,8 +32,8 @@ import { wallet } from '../account/wallet.svelte.js';
 // Initiatives the user has ever allocated to (lowercased): these stay
 // visible even when unregistered so the votes can still be cleared
 async function userVotedInitiatives(account: Address): Promise<Set<string>> {
-	const history = await fetchUserAllocationHistory(account);
-	return new Set(history.map((a) => a.initiative.toLowerCase()));
+	const { rows } = await fetchUserAllocationHistory(account);
+	return new Set(rows.map((a) => a.initiative.toLowerCase()));
 }
 
 // The initiatives to list: the registered ones plus any the account has voted

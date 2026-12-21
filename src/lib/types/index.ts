@@ -28,11 +28,11 @@ export type DataTag =
 	/**
 	 * The terms a quote-bound step is built from: the leverage forms' swap
 	 * quotes, the redemption's simulation, a shut-down branch's redeemable
-	 * troves. No flow of the app changes them: the market does, and a step
-	 * built from them that reverts in its simulation says it has. The flow
-	 * drops them then (`drop`), and what holds them (`droppedBy: 'quotes'`)
-	 * shows none until fresh ones land, so the modal's "Start again" finds
-	 * fresh ones
+	 * troves, the bribes a scan found. No flow of the app changes them: the
+	 * market does, or other voters, and a step built from them that reverts in
+	 * its simulation says it has. The flow drops them then (`drop`), and what
+	 * holds them (`droppedBy: 'quotes'`) shows none until fresh ones land, so
+	 * the modal's "Start again" finds fresh ones
 	 */
 	| 'quotes';
 export type CollateralSymbol = 'ETH' | 'WSTETH' | 'RETH';

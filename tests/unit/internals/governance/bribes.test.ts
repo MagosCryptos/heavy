@@ -1,7 +1,11 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { succeeded } from '../../../mocks/wagmiAnswers.js';
 import type { Address, Initiative } from '#lib/types/index.js';
-import type { TotalAllocationRow, UserAllocationRow } from '#lib/internals/governance/readers.js';
+import type {
+	AllocationHistory,
+	TotalAllocationRow,
+	UserAllocationRow
+} from '#lib/internals/governance/readers.js';
 
 /**
  * Finding the bribes an account can claim (backlog N46). The scan used to be
@@ -280,14 +284,30 @@ describe('scanClaimableBribes', () => {
 		bribeToken
 	});
 
-	const history = (rows: Array<[number, bigint]>) =>
-		rows.map(([epoch, voteLQTY]) => ({
+	/** Rows of `[epoch, votes]`, which cover every epoch unless `upTo` says the last one they do */
+	const totals = (
+		rows: Array<[number, bigint]>,
+		upTo: number | null = null
+	): AllocationHistory<TotalAllocationRow> => ({
+		upTo,
+		rows: rows.map(([epoch, voteLQTY]) => ({
 			epoch,
 			voteLQTY,
 			vetoLQTY: 0n,
 			voteOffset: 0n,
 			vetoOffset: 0n
-		}));
+		}))
+	});
+	/** The account's own, by initiative */
+	const votes = (
+		by: Partial<Record<Address, Array<[number, bigint]>>>,
+		upTo: number | null = null
+	): AllocationHistory<UserAllocationRow> => ({
+		upTo,
+		rows: Object.entries(by).flatMap(([address, rows]) =>
+			totals(rows!).rows.map((row) => ({ ...row, initiative: address as Address }))
+		)
+	});
 
 	// What readContracts answers for each epoch asked, by epoch
 	let bribeAt: (initiative: Address, epoch: bigint) => [bigint, bigint, bigint];
@@ -295,8 +315,10 @@ describe('scanClaimableBribes', () => {
 	// What the initiative's own list holds for an epoch: the votes and their offset
 	let totalAt: (initiative: Address, epoch: bigint) => [bigint, bigint];
 
-	let readUserHistory: Mock<(account: Address) => Promise<UserAllocationRow[]>>;
-	let readTotalHistory: Mock<(initiative: Address) => Promise<TotalAllocationRow[]>>;
+	let readUserHistory: Mock<(account: Address) => Promise<AllocationHistory<UserAllocationRow>>>;
+	let readTotalHistory: Mock<
+		(initiative: Address) => Promise<AllocationHistory<TotalAllocationRow>>
+	>;
 	let controller: AbortController;
 
 	beforeEach(() => {
@@ -320,10 +342,8 @@ describe('scanClaimableBribes', () => {
 								: bribeAt(c.address, c.args[0]!)
 					)
 			);
-		readUserHistory = vi.fn(async () => [
-			...history([[1, 100n]]).map((row) => ({ ...row, initiative: INITIATIVE_A }))
-		]);
-		readTotalHistory = vi.fn(async () => history([[1, 400n]]));
+		readUserHistory = vi.fn(async () => votes({ [INITIATIVE_A]: [[1, 100n]] }));
+		readTotalHistory = vi.fn(async () => totals([[1, 400n]]));
 		controller = new AbortController();
 	});
 
@@ -386,7 +406,7 @@ describe('scanClaimableBribes', () => {
 		// they were, and the contract, which is told of no veto, holds nothing
 		beforeEach(() => {
 			readTotalHistory.mockResolvedValue(
-				history([
+				totals([
 					[1, 400n],
 					[3, 400n],
 					[5, 800n]
@@ -447,12 +467,11 @@ describe('scanClaimableBribes', () => {
 	});
 
 	it('goes through the initiatives in turn, each with its own history', async () => {
-		readUserHistory.mockResolvedValue([
-			{ ...history([[1, 100n]])[0]!, initiative: INITIATIVE_A },
-			{ ...history([[1, 300n]])[0]!, initiative: INITIATIVE_B }
-		]);
+		readUserHistory.mockResolvedValue(
+			votes({ [INITIATIVE_A]: [[1, 100n]], [INITIATIVE_B]: [[1, 300n]] })
+		);
 		readTotalHistory.mockImplementation(async (initiative: Address) =>
-			history([[1, initiative === INITIATIVE_A ? 400n : 600n]])
+			totals([[1, initiative === INITIATIVE_A ? 400n : 600n]])
 		);
 
 		const found = await scan({
@@ -479,12 +498,9 @@ describe('scanClaimableBribes', () => {
 				lower: '0xabcdef0000000000000000000000000000000002' as Address,
 				mixed: '0xAbCdEf0000000000000000000000000000000002' as Address
 			};
-			readUserHistory.mockResolvedValue([
-				{
-					...history([[1, 100n]])[0]!,
-					initiative: addresses[historyCase as 'lower' | 'mixed']
-				}
-			]);
+			readUserHistory.mockResolvedValue(
+				votes({ [addresses[historyCase as 'lower' | 'mixed']]: [[1, 100n]] })
+			);
 
 			const found = await scan({
 				initiatives: [initiative(addresses[initiativeCase as 'lower' | 'mixed'], 'Alpha')]
@@ -494,22 +510,70 @@ describe('scanClaimableBribes', () => {
 		}
 	);
 
-	it('does not count another initiative’s allocations as the account’s', async () => {
-		readUserHistory.mockResolvedValue([{ ...history([[1, 100n]])[0]!, initiative: INITIATIVE_B }]);
+	// It owes the account nothing, and its epochs are a hundred calls
+	it.each([
+		['voted on another alone', { [INITIATIVE_B]: [[1, 100n]] as Array<[number, bigint]> }],
+		['only ever vetoed it', { [INITIATIVE_A]: [[1, 0n]] as Array<[number, bigint]> }]
+	])('reads nothing of an initiative where the account %s', async (_name, by) => {
+		readUserHistory.mockResolvedValue(votes(by));
 
 		expect(await scan()).toEqual({ claimable: [], unread: [] });
+		expect(readTotalHistory).not.toHaveBeenCalled();
+		expect(readContracts).not.toHaveBeenCalled();
+	});
+
+	it('still lists what is owed for the epochs before the account withdrew its vote', async () => {
+		readUserHistory.mockResolvedValue(
+			votes({
+				[INITIATIVE_A]: [
+					[1, 100n],
+					[3, 0n]
+				]
+			})
+		);
+
+		const found = await scan({ epoch: 5n });
+
+		expect(found!.claimable.map((b) => b.epoch)).toEqual([1n, 2n]);
+	});
+
+	// The governance API's files get an epoch an hour or more after it ends.
+	// A claim for that epoch named the row before it, and the contract refused it
+	it.each([
+		['the account’s', 3, null],
+		['the initiative’s', null, 3],
+		['one of the two', 5, 3]
+	])('stops at the last epoch %s history covers', async (_name, user, total) => {
+		readUserHistory.mockResolvedValue(votes({ [INITIATIVE_A]: [[1, 100n]] }, user));
+		readTotalHistory.mockResolvedValue(totals([[1, 400n]], total));
+
+		const found = await scan({ epoch: 6n });
+
+		expect(found!.claimable.map((b) => b.epoch)).toEqual([1n, 2n, 3n]);
+	});
+
+	it('never scans the open epoch, whatever the histories say they cover', async () => {
+		readUserHistory.mockResolvedValue(votes({ [INITIATIVE_A]: [[1, 100n]] }, 9));
+		readTotalHistory.mockResolvedValue(totals([[1, 400n]], 9));
+
+		const found = await scan({ epoch: 3n });
+
+		expect(found!.claimable.map((b) => b.epoch)).toEqual([1n, 2n]);
 	});
 
 	// The histories need not arrive in order: the allocation in force is the newest
 	it('takes the newest allocation in force whatever order the histories come in', async () => {
 		readUserHistory.mockResolvedValue(
-			[2, 1, 3].map((epoch) => ({
-				...history([[epoch, 100n * BigInt(epoch)]])[0]!,
-				initiative: INITIATIVE_A
-			}))
+			votes({
+				[INITIATIVE_A]: [
+					[2, 200n],
+					[1, 100n],
+					[3, 300n]
+				]
+			})
 		);
 		readTotalHistory.mockResolvedValue(
-			history([
+			totals([
 				[1, 400n],
 				[3, 400n],
 				[2, 400n]
@@ -543,11 +607,19 @@ describe('scanClaimableBribes', () => {
 		expect(without!.claimable[0]!.tokenSymbol).toBeUndefined();
 	});
 
+	/** Two that take bribes, and the account voted for each */
+	const both = [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')];
+	const votesOnBoth = () => votes({ [INITIATIVE_A]: [[1, 100n]], [INITIATIVE_B]: [[1, 100n]] });
+
 	describe('when it is aborted', () => {
+		beforeEach(() => {
+			readUserHistory.mockResolvedValue(votesOnBoth());
+		});
+
 		it('stops after the account’s history, before the multicall', async () => {
 			readUserHistory.mockImplementation(async () => {
 				controller.abort();
-				return [];
+				return votes({ [INITIATIVE_A]: [[1, 100n]] });
 			});
 
 			expect(await scan()).toBe(null);
@@ -555,10 +627,10 @@ describe('scanClaimableBribes', () => {
 			expect(readContracts).not.toHaveBeenCalled();
 		});
 
-		it('stops after an initiative’s total history, before the multicall', async () => {
+		it('stops after the initiatives’ total histories, before the multicall', async () => {
 			readTotalHistory.mockImplementation(async () => {
 				controller.abort();
-				return [];
+				return totals([[1, 400n]]);
 			});
 
 			expect(await scan()).toBe(null);
@@ -571,12 +643,8 @@ describe('scanClaimableBribes', () => {
 				return [false, [1000n, 2000n, 0n], false, [1000n, 2000n, 0n], false, [1000n, 2000n, 0n]];
 			});
 
-			const result = await scan({
-				initiatives: [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')]
-			});
-
-			expect(result).toBe(null);
-			expect(readTotalHistory).toHaveBeenCalledTimes(1);
+			expect(await scan({ initiatives: both })).toBe(null);
+			expect(readContracts).toHaveBeenCalledTimes(1);
 		});
 
 		it('stops after the totals are confirmed, before the next initiative', async () => {
@@ -585,12 +653,9 @@ describe('scanClaimableBribes', () => {
 				return [400n, 0n];
 			};
 
-			const result = await scan({
-				initiatives: [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')]
-			});
-
-			expect(result).toBe(null);
-			expect(readTotalHistory).toHaveBeenCalledTimes(1);
+			expect(await scan({ initiatives: both })).toBe(null);
+			// The first one's epochs, and its totals
+			expect(readContracts).toHaveBeenCalledTimes(2);
 		});
 	});
 
@@ -625,14 +690,8 @@ describe('scanClaimableBribes', () => {
 	// Whatever answers bribeToken() is listed as taking bribes: one contract
 	// that reverts once took every other initiative's bribes off the page
 	describe('when an initiative cannot be read', () => {
-		const both = [initiative(INITIATIVE_A, 'Alpha'), initiative(INITIATIVE_B, 'Beta')];
-
 		beforeEach(() => {
-			readUserHistory.mockResolvedValue(
-				[INITIATIVE_A, INITIATIVE_B].flatMap((address) =>
-					history([[1, 100n]]).map((row) => ({ ...row, initiative: address }))
-				)
-			);
+			readUserHistory.mockResolvedValue(votesOnBoth());
 		});
 
 		it('lists what the others owe, and names it', async () => {
