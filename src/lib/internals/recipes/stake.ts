@@ -263,13 +263,15 @@ export async function getUnstakeLqtySteps(
 				// A full unstake resets every vote; nothing may stay
 				let strategy: UnstakingStrategy = { kind: 'reset' };
 				if (!isFullUnstake) {
-					const states = await readInitiativeStates(allocatedInitiatives);
-					if (allocatedInitiatives.some((address) => !(address in states))) {
-						throw new Error(
-							'Initiative states could not be fetched. ' +
-								'Please try again later or manually reset your voting allocations first.'
-						);
-					}
+					const states = await readInitiativeStates(allocatedInitiatives).catch(
+						(cause: unknown) => {
+							throw new Error(
+								'Initiative states could not be fetched. ' +
+									'Please try again later or manually reset your voting allocations first.',
+								{ cause }
+							);
+						}
+					);
 					strategy = calculateUnstakingStrategy(
 						userStates,
 						nonZeroAllocations,

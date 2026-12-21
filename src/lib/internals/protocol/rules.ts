@@ -13,7 +13,6 @@ import type {
 	InitiativeStatus,
 	UserAllocation,
 	Vote,
-	VoteAllocations,
 	LoanStatus,
 	TroveStatus
 } from '#lib/types/index.js';
@@ -927,26 +926,6 @@ export function isCutoffIllegalUpvote(
 	if (proposedVote !== 'for') return false;
 	const currentForShare = current?.vote === 'for' ? current.share : 0;
 	return proposedShare > currentForShare;
-}
-
-/**
- * Drop vote allocations whose initiative cannot receive votes: submitting
- * them makes allocateLQTY revert on-chain. Missing status is treated as
- * inactive so a failed status read can never submit votes to a dead
- * initiative.
- */
-export function filterVoteAllocationsForSubmission(
-	voteAllocations: VoteAllocations,
-	statuses: Record<Address, InitiativeStatus>
-): VoteAllocations {
-	const filtered: VoteAllocations = {};
-	for (const [address, allocation] of Object.entries(voteAllocations)) {
-		const status = statuses[address as Address] ?? 'nonexistent';
-		if (isInitiativeStatusActive(status)) {
-			filtered[address as Address] = allocation;
-		}
-	}
-	return filtered;
 }
 
 // ===== legacyClosing =====

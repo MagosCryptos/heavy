@@ -2,14 +2,9 @@ import { describe, it, expect } from 'vitest';
 import {
 	initiativeStatusFromNumber,
 	isInitiativeStatusActive,
-	INITIATIVE_STATUS_LABELS,
-	filterVoteAllocationsForSubmission
+	INITIATIVE_STATUS_LABELS
 } from '#lib/internals/protocol/rules.js';
-import type { Address, InitiativeStatus, VoteAllocations } from '#lib/types/index.js';
-
-const INIT_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as Address;
-const INIT_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as Address;
-const INIT_C = '0xcccccccccccccccccccccccccccccccccccccccc' as Address;
+import type { InitiativeStatus } from '#lib/types/index.js';
 
 describe('governance status helpers', () => {
 	describe('initiativeStatusFromNumber', () => {
@@ -62,42 +57,6 @@ describe('governance status helpers', () => {
 			for (const status of statuses) {
 				expect(INITIATIVE_STATUS_LABELS[status]).toBeTruthy();
 			}
-		});
-	});
-
-	describe('filterVoteAllocationsForSubmission', () => {
-		const allocations: VoteAllocations = {
-			[INIT_A]: { vote: 'for', value: 50n, basisPoints: 5000 },
-			[INIT_B]: { vote: 'for', value: 30n, basisPoints: 3000 },
-			[INIT_C]: { vote: 'against', value: 20n, basisPoints: 2000 }
-		};
-
-		it('keeps allocations on active initiatives and drops inactive ones', () => {
-			const filtered = filterVoteAllocationsForSubmission(allocations, {
-				[INIT_A]: 'claimable',
-				[INIT_B]: 'disabled',
-				[INIT_C]: 'skip'
-			});
-
-			expect(Object.keys(filtered)).toEqual([INIT_A, INIT_C]);
-		});
-
-		it('treats a missing status as inactive', () => {
-			const filtered = filterVoteAllocationsForSubmission(allocations, {
-				[INIT_A]: 'skip'
-			});
-
-			expect(Object.keys(filtered)).toEqual([INIT_A]);
-		});
-
-		it('drops warmup and unregisterable allocations', () => {
-			const filtered = filterVoteAllocationsForSubmission(allocations, {
-				[INIT_A]: 'warmup',
-				[INIT_B]: 'unregisterable',
-				[INIT_C]: 'claimed'
-			});
-
-			expect(Object.keys(filtered)).toEqual([INIT_C]);
 		});
 	});
 });

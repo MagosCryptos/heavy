@@ -14,7 +14,6 @@ import { governance, wallet } from '#lib/state/index.js';
 import {
 	INITIATIVE_STATUS_LABELS,
 	cutoffForButtonDisabled,
-	filterVoteAllocationsForSubmission,
 	isCutoffIllegalUpvote,
 	isInitiativeStatusActive
 } from '#lib/internals/protocol/rules.js';
@@ -25,6 +24,12 @@ export const FULL_STAKE_BPS = 10_000;
 /** An amount of the stake in basis points, rounded down */
 function toBps(amount: bigint, staked: bigint): number {
 	return staked > 0n ? Number((amount * 10_000n) / staked) : 0;
+}
+
+/** Why an initiative takes no votes now, in words, or null while it takes them */
+function takesNoVotesLabel(status: InitiativeStatus | undefined): string | null {
+	if (status === undefined) return 'Status unknown';
+	return isInitiativeStatusActive(status) ? null : INITIATIVE_STATUS_LABELS[status];
 }
 
 export class VotingForm {
@@ -90,22 +95,32 @@ export class VotingForm {
 	/** Nothing is allocated */
 	isEmpty = $derived(Object.keys(this.allocations).length === 0);
 
-	// On-chain statuses, keyed by initiative address
-	#statuses = $derived.by(() => {
-		const statuses: Record<Address, InitiativeStatus> = {};
-		for (const [address, state] of Object.entries(governance.initiativeStates)) {
-			statuses[address as Address] = state.status;
-		}
-		return statuses;
-	});
+	/**
+	 * The initiatives' statuses are unread, so which of them take votes is not
+	 * known, and nothing is cast until it is
+	 */
+	statusesUnread = $derived(
+		governance.initiatives.some(({ address }) => !(address in governance.initiativeStates))
+	);
 
-	// Before statuses have loaded, all rows show with their inputs disabled per-row
-	#statusesLoaded = $derived(Object.keys(governance.initiativeStates).length > 0);
+	/**
+	 * Whether an initiative takes votes, as far as is known: while the statuses
+	 * are unread each may. Taken for ones that don't, they left an account's
+	 * votes out of its total and offered to withdraw them all.
+	 */
+	#mayTakeVotes(initiative: Address): boolean {
+		const state = governance.initiativeStates[initiative];
+		return state ? isInitiativeStatusActive(state.status) : this.statusesUnread;
+	}
 
 	// Allocations that can actually be submitted: votes on inactive
 	// initiatives revert on-chain and are dropped from the vote args (their
 	// reset is handled by the flow's on-chain candidate recomputation)
-	submittable = $derived(filterVoteAllocationsForSubmission(this.allocations, this.#statuses));
+	submittable = $derived(
+		Object.fromEntries(
+			Object.entries(this.allocations).filter(([address]) => this.#mayTakeVotes(address as Address))
+		) as VoteAllocations
+	);
 
 	// Total over the SUBMITTABLE set only. Inactive allocations are cleared
 	// on-chain by the flow, so they must not count against the 100% cap
@@ -135,31 +150,24 @@ export class VotingForm {
 	 * allocated-first, then active-first.
 	 */
 	rows = $derived.by(() => {
-		const rows = governance.getInitiativesWithData().filter((initiative) => {
-			if (!this.#statusesLoaded) return true;
-			const status = initiative.state?.status ?? 'nonexistent';
-			return isInitiativeStatusActive(status) || this.allocations[initiative.address];
-		});
+		const rows = governance
+			.getInitiativesWithData()
+			.filter(({ address }) => this.#mayTakeVotes(address) || this.allocations[address]);
 		rows.sort((a, b) => {
 			const aAllocated = this.allocations[a.address] ? 1 : 0;
 			const bAllocated = this.allocations[b.address] ? 1 : 0;
 			if (aAllocated !== bAllocated) return bAllocated - aAllocated;
-			const aActive = isInitiativeStatusActive(a.state?.status ?? 'nonexistent') ? 1 : 0;
-			const bActive = isInitiativeStatusActive(b.state?.status ?? 'nonexistent') ? 1 : 0;
-			return bActive - aActive;
+			return Number(this.#mayTakeVotes(b.address)) - Number(this.#mayTakeVotes(a.address));
 		});
 
 		return rows.map((initiative) => {
 			const edited = this.allocations[initiative.address];
 			const current = this.#onchain[initiative.address];
-			// A missing status counts as inactive, so votes never target an
-			// initiative whose state is unknown
-			const status = initiative.state?.status ?? 'nonexistent';
 			return {
 				initiative,
 				userVote: edited?.vote ?? null,
 				userAllocationPercent: Math.round((edited?.basisPoints ?? 0) / 100),
-				inactiveLabel: isInitiativeStatusActive(status) ? null : INITIATIVE_STATUS_LABELS[status],
+				inactiveLabel: takesNoVotesLabel(initiative.state?.status),
 				forDisabled: cutoffForButtonDisabled(this.isCutoff, current?.vote ?? null),
 				cutoffError:
 					this.isCutoff &&
@@ -207,6 +215,7 @@ export class VotingForm {
 		wallet.isConnected &&
 			governance.userState &&
 			governance.userState.stakedLQTY > 0n &&
+			!this.statusesUnread &&
 			this.totalBps <= FULL_STAKE_BPS &&
 			(this.#nonZeroCount > 0 || this.isResettingAll)
 	);

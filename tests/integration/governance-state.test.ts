@@ -255,6 +255,11 @@ describe('governance', () => {
 		// Nothing on the chain but epoch 1, nothing in the subgraph, nothing in the API
 		for (const read of Object.values(multicalls)) read.mockReset().mockResolvedValue([]);
 		multicalls.epoch.mockResolvedValue(stateResults(1n));
+		// Governance answers for any address, one it never registered too
+		const ofEach = (result: unknown[]) => async (calls: unknown[]) =>
+			calls.map(() => ({ status: 'success', result }));
+		multicalls.getInitiativeState.mockImplementation(ofEach([0, 0n, 0n]));
+		multicalls.initiativeStates.mockImplementation(ofEach([0n, 0n, 0n, 0n, 0n]));
 		mockReadContracts
 			.mockReset()
 			.mockImplementation(
@@ -307,7 +312,7 @@ describe('governance', () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
 			expect(governance.initiativesError).toBe(null);
-			expect(governance.statesError).toBe(null);
+			expect(governance.governanceStateError).toBe(null);
 			expect(governance.userStateError).toBe(null);
 		});
 	});
@@ -624,7 +629,7 @@ describe('governance', () => {
 			await settled();
 
 			expect(governance.governanceState).toBeNull();
-			expect(governance.statesError?.message).toBe('Failed to read governance state');
+			expect(governance.governanceStateError?.message).toBe('Failed to read governance state');
 		});
 
 		it('keeps the last good state when a later read fails', async () => {
@@ -644,7 +649,7 @@ describe('governance', () => {
 
 			expect(governance.governanceState?.epoch).toBe(5n);
 			expect(governance.governanceState?.countedVoteLQTY).toBe(7n);
-			expect(governance.statesError).toBeInstanceOf(Error);
+			expect(governance.governanceStateError).toBeInstanceOf(Error);
 		});
 	});
 
@@ -707,18 +712,53 @@ describe('governance', () => {
 			expect(multicallsAsked()).not.toContain('nothing');
 		});
 
-		it('handles partial failures', async () => {
+		// A read that failed answered with no states, which replaced the ones on
+		// screen: every initiative on the vote page turned inactive
+		it('keeps the states it has when they can’t be read again', async () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
+			multicalls.getInitiativeState.mockResolvedValueOnce([
+				{ status: 'success', result: [3, 4n, 1000n] },
+				{ status: 'success', result: [2, 0n, 0n] }
+			]);
+			await listInitiatives(governance, [{ address: INITIATIVE_1 }, { address: INITIATIVE_2 }]);
+			const states = governance.initiativeStates;
+			expect(Object.keys(states)).toEqual([INITIATIVE_1, INITIATIVE_2]);
 
 			multicalls.getInitiativeState.mockResolvedValueOnce([
 				{ status: 'success', result: [3, 4n, 1000n] },
-				{ status: 'failure', error: new Error('Failed') }
+				{ status: 'failure', error: new Error('429 Too Many Requests') }
+			]);
+			await readAll(governance);
+			await settled();
+
+			expect(governance.initiativeStates).toEqual(states);
+		});
+
+		// Which initiatives the page shows, and which of them take votes, goes by
+		// their states: the list without them called every one inactive
+		it('is loading until the states of the initiatives listed are read, or have failed', async () => {
+			const { governance } = await import('#lib/state/governance/governance.svelte.js');
+			subgraphLists(INITIATIVE_1);
+			let fail!: (error: Error) => void;
+			multicalls.getInitiativeState.mockReturnValueOnce(
+				new Promise((_, reject) => (fail = reject))
+			);
+
+			await readAll(governance);
+			await settled();
+			expect(governance.initiatives).toHaveLength(1);
+			expect([governance.initiativesLoading, governance.initiativeStatesReading]).toEqual([
+				true,
+				true
 			]);
 
-			await listInitiatives(governance, [{ address: INITIATIVE_1 }, { address: INITIATIVE_2 }]);
-
-			expect(governance.initiativeStates[INITIATIVE_1]).toBeDefined();
-			expect(governance.initiativeStates[INITIATIVE_2]).toBeUndefined();
+			fail(new Error('429 Too Many Requests'));
+			await settled();
+			expect([governance.initiativesLoading, governance.initiativeStatesReading]).toEqual([
+				false,
+				false
+			]);
+			expect(governance.initiativeStates).toEqual({});
 		});
 	});
 
@@ -888,7 +928,7 @@ describe('governance', () => {
 			await readAll(governance);
 			await settled();
 
-			expect(governance.statesError?.message).toBe('Failed to read governance state');
+			expect(governance.governanceStateError?.message).toBe('Failed to read governance state');
 			expect(governance.governanceState?.epoch).toBe(7n);
 			expect(multicalls.bribeByEpoch).toHaveBeenCalledTimes(1);
 			const bribeCall = multicalls.bribeByEpoch.mock.calls[0]![0];
@@ -1250,6 +1290,7 @@ describe('governance', () => {
 
 		it('reads the initiatives’ states the state object holds', async () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
+			multicalls.getInitiativeState.mockRejectedValueOnce(new Error('429 Too Many Requests'));
 			await loadVotedStake(governance);
 
 			// No state of theirs is held yet: it could be a reset or a recast

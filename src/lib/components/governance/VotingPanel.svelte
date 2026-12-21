@@ -63,7 +63,7 @@
 
 	<h2 class="panel-title">Governance Voting</h2>
 
-	{#if !governance.governanceState && governance.statesError}
+	{#if !governance.governanceState && governance.governanceStateError}
 		<Alert variant="error" title="Couldn't load the governance epoch">
 			<Button variant="secondary" size="sm" onclick={() => governance.refreshState()}>Retry</Button>
 		</Alert>
@@ -122,10 +122,18 @@
 	{:else}
 		<!-- A failed refresh leaves the last list in place -->
 		{#if governance.initiativesError}
-			<div class="stale-alert">
+			<div class="list-alert">
 				<Alert variant="warning" title="Couldn’t refresh the initiatives">
 					<p>The list is from the last time it loaded and may be out of date.</p>
 					<RetryButton retrying={governance.initiativesReading} onclick={retryInitiatives} />
+				</Alert>
+			</div>
+		{/if}
+		{#if form.statusesUnread}
+			<div class="list-alert">
+				<Alert variant="error" title="Couldn’t load which initiatives take votes">
+					<p>No votes can be cast until it loads.</p>
+					<RetryButton retrying={governance.initiativeStatesReading} onclick={retryInitiatives} />
 				</Alert>
 			</div>
 		{/if}
@@ -234,7 +242,7 @@
 		color: var(--color-content-alt);
 	}
 
-	.stale-alert {
+	.list-alert {
 		margin-bottom: var(--space-12);
 	}
 

@@ -15,6 +15,11 @@ import { readUserAllocations } from '#lib/internals/governance/userState.js';
  */
 export const VOTE_GAS_HEADROOM = 500000n;
 
+/** How many initiatives a request votes on. None is what withdraws every vote. */
+function votesCast(request: AllocateVotingPowerRequest): number {
+	return allocationArgs(request.allocations).initiatives.length;
+}
+
 /**
  * Get steps for allocating voting power to initiatives
  */
@@ -28,7 +33,7 @@ export async function getAllocateVotingPowerSteps(
 
 	steps.push({
 		id: 'allocateVotingPower',
-		label: 'Cast votes',
+		label: votesCast(request) > 0 ? 'Cast votes' : 'Withdraw all votes',
 		send: async () => {
 			const Governance = getProtocolContract('Governance');
 
@@ -70,14 +75,12 @@ export async function getAllocateVotingPowerSteps(
  * The recipe for allocating voting power
  */
 export const allocateVotingPowerRecipe = defineRecipe<AllocateVotingPowerRequest>({
-	title: 'Cast Votes',
+	title: (request) => (votesCast(request) > 0 ? 'Cast Votes' : 'Withdraw All Votes'),
 	invalidates: ['stake'],
 	getSteps: getAllocateVotingPowerSteps,
 	getSuccessMessage: (request) => {
-		const count = request.allocations.length;
-		if (count === 0) {
-			return 'Successfully reset all vote allocations';
-		}
+		const count = votesCast(request);
+		if (count === 0) return 'Successfully withdrew all your votes';
 		return `Successfully allocated votes to ${count} initiative${count === 1 ? '' : 's'}`;
 	},
 	getBackLink: () => ({ path: 'stake/', label: 'Back to Staking' }),

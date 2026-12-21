@@ -222,79 +222,60 @@ export async function readGovernanceState(): Promise<GovernanceState> {
 	};
 }
 
-/** The state of each initiative; one whose read failed is left out */
+// Governance answers for any address, so an initiative it doesn't answer for is a
+// read that failed, and fails the whole: left out, its missing state read as an
+// inactive one's, and its missing votes as none
+
+/** The state of each initiative. A failed read throws. */
 export async function readInitiativeStates(
 	initiatives: Address[]
 ): Promise<Record<Address, InitiativeState>> {
 	const Governance = getProtocolContract('Governance');
-
-	const contracts = initiatives.map((address) => ({
-		...Governance,
-		functionName: 'getInitiativeState' as const,
-		args: [address] as const
-	}));
-
-	const results = await readContracts(wagmiConfig, {
-		contracts,
-		allowFailure: true
-	});
-
+	const results = requireResults(
+		await readContracts(wagmiConfig, {
+			contracts: initiatives.map((address) => ({
+				...Governance,
+				functionName: 'getInitiativeState' as const,
+				args: [address] as const
+			})),
+			allowFailure: true
+		}),
+		'initiative states'
+	);
 	const states: Record<Address, InitiativeState> = {};
-
-	for (let i = 0; i < initiatives.length; i++) {
-		const address = initiatives[i]!;
-		const result = results[i];
-
-		if (result?.status === 'success' && result.result) {
-			const [status, lastEpochClaim, claimableAmount] = result.result as [number, bigint, bigint];
-			states[address] = {
-				address,
-				status: initiativeStatusFromNumber(status),
-				lastEpochClaim,
-				claimableAmount
-			};
-		}
+	for (const [index, [status, lastEpochClaim, claimableAmount]] of results.entries()) {
+		const address = initiatives[index]!;
+		states[address] = {
+			address,
+			status: initiativeStatusFromNumber(status),
+			lastEpochClaim,
+			claimableAmount
+		};
 	}
-
 	return states;
 }
 
-/** The votes each initiative has; one whose read failed is left out */
+/** The votes each initiative has. A failed read throws. */
 export async function readInitiativeVoteTotals(
 	initiatives: Address[]
 ): Promise<Record<Address, InitiativeVoteTotals>> {
 	const Governance = getProtocolContract('Governance');
-
-	const contracts = initiatives.map((address) => ({
-		...Governance,
-		functionName: 'initiativeStates' as const,
-		args: [address] as const
-	}));
-
-	const results = await readContracts(wagmiConfig, {
-		contracts,
-		allowFailure: true
-	});
-
+	const results = requireResults(
+		await readContracts(wagmiConfig, {
+			contracts: initiatives.map((address) => ({
+				...Governance,
+				functionName: 'initiativeStates' as const,
+				args: [address] as const
+			})),
+			allowFailure: true
+		}),
+		'initiative votes'
+	);
 	const totals: Record<Address, InitiativeVoteTotals> = {};
-
-	for (let i = 0; i < initiatives.length; i++) {
-		const address = initiatives[i]!;
-		const result = results[i];
-
-		if (result?.status === 'success' && result.result) {
-			const data = result.result as unknown as [bigint, bigint, bigint, bigint, bigint];
-			const [voteLQTY, voteOffset, vetoLQTY, vetoOffset] = data;
-			totals[address] = {
-				address,
-				voteLQTY,
-				voteOffset,
-				vetoLQTY,
-				vetoOffset
-			};
-		}
+	for (const [index, [voteLQTY, voteOffset, vetoLQTY, vetoOffset]] of results.entries()) {
+		const address = initiatives[index]!;
+		totals[address] = { address, voteLQTY, voteOffset, vetoLQTY, vetoOffset };
 	}
-
 	return totals;
 }
 

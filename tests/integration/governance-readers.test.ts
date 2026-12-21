@@ -466,7 +466,7 @@ describe('governance readers', () => {
 		it('readInitiativeStates asks each initiative for its state, and names the status', async () => {
 			mockReadContracts.mockResolvedValueOnce([
 				{ status: 'success', result: [3, 4n, 5n] },
-				{ status: 'failure', error: new Error('reverted') }
+				{ status: 'success', result: [6, 2n, 0n] }
 			]);
 			const readers = await import('#lib/internals/governance/readers.js');
 
@@ -482,14 +482,37 @@ describe('governance readers', () => {
 					status: 'claimable',
 					lastEpochClaim: 4n,
 					claimableAmount: 5n
+				},
+				[INITIATIVE_2]: {
+					address: INITIATIVE_2,
+					status: 'disabled',
+					lastEpochClaim: 2n,
+					claimableAmount: 0n
 				}
 			});
 		});
 
-		it('readInitiativeVoteTotals asks each initiative for its votes, and leaves out a failed read', async () => {
+		// Left out of the answer, a state that wasn't read counted as an
+		// inactive initiative's, and votes that weren't as none
+		it.each([
+			['readInitiativeStates', 'initiative states', [3, 4n, 5n]],
+			['readInitiativeVoteTotals', 'initiative votes', [1n, 2n, 3n, 4n, 5n]]
+		] as const)('%s throws when one of its calls fails', async (name, label, answer) => {
+			mockReadContracts.mockResolvedValueOnce([
+				{ status: 'success', result: answer },
+				{ status: 'failure', error: new Error('429 Too Many Requests') }
+			]);
+			const readers = await import('#lib/internals/governance/readers.js');
+
+			await expect(readers[name]([INITIATIVE_1, INITIATIVE_2])).rejects.toThrow(
+				`Failed to read ${label}`
+			);
+		});
+
+		it('readInitiativeVoteTotals asks each initiative for its votes', async () => {
 			mockReadContracts.mockResolvedValueOnce([
 				{ status: 'success', result: [1n, 2n, 3n, 4n, 5n] },
-				{ status: 'failure', error: new Error('reverted') }
+				{ status: 'success', result: [6n, 7n, 8n, 9n, 10n] }
 			]);
 			const readers = await import('#lib/internals/governance/readers.js');
 
@@ -503,6 +526,13 @@ describe('governance readers', () => {
 					voteOffset: 2n,
 					vetoLQTY: 3n,
 					vetoOffset: 4n
+				},
+				[INITIATIVE_2]: {
+					address: INITIATIVE_2,
+					voteLQTY: 6n,
+					voteOffset: 7n,
+					vetoLQTY: 8n,
+					vetoOffset: 9n
 				}
 			});
 		});

@@ -299,6 +299,18 @@ describe('InitiativeRow', () => {
 		unmount(component);
 	});
 
+	// "For 0 LQTY" is a figure, and the page had none
+	it('says no figure for votes that are unread', () => {
+		const component = mountRow({ voteTotals: undefined });
+		flushSync();
+
+		const totals = [...document.querySelectorAll('.vote-totals > span')].map((el) =>
+			el.textContent?.replace(/\s+/g, ' ').trim()
+		);
+		expect(totals).toEqual(['For —', 'Against —']);
+		unmount(component);
+	});
+
 	it('names the allocation slider after the vote and the initiative', () => {
 		const component = mountRow({ userVote: 'against', userAllocationPercent: 40 });
 		flushSync();

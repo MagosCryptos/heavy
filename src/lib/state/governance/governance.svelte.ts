@@ -184,8 +184,9 @@ class Governance {
 		return this.#totalStake.current;
 	}
 
+	/** The initiatives, or the state of each, are yet to come: which of them the vote page shows goes by both */
 	get initiativesLoading(): boolean {
-		return this.#initiatives.loading;
+		return this.#initiatives.loading || this.#states.loading;
 	}
 
 	/** The initiatives are being read, first or again: what a Retry of them says */
@@ -197,7 +198,12 @@ class Governance {
 		return this.#initiatives.error;
 	}
 
-	get statesError(): Error | null {
+	/** The states are being read, first or again: what a Retry of them says */
+	get initiativeStatesReading(): boolean {
+		return this.#states.reading;
+	}
+
+	get governanceStateError(): Error | null {
 		return this.#state.error;
 	}
 

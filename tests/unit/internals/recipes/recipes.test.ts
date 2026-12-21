@@ -61,6 +61,7 @@ import {
 	allocateVotingPowerRecipe,
 	claimBribesRecipe
 } from '#lib/internals/recipes/index.js';
+import { recipeTitle } from '#lib/internals/recipes/defineRecipe.js';
 
 beforeAll(() => tellSending());
 
@@ -323,24 +324,31 @@ describe('governance flow success messages', () => {
 		'0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 	] as const;
 
-	const votes = (count: number) => {
+	// A vote on nothing withdraws every vote, and a share left at 0 votes on
+	// nothing: it was titled "Cast Votes", and the zeros counted as votes cast
+	it.each([
+		[[], 'Withdraw All Votes', 'Withdraw all votes', 'Successfully withdrew all your votes'],
+		[[0n, 0n], 'Withdraw All Votes', 'Withdraw all votes', 'Successfully withdrew all your votes'],
+		[[1n, 0n], 'Cast Votes', 'Cast votes', 'Successfully allocated votes to 1 initiative'],
+		[[1n, 2n], 'Cast Votes', 'Cast votes', 'Successfully allocated votes to 2 initiatives']
+	])('says what a vote of %s does, and did', async (amounts, title, label, message) => {
 		const request = {
 			recipeId: 'allocateVotingPower' as const,
 			account,
 			initiativesToReset: [],
-			allocations: initiatives
-				.slice(0, count)
-				.map((initiative) => ({ initiative, vote: 'for' as const, amount: 1n }))
+			allocations: amounts.map((amount, index) => ({
+				initiative: initiatives[index]!,
+				vote: 'for' as const,
+				amount
+			}))
 		};
-		return allocateVotingPowerRecipe.getSuccessMessage(request);
-	};
+		const steps = await allocateVotingPowerRecipe.getSteps(request);
 
-	it.each([
-		[0, 'Successfully reset all vote allocations'],
-		[1, 'Successfully allocated votes to 1 initiative'],
-		[2, 'Successfully allocated votes to 2 initiatives']
-	])('says what a vote on %i initiatives did', (count, message) => {
-		expect(votes(count)).toBe(message);
+		expect([
+			recipeTitle(allocateVotingPowerRecipe, request),
+			steps.map((step) => step.label),
+			allocateVotingPowerRecipe.getSuccessMessage(request)
+		]).toEqual([title, [label], message]);
 	});
 
 	// One claim per epoch of an initiative, by the initiatives' places in the list

@@ -30,7 +30,7 @@ const STATE: GovernanceState = {
 
 let refresh: ReturnType<typeof vi.fn>;
 let governanceState: GovernanceState | null;
-let statesError: Error | null;
+let governanceStateError: Error | null;
 let initiativesError: Error | null;
 let initiativesReading: boolean;
 let initiatives: { address: string; name: string }[];
@@ -59,7 +59,7 @@ describe('VotingPanel without a wallet', () => {
 		vi.resetModules();
 		refresh = vi.fn();
 		governanceState = STATE;
-		statesError = null;
+		governanceStateError = null;
 		initiativesError = null;
 		initiativesReading = false;
 		initiatives = [];
@@ -76,8 +76,8 @@ describe('VotingPanel without a wallet', () => {
 				get governanceState() {
 					return governanceState;
 				},
-				get statesError() {
-					return statesError;
+				get governanceStateError() {
+					return governanceStateError;
 				},
 				period: 'voting',
 				userState: null,
@@ -171,7 +171,7 @@ describe('VotingPanel without a wallet', () => {
 		'says the epoch couldn’t be loaded instead of loading for good',
 		async () => {
 			governanceState = null;
-			statesError = new Error('Failed to read governance state');
+			governanceStateError = new Error('Failed to read governance state');
 			const target = await mountPanel();
 
 			expect(target.textContent).toContain("Couldn't load the governance epoch");
@@ -205,7 +205,7 @@ describe('VotingPanel with a stake', () => {
 				// The chain's time, which the epoch timer counts down by
 				blockTime: BigInt(Math.floor(Date.now() / 1000)),
 				governanceState: STATE,
-				statesError: null,
+				governanceStateError: null,
 				period: 'voting',
 				// Half the stake already votes for the initiative
 				userState: {
@@ -324,6 +324,11 @@ describe('VotingPanel allocations', () => {
 	// An initiative's on-chain status, by address; the others are claimable
 	let statuses: Record<string, string>;
 	const statusOf = (address: string) => statuses[address] ?? 'claimable';
+	// Whether the initiatives' states have been read, and are being read
+	let statesRead: boolean;
+	let statesReading: boolean;
+	let refresh: ReturnType<typeof vi.fn>;
+	const stateOf = (address: string) => (statesRead ? { status: statusOf(address) } : undefined);
 
 	const allocation = (index: number, voteLQTY: bigint) => ({
 		initiative: INITIATIVES[index]!.address,
@@ -341,13 +346,16 @@ describe('VotingPanel allocations', () => {
 		startFlow = vi.fn().mockResolvedValue(true);
 		period = 'voting';
 		statuses = {};
+		statesRead = true;
+		statesReading = false;
+		refresh = vi.fn();
 		vi.doMock('#lib/state/index.js', () => ({
 			wallet,
 			governance: {
 				// The chain's time, which the epoch timer counts down by
 				blockTime: BigInt(Math.floor(Date.now() / 1000)),
 				governanceState: STATE,
-				statesError: null,
+				governanceStateError: null,
 				get period() {
 					return period;
 				},
@@ -358,15 +366,17 @@ describe('VotingPanel allocations', () => {
 				userVotingPowerShare: null,
 				initiatives: INITIATIVES,
 				get initiativeStates() {
-					return Object.fromEntries(
-						INITIATIVES.map((i) => [i.address, { status: statusOf(i.address) }])
-					);
+					return statesRead
+						? Object.fromEntries(INITIATIVES.map((i) => [i.address, stateOf(i.address)]))
+						: {};
+				},
+				get initiativeStatesReading() {
+					return statesReading;
 				},
 				initiativesLoading: false,
 				initiativesError: null,
-				getInitiativesWithData: () =>
-					INITIATIVES.map((i) => ({ ...i, state: { status: statusOf(i.address) } })),
-				refresh: vi.fn(),
+				getInitiativesWithData: () => INITIATIVES.map((i) => ({ ...i, state: stateOf(i.address) })),
+				refresh,
 				refreshUserState: vi.fn()
 			}
 		}));
@@ -443,6 +453,46 @@ describe('VotingPanel allocations', () => {
 			// Alpha holds the upvote, and may reduce it; the others take no new one
 			expect(rows.map((row) => button(row, 'For').disabled)).toEqual([false, true, true]);
 			expect(rows.map((row) => button(row, 'Against').disabled)).toEqual([false, false, false]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Without the states the page called every initiative inactive, and offered to
+	// withdraw all the votes where the user would press to cast them
+	it(
+		'says the initiatives’ states couldn’t be read, casts nothing meanwhile, and reads them again',
+		async () => {
+			statesRead = false;
+			stateObject.userState = {
+				stakedLQTY: 100n * WAD,
+				allocations: [allocation(0, 60n * WAD), allocation(1, 40n * WAD)]
+			};
+			const target = await mountPanel();
+			await vi.waitFor(() => expect(allocated(target)).toBe('100.0%'));
+
+			expect(target.textContent).toContain('Couldn’t load which initiatives take votes');
+			expect(castButton(target).disabled).toBe(true);
+			expect(target.textContent).not.toContain('Withdraw All Votes');
+
+			[...target.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Retry')!
+				.click();
+			expect(refresh).toHaveBeenCalledTimes(1);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says a Retry of the states is on its way',
+		async () => {
+			statesRead = false;
+			statesReading = true;
+			const target = await mountPanel();
+
+			const retry = [...target.querySelectorAll('button')].find(
+				(b) => b.textContent?.trim() === 'Retrying…'
+			);
+			expect(retry?.disabled).toBe(true);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
