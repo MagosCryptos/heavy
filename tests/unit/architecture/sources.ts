@@ -10,9 +10,14 @@ export function sources(dir: string): string[] {
 	});
 }
 
+/** A source with its block comments, and the comments that have a line to themselves, left out */
+export function withoutComments(source: string): string {
+	return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
 /** The module specifiers a source imports (static, dynamic and re-exported), comments left out */
 export function specifiers(source: string): string[] {
-	const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+	const code = withoutComments(source);
 	return [...code.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]!);
 }
 
