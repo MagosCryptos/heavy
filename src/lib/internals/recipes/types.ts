@@ -128,6 +128,8 @@ export interface AdjustInterestRateRequest extends BaseTxRequest {
 	branchId: BranchId;
 	troveId: string;
 	newInterestRate: bigint;
+	/** The form said it is charged no upfront fee: one that would be is not sent */
+	noFee: boolean;
 	// No maxUpfrontFee: the recipe predicts the fee at execution time and caps
 	// the transaction just above it, the same way the batch recipes do.
 }
@@ -204,6 +206,8 @@ export interface RemoveFromBatchRequest extends BaseTxRequest {
 	branchId: BranchId;
 	troveId: string;
 	newInterestRate: bigint; // Rate to set after leaving batch
+	/** The form said it is charged no upfront fee: one that would be is not sent */
+	noFee: boolean;
 }
 
 // Governance voting - allocate voting power to initiatives

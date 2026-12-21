@@ -357,7 +357,7 @@ describe('TxModal after a step built from a quote reverts', () => {
 			})
 		);
 
-		expect(statusText(target)).toContain('Start again for a fresh one.');
+		expect(statusText(target)).toContain('Start again for fresh ones.');
 		expect(button(target, 'Retry')).toBeUndefined();
 		expect(button(target, 'Back to Position')).toBeTruthy();
 

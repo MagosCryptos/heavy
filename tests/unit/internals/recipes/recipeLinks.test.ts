@@ -90,7 +90,8 @@ const requests = {
 		recipeId: 'adjustInterestRate',
 		account,
 		...loan,
-		newInterestRate: amount / 20n
+		newInterestRate: amount / 20n,
+		noFee: false
 	},
 	openLeverage: {
 		recipeId: 'openLeverage',
@@ -132,7 +133,13 @@ const requests = {
 		currentInterestRate: 0n,
 		newInterestRate: 0n
 	},
-	removeFromBatch: { recipeId: 'removeFromBatch', account, ...loan, newInterestRate: amount / 20n },
+	removeFromBatch: {
+		recipeId: 'removeFromBatch',
+		account,
+		...loan,
+		newInterestRate: amount / 20n,
+		noFee: false
+	},
 	allocateVotingPower: {
 		recipeId: 'allocateVotingPower',
 		account,

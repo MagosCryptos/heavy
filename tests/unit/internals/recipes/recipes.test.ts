@@ -644,7 +644,8 @@ describe('Transaction Flow Steps', () => {
 					linksOf(adjustInterestRateRecipe, {
 						...loan,
 						recipeId: 'adjustInterestRate',
-						newInterestRate: 1n
+						newInterestRate: 1n,
+						noFee: false
 					}),
 				'loan/rate/',
 				'/'
@@ -675,7 +676,8 @@ describe('Transaction Flow Steps', () => {
 					linksOf(removeFromBatchRecipe, {
 						...loan,
 						recipeId: 'removeFromBatch',
-						newInterestRate: 1n
+						newInterestRate: 1n,
+						noFee: false
 					}),
 				'loan/rate/',
 				'loan/'

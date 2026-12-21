@@ -4,7 +4,6 @@ import { getBranchContract } from '#lib/internals/web3/index.js';
 import { getBranch } from '#lib/internals/web3/env.js';
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { predictAdjustInterestRateUpfrontFee } from '#lib/internals/troves/fees.js';
-import { withFeeHeadroom } from '#lib/internals/protocol/rules.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { AdjustInterestRateRequest } from './types.js';
 import {
@@ -13,6 +12,7 @@ import {
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
+import { rateChangeFeeCap } from './rateChangeFee.js';
 
 /**
  * Build steps for adjusting interest rate
@@ -44,10 +44,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<Wa
 
 	// A rate change made within INTEREST_RATE_ADJ_COOLDOWN (7 days) of the
 	// previous one is charged an upfront fee of roughly a week's interest on
-	// the entire debt. The form shows the same prediction before the user
-	// signs, so cap the transaction just above it rather than passing
-	// maxUint256 — an uncapped call would let an unbounded fee through
-	// whatever figure the user agreed to.
+	// the entire debt
 	const predictedFee = await predictAdjustInterestRateUpfrontFee(
 		request.branchId,
 		troveIdBn,
@@ -58,7 +55,13 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<Wa
 		...borrowerOps,
 		account: request.account,
 		functionName: 'adjustTroveInterestRate',
-		args: [troveIdBn, request.newInterestRate, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
+		args: [
+			troveIdBn,
+			request.newInterestRate,
+			upperHint,
+			lowerHint,
+			rateChangeFeeCap(predictedFee, request)
+		]
 	});
 }
 

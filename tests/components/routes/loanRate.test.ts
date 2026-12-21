@@ -607,7 +607,9 @@ describe('loan rate page', () => {
 				expect(mockStartFlow).toHaveBeenCalledTimes(1);
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					recipeId: 'removeFromBatch',
-					newInterestRate: batchRate
+					newInterestRate: batchRate,
+					// The page says so, inside the cooldown too: the recipe holds it to that
+					noFee: true
 				});
 			},
 			MOUNT_TEST_TIMEOUT
@@ -652,7 +654,8 @@ describe('loan rate page', () => {
 
 				expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 					recipeId: 'removeFromBatch',
-					newInterestRate: parseEther('0.06')
+					newInterestRate: parseEther('0.06'),
+					noFee: false
 				});
 			},
 			MOUNT_TEST_TIMEOUT
@@ -935,6 +938,7 @@ describe('loan rate page', () => {
 				expect(charged.textContent).toContain('Waiting 2d 0h avoids it');
 				expect(charged.textContent).not.toContain('No upfront fee');
 				await submitted(charged);
+				expect(mockStartFlow.mock.calls[0]![0].noFee).toBe(false);
 				expect(mockStartFlow.mock.calls[0]![1].review).toBeDefined();
 				cleanup?.();
 
@@ -947,6 +951,7 @@ describe('loan rate page', () => {
 				await vi.waitFor(() => expect(free.textContent).toContain('No upfront fee'));
 				expect(free.textContent).not.toContain('This change is not free');
 				await submitted(free);
+				expect(mockStartFlow.mock.calls[1]![0].noFee).toBe(true);
 				expect(mockStartFlow.mock.calls[1]![1].review).toBeUndefined();
 			},
 			MOUNT_TEST_TIMEOUT

@@ -39,7 +39,7 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 		minedSince:
 			'A transaction from this account has been mined since your wallet was asked for this one. If your wallet sent it after all, it is already done: check what the page shows now, and start again only if it is still needed.',
 		termsMoved: (failure) =>
-			`${failure} This step was built from a quote taken when you started. Start again for a fresh one.`
+			`${failure} This step was built from figures read when you started. Start again for fresh ones.`
 	},
 	// Whether the signer is a Safe is read from the chain, for the flow's
 	// account, as it is built: a Safe's wallet answers with a proposal

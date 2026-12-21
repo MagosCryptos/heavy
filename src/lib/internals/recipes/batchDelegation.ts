@@ -21,6 +21,7 @@ import {
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
+import { rateChangeFeeCap } from './rateChangeFee.js';
 
 // ============================================
 // Set Batch Manager Recipe (Join a batch)
@@ -189,8 +190,8 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 		request.newInterestRate
 	);
 
-	// Leaving a batch with a rate change can charge an upfront fee — predict
-	// it instead of passing 0, which reverts in that case
+	// Leaving a batch at another rate than the batch's can charge an upfront
+	// fee — predict it instead of passing 0, which reverts in that case
 	const predictedFee = await predictRemoveFromBatchUpfrontFee(
 		request.branchId,
 		troveId,
@@ -201,7 +202,13 @@ async function executeRemoveFromBatch(request: RemoveFromBatchRequest): Promise<
 		...borrowerOps,
 		account: request.account,
 		functionName: 'removeFromBatch',
-		args: [troveId, request.newInterestRate, upperHint, lowerHint, withFeeHeadroom(predictedFee)]
+		args: [
+			troveId,
+			request.newInterestRate,
+			upperHint,
+			lowerHint,
+			rateChangeFeeCap(predictedFee, request)
+		]
 	});
 }
 

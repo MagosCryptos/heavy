@@ -160,7 +160,8 @@ describe('trove ownership', () => {
 					return adjustInterestRateRecipe.getSteps({
 						...base,
 						recipeId: 'adjustInterestRate',
-						newInterestRate: 60n * 10n ** 15n
+						newInterestRate: 60n * 10n ** 15n,
+						noFee: false
 					});
 				}
 			},
@@ -198,7 +199,8 @@ describe('trove ownership', () => {
 					return removeFromBatchRecipe.getSteps({
 						...base,
 						recipeId: 'removeFromBatch',
-						newInterestRate: 60n * 10n ** 15n
+						newInterestRate: 60n * 10n ** 15n,
+						noFee: false
 					});
 				}
 			},

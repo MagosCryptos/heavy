@@ -41,6 +41,7 @@ function makeRemoveRequest(
 		branchId: 1,
 		troveId: MOCK_TROVE_ID,
 		newInterestRate: 55000000000000000n,
+		noFee: false,
 		...overrides
 	};
 }
@@ -227,6 +228,16 @@ describe('BatchDelegation Flow Integration', () => {
 				222n,
 				(REMOVE_FEE * 110n) / 100n
 			]);
+		});
+
+		// "Leaving your delegate at its current rate is free at any time": not
+		// once the delegate has moved that rate, which the page has yet to read
+		it('does not leave a batch the form called free to leave once the chain would charge for it', async () => {
+			const { getRemoveFromBatchSteps } = await import('#lib/internals/recipes/batchDelegation.js');
+			const steps = await getRemoveFromBatchSteps(makeRemoveRequest({ noFee: true }));
+
+			await expect(steps[0]!.send()).rejects.toThrow('This change was free when you started');
+			expect(mockWriteContract).not.toHaveBeenCalled();
 		});
 
 		it('predicts the remove fee for the new rate', async () => {

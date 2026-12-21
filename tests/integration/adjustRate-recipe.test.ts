@@ -19,7 +19,8 @@ const request: AdjustInterestRateRequest = {
 	account: MOCK_ACCOUNT,
 	branchId: 0,
 	troveId: MOCK_TROVE_ID,
-	newInterestRate: NEW_RATE
+	newInterestRate: NEW_RATE,
+	noFee: false
 };
 
 /**
@@ -118,10 +119,28 @@ describe('AdjustRate flow', () => {
 		stubReads(0n);
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
-		const steps = await getAdjustInterestRateSteps(request);
+		const steps = await getAdjustInterestRateSteps({ ...request, noFee: true });
 		await steps[0]!.send();
 
 		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe(0n);
+	});
+
+	// It was sent all the same, capped at 10% over a fee the page had said there
+	// would be none of: the form asks for no confirmation of a free change
+	it('does not send a change the form called free once the chain would charge for it', async () => {
+		stubReads();
+		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
+		const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+
+		const steps = await getAdjustInterestRateSteps({ ...request, noFee: true });
+		const sent = steps[0]!.send();
+
+		await expect(sent).rejects.toThrow(
+			'This change was free when you started, and would now add an upfront fee'
+		);
+		// Its flow is spent: started again, the page shows the fee
+		await expect(sent).rejects.toBeInstanceOf(Web3TermsMovedError);
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 
 	it('does not submit when the fee prediction fails', async () => {

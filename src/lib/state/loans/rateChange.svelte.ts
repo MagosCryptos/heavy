@@ -388,7 +388,8 @@ export class RateChangeForm extends LoanTab {
 				account,
 				branchId,
 				troveId,
-				newInterestRate: removeFromBatchRate(trove.interestRate, this.keepingRate, typed)
+				newInterestRate: removeFromBatchRate(trove.interestRate, this.keepingRate, typed),
+				noFee: !this.#chargesFee
 			};
 		}
 		// Simple rate adjustment, at exactly the typed rate
@@ -397,7 +398,8 @@ export class RateChangeForm extends LoanTab {
 			account,
 			branchId,
 			troveId,
-			newInterestRate: typed
+			newInterestRate: typed,
+			noFee: !this.#chargesFee
 		};
 	}
 }
