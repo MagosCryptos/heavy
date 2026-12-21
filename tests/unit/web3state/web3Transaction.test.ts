@@ -644,20 +644,21 @@ describe('a transaction run again while the wallet is still asked', () => {
 		expect(send).toHaveBeenCalledTimes(2);
 		expect(transaction.hash).toBe(SECOND);
 	});
-});
 
-describe('a transaction run again while the wallet is still asked, by a run that fails before the ask', () => {
-	it('still has the reads follow what the wallet then answers with', async () => {
+	// A transaction asked for is sent once the reads have reached the block the
+	// last one was mined in, which takes a request, or seconds with a node that
+	// is behind. This one was asked for: were they waited for, the wallet's
+	// answer could come meanwhile, and be asked for a second time
+	it('waits for nothing but that answer, whatever block the reads have reached', async () => {
 		vi.useFakeTimers();
 		const { make, loans } = await load();
 		const { config } = await import('#lib/web3state/config.js');
 		const asked = held<`0x${string}`>();
-		const send = vi.fn().mockReturnValue(asked.promise);
+		const send = vi.fn().mockReturnValueOnce(asked.promise).mockResolvedValue(SECOND);
 		const transaction = make({ send });
 		const first = transaction.run();
 		await vi.advanceTimersByTimeAsync(0);
 		expect(send).toHaveBeenCalledTimes(1);
-
 		// Another transaction of the app's is mined in a block the reads have not reached
 		waitForTransactionReceipt.mockResolvedValueOnce({
 			status: 'success',
@@ -667,19 +668,15 @@ describe('a transaction run again while the wallet is still asked, by a run that
 		await make({ send: async () => SECOND, invalidates: [] }).run();
 		getBlockNumber.mockResolvedValue(99n);
 
-		// Stopped under the prompt, and the next run fails on the reads being behind
 		transaction.stop(new Error('Account changed'));
-		const again = transaction.run().catch((error: unknown) => error);
-		await vi.advanceTimersByTimeAsync(config.blockTimeMs + 1000);
-		expect(await again).toMatchObject({ reason: 'readsBehind' });
-		expect(send).toHaveBeenCalledTimes(1);
-		expect(loans).not.toHaveBeenCalled();
+		const again = transaction.run();
+		await vi.advanceTimersByTimeAsync(2 * config.blockTimeMs);
+		expect(transaction.status).toBe('pending');
 
-		// The wallet answers the first prompt after all, and it is mined
 		asked.resolve(HASH);
-		await first;
-		await vi.advanceTimersByTimeAsync(0);
-
+		await expect(first).resolves.toBe('stopped');
+		await expect(again).resolves.toBe('done');
+		expect(send).toHaveBeenCalledTimes(1);
 		expect(transaction.hash).toBe(HASH);
 		expect(loans).toHaveBeenCalledTimes(1);
 	});

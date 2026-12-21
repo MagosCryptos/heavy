@@ -103,8 +103,9 @@ export class Web3Transaction {
 	readonly #options: Web3TransactionOptions;
 	// Which run is the current one: an earlier one touches nothing more
 	#runs = 0;
-	// Ends the current run's wait for a request to be resolved; null once the
-	// run is over or stopped, so while the wallet is asked and no run waits for it
+	// Ends the current run's wait for a request to be resolved; null once it
+	// is stopped with no other after it, so while the wallet is asked and no
+	// run waits for its answer
 	#abort: AbortController | null = null;
 	// The wallet's answer to the ask in progress, for whichever run waits for
 	// it: asked again while its prompt is open, it would send a second
@@ -146,11 +147,16 @@ export class Web3Transaction {
 			// A request not yet carried out is kept by whoever holds it
 			this.unmined = !this.#options.deferral && isReceiptWaitFailure(error);
 			throw error;
-		} finally {
-			// Over, so nothing waits for an ask an earlier run left open: one
-			// that fails before it reaches the ask (the reads behind) is such
-			if (!stopped()) this.#abort = null;
 		}
+	}
+
+	/**
+	 * The wallet has been asked and has not answered: its prompt is open,
+	 * whether or not a run still waits for the answer. Run now, the transaction
+	 * waits for it and asks nothing
+	 */
+	get asking(): boolean {
+		return this.#asking !== null;
 	}
 
 	/**
@@ -203,13 +209,16 @@ export class Web3Transaction {
 
 		if (this.hash === null && this.id === null) {
 			this.status = 'pending';
-			await readsReachMinedBlock(wagmi);
-			if (stopped()) return 'stopped';
-			// On the chain as it is now: the transaction before has been mined
-			// since the last read, or the wallet's prompt stood open a while
-			chainMoved();
-			// With the wallet still asked by an earlier run, its answer is waited
-			// for: nothing is asked again while that prompt is open
+			// With the wallet still asked by an earlier run, its answer is all
+			// there is to wait for. Were anything else waited for first, it could
+			// come meanwhile, and the wallet be asked a second time
+			if (!this.asking) {
+				await readsReachMinedBlock(wagmi);
+				if (stopped()) return 'stopped';
+				// On the chain as it is now: the transaction before has been mined
+				// since the last read, or the wallet's prompt stood open a while
+				chainMoved();
+			}
 			await this.#ask();
 			if (stopped()) return 'stopped';
 		}

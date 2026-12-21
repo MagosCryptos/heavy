@@ -494,6 +494,129 @@ What whoever looks at a `Web3Transaction` finds once the wallet has answered wit
 - never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
 - never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
 
+## Whoever holds it stops it and runs it again before the wallet answers
+
+### It succeeds, mined before the wait began
+
+- held by the read node, a node with nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- held by the read node, a node without nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- held by the read node, a node without nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node without nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node without nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+
+### It succeeds, mined after the wait began
+
+- held by the read node, a node with nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- held by the read node, a node without nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- held by the read node, a node without nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node without nonce slots, its record handed: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+- never heard of by the read node, a node without nonce slots, no record: success; hash: the original; sent once; reads followed the original (1 for what it changes)
+
+### It reverts, mined before the wait began
+
+- held by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- held by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- held by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- held by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+
+### It reverts, mined after the wait began
+
+- held by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- held by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- held by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- held by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+- never heard of by the read node, a node without nonce slots, no record: error; hash: the original; failed as reverted; sent once; reads followed the original (0 for what it changes)
+
+### It is repriced, mined before the wait began
+
+- held by the read node, a node with nonce slots, its record handed: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node with nonce slots, its record handed: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+
+### It is repriced, mined after the wait began
+
+- held by the read node, a node with nonce slots, its record handed: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node without nonce slots, its record handed: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node without nonce slots, no record: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, its record handed: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, its record handed: success; hash: its replacement; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+
+### It is cancelled, mined before the wait began
+
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+
+### It is cancelled, mined after the wait began
+
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node without nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node without nonce slots, no record: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; failed as cancelled; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+
+### It is replaced, mined before the wait began
+
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+
+### It is replaced, mined after the wait began
+
+- held by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node with nonce slots, no record: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node without nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- held by the read node, a node without nonce slots, no record: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, its record handed: error; hash: none; failed as replaced; sent once; reads followed its replacement (1 for what it changes)
+- never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+
+### Nothing takes its nonce
+
+- held by the read node, a node with nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- held by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node with nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node with nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, its record handed: confirming; hash: the original; sent once; reads followed nothing
+- never heard of by the read node, a node without nonce slots, no record: confirming; hash: the original; sent once; reads followed nothing
+
 ## Whoever holds it sees its wait fail, and runs it again once the chain has moved
 
 ### It succeeds, mined before the wait began

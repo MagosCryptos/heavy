@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getTransactionReceipt, simulateContract, writeContract as signAndSend } from '@wagmi/core';
+import {
+	getBlockNumber,
+	getTransactionReceipt,
+	simulateContract,
+	writeContract as signAndSend
+} from '@wagmi/core';
 import { BaseError, ContractFunctionRevertedError, parseAbi } from 'viem';
 import { waitForTransactionReceipt } from 'viem/actions';
 import {
@@ -12,6 +17,7 @@ import {
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
 import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
+import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
 import { settled } from '../../mocks/settled.js';
 import { blockAt } from '../../mocks/blocks.js';
@@ -538,6 +544,30 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(flow.status).toBe('success');
 		expect(watching.size).toBe(0);
 	});
+
+	// A count decides whether the wallet may be asked again, and here it is
+	// not. Held behind one of the account's, the flow would have been spent as
+	// it landed, though the prompt had sent the deposit meanwhile
+	it('counts nothing and is held behind nothing when it is retried under a prompt still open', async () => {
+		const answer = held<`0x${string}`>();
+		const deposit = step('deposit', vi.fn().mockReturnValueOnce(answer.promise));
+		const flow = flowOf([deposit]);
+		void flow.run();
+		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalledTimes(1));
+		signerChanges();
+		const counted = vi.fn(async () => SENT + 1);
+		chain.pending = counted;
+
+		const retry = flow.retry();
+		await settled();
+		expect(flow.status).toBe('pending');
+		expect(counted).not.toHaveBeenCalled();
+
+		answer.resolve(HASH);
+		await retry;
+		expect(deposit.send).toHaveBeenCalledTimes(1);
+		expect(flow.status).toBe('success');
+	});
 });
 
 describe('Web3Flow: a summary to confirm first', () => {
@@ -1011,21 +1041,24 @@ describe('Web3Flow: retried after its wallet gave no answer', () => {
 		expect(deposit.send).toHaveBeenCalledTimes(1);
 	});
 
-	// The signer changed under an open prompt, the flow was retried, and the
-	// prompt is answered while the retry counts: the run that asked is over, and
-	// must neither say the flow failed nor end the watch the retry began
-	it('is the only run from its count on, though the prompt before it is answered meanwhile', async () => {
-		const answer = held<`0x${string}`>();
-		const deposit = step('deposit', vi.fn().mockReturnValueOnce(answer.promise));
+	// The signer changed before the wallet was asked, while the reads were
+	// waited for, and that wait ends while the retry counts: the run before is
+	// over, and must neither say the flow failed nor end the watch the retry began
+	it('is the only run from its count on, though the one before it ends meanwhile', async () => {
+		const { number: blockNumber, hash: blockHash } = blockAt(1n);
+		noteMinedBlock({ blockNumber, blockHash });
+		const head = held<bigint>();
+		vi.mocked(getBlockNumber).mockReturnValueOnce(head.promise);
+		const deposit = step('deposit');
 		const flow = flowOf([deposit]);
 		const run = flow.run();
-		await vi.waitFor(() => expect(deposit.send).toHaveBeenCalledTimes(1));
+		await vi.waitFor(() => expect(flow.currentStep?.status).toBe('pending'));
 		signerChanges();
 		const count = held<number>();
 		chain.pending = () => count.promise;
 
 		const retried = flow.retry();
-		answer.resolve(HASH);
+		head.resolve(blockNumber);
 		expect(await run).toBe(false);
 		await settled();
 
@@ -1035,7 +1068,7 @@ describe('Web3Flow: retried after its wallet gave no answer', () => {
 
 		count.resolve(SENT);
 		await retried;
-		// The transaction that prompt sent is waited for, never asked for again
+		// Asked by the retry alone
 		expect(deposit.send).toHaveBeenCalledTimes(1);
 		expect(flow.status).toBe('success');
 	});

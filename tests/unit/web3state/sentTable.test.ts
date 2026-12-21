@@ -119,6 +119,9 @@ async function walk(facts: Facts): Promise<{
 	let unproven = false;
 	let secondWaits = false;
 	let walletAnswers: (() => void) | undefined;
+	const underPrompt =
+		facts.meanwhile === 'stops it before the wallet answers' ||
+		facts.meanwhile === 'stops it and runs it again before the wallet answers';
 	const send = async (): Promise<Hash> => {
 		if (++sends > 1) {
 			unproven ||= node.minedAs(ORIGINAL.hash) !== 'reverted' && !node.nonceTakenFrom(ORIGINAL);
@@ -126,8 +129,7 @@ async function walk(facts: Facts): Promise<{
 			secondWaits = true;
 			return SECOND.hash;
 		}
-		if (facts.meanwhile === 'stops it before the wallet answers')
-			await new Promise<void>((answer) => (walletAnswers = answer));
+		if (underPrompt) await new Promise<void>((answer) => (walletAnswers = answer));
 		if (facts.heard) node.hears(ORIGINAL);
 		if (facts.mined === 'before') {
 			landsFate();
@@ -171,8 +173,9 @@ async function walk(facts: Facts): Promise<{
 	run();
 	// The wallet is asked once the reads are known to have reached the last mined block
 	for (let turns = 0; sends === 0 && turns < 50; turns++) await vi.advanceTimersByTimeAsync(1);
-	if (facts.meanwhile === 'stops it before the wallet answers') {
+	if (underPrompt) {
 		transaction.stop();
+		if (facts.meanwhile === 'stops it and runs it again before the wallet answers') run();
 		walletAnswers!();
 	}
 	// The wait has begun: the node it was sent through was asked for it for 1.5 s at most
@@ -181,8 +184,8 @@ async function walk(facts: Facts): Promise<{
 		facts.meanwhile === 'sees its wait fail, and runs it again once the chain has moved';
 	if (failing) node.fails(true);
 	if (
-		facts.meanwhile.startsWith('stops it and runs') ||
-		facts.meanwhile.startsWith('stops it, and')
+		facts.meanwhile === 'stops it and runs it again while it waits' ||
+		facts.meanwhile === 'stops it, and runs it again once the chain has moved'
 	)
 		transaction.stop();
 	if (facts.meanwhile === 'stops it and runs it again while it waits') run();

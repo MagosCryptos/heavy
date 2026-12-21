@@ -19,6 +19,7 @@ export type Meanwhile =
 	| 'stops it and runs it again while it waits'
 	| 'stops it, and runs it again once the chain has moved'
 	| 'stops it before the wallet answers'
+	| 'stops it and runs it again before the wallet answers'
 	| 'sees its wait fail, and runs it again once the chain has moved';
 
 export interface Facts {
@@ -69,6 +70,7 @@ export const MEANWHILE: readonly Meanwhile[] = [
 	'stops it and runs it again while it waits',
 	'stops it, and runs it again once the chain has moved',
 	'stops it before the wallet answers',
+	'stops it and runs it again before the wallet answers',
 	'sees its wait fail, and runs it again once the chain has moved'
 ];
 
@@ -205,7 +207,13 @@ export function expected(facts: Facts): Outcome {
 	// Found as the wait begins, so before anything is done meanwhile
 	const atOnce = facts.mined === 'before' && found;
 
-	if (meanwhile === 'nothing') return found ? followed(waiting(), fate) : waiting();
+	// Run again under the prompt, that run waits for the wallet's answer, and
+	// sees through what it sent as the first would have
+	if (
+		meanwhile === 'nothing' ||
+		meanwhile === 'stops it and runs it again before the wallet answers'
+	)
+		return found ? followed(waiting(), fate) : waiting();
 
 	if (meanwhile === 'stops it before the wallet answers')
 		return found ? minedUnfollowed(waiting(), fate) : waiting();

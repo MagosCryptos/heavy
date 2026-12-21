@@ -315,9 +315,9 @@ export class Web3Flow {
 	/**
 	 * Take a failed flow up from the step that failed. Steps that succeeded
 	 * are not sent again, and one that failed while it was being mined is
-	 * waited for, not sent twice. A step with nothing known sent is asked of
-	 * the wallet again, which `#clearToAskAgain` decides. Nothing for a flow
-	 * that is spent.
+	 * waited for, not sent twice. One whose prompt is still open waits for the
+	 * wallet's answer. A step with neither is asked of the wallet again, which
+	 * `#clearToAskAgain` decides. Nothing for a flow that is spent.
 	 */
 	async retry(): Promise<void> {
 		if (this.status !== 'error' || this.spent) return;
@@ -327,8 +327,9 @@ export class Web3Flow {
 		this.error = undefined;
 		step.error = undefined;
 		this.#follow();
-		const nothingSent = step.hash === undefined && step.requestId === undefined;
-		if (nothingSent && !(await this.#clearToAskAgain())) return;
+		const answered = step.hash !== undefined || step.requestId !== undefined;
+		const asksAgain = !answered && !step.transaction.asking;
+		if (asksAgain && !(await this.#clearToAskAgain())) return;
 		await this.#runFrom(this.currentStepIndex);
 	}
 
