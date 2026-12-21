@@ -100,6 +100,17 @@ describe('DelegateModal', () => {
 		});
 	});
 
+	it('shows no figures of a pasted address from the last time it was open', async () => {
+		readDelegate = async () => delegateAt(PASTED);
+		const shown = open(PASTED);
+		await vi.waitFor(() => expect(shown()).toContain('Choose'));
+		close();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+
+		readDelegate = () => new Promise(() => {});
+		expect(open(PASTED)()).toBe('Loading custom delegate...');
+	});
+
 	// It could be chosen: the page quoted a fee for the switch, and the contract
 	// refused it after the review
 	it('marks the delegate the loan is with, listed or pasted, and offers the others alone', async () => {

@@ -99,6 +99,26 @@ describe('RedemptionSimulator', () => {
 		});
 	});
 
+	// Its fee and floors are what the redemption is sent with: the ones an
+	// amount had some minutes ago are not shown, or sent, when it is typed again
+	it('shows nothing for an amount typed again until it is simulated again', async () => {
+		inputs.amount = 100n * E18;
+		const simulator = createSimulator();
+		await wait();
+		inputs.amount = 200n * E18;
+		await wait();
+		expect(simulator.quote?.amount).toBe(200n * E18);
+
+		simulateRedemption.mockResolvedValue(simulation(9n));
+		inputs.amount = 100n * E18;
+		flushSync();
+		expect(simulator.quote).toBe(null);
+		expect(simulator.state).toBe('loading');
+
+		await wait();
+		expect(simulator.quote?.simulation).toEqual(simulation(9n));
+	});
+
 	it('takes the simulation again once a block, saying nothing of it while the last one shows', async () => {
 		inputs.amount = 100n * E18;
 		const simulator = createSimulator();

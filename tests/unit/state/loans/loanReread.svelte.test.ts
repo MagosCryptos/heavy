@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { showModel } from '../../../mocks/show.svelte.js';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import type { Loan } from '#lib/types/index.js';
 import { WAD, makeLoan, makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
@@ -269,6 +269,34 @@ describe('a read of the loan on its tabs', () => {
 			});
 			expect(quoteExactOutput).toHaveBeenCalledTimes(1);
 			expect(form.collateralToReceive).toBe((49n * WAD) / 10n);
+		});
+
+		it('shows no debt from an earlier visit to the page while it is read again', async () => {
+			await closeForm();
+			leaveModels();
+			await flush();
+
+			getLatestTroveData.mockImplementation(never);
+			const back = create(
+				() => new CloseLoanForm(() => scope),
+				(form) => form.debtBreakdown
+			);
+			expect(back.debtBreakdown).toBe(null);
+		});
+
+		// The pool moves while the close is paid from the wallet
+		it('takes a new quote, and shows none, when the collateral is to repay again', async () => {
+			const form = await closeForm();
+			form.setRepayFromCollateral(false);
+			flushSync();
+			await flush();
+			expect(form.canClose).toBe(true);
+
+			form.setRepayFromCollateral(true);
+			flushSync();
+			expect(form.quoteState).toBe('loading');
+			expect(form.canClose).toBe(false);
+			expect(quoteExactOutput).toHaveBeenCalledTimes(2);
 		});
 
 		it('stays open while the quote is taken again a block later', async () => {

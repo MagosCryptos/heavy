@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { showModel } from '../../../mocks/show.svelte.js';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 /**
@@ -59,5 +59,18 @@ describe.each([
 
 		await tick(BLOCK_TIME_MS);
 		expect(reader).toHaveBeenCalledTimes(2);
+	});
+
+	it('is nothing on a visit back to the page until it is read again', async () => {
+		typed.amount = 5n;
+		create();
+		await tick(INPUT_DEBOUNCE_MS);
+		leaveModels();
+		await tick();
+
+		const preview = create();
+		expect(preview.current).toBe(null);
+		await tick(INPUT_DEBOUNCE_MS);
+		expect(preview.current).toEqual({ out: 10n });
 	});
 });

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { showModel } from '../../../mocks/show.svelte.js';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import type { Address } from '#lib/types/index.js';
 
 /**
@@ -90,6 +90,20 @@ describe('valueOfPredictedUpfrontFee', () => {
 		await settle();
 
 		expect(predictors.predictRemoveFromBatchUpfrontFee).toHaveBeenCalledWith(0, 8n, 61n);
+	});
+
+	it('shows no fee from an earlier visit to the page while it is predicted again', async () => {
+		state.query = { operation: 'adjustRate', branchId: 0, troveId: '8', rate: 60n };
+		create();
+		await settle();
+		leaveModels();
+		await settle(0);
+
+		predictors.predictAdjustInterestRateUpfrontFee.mockReturnValue(new Promise(() => {}));
+		const fee = create();
+
+		expect(fee.current).toBe(null);
+		expect(fee.loading).toBe(true);
 	});
 
 	it('keeps the last fee while the next is read, and drops it when there is nothing to quote', async () => {

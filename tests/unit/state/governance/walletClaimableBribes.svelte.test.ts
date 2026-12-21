@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { drop, invalidate } from '#lib/web3state/index.js';
-import { showModel } from '../../../mocks/show.svelte.js';
+import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**
@@ -99,6 +99,16 @@ describe('valueOfWalletClaimableBribes', () => {
 
 		expect(bribes.current).toBe(null);
 		expect(scanBribes).toHaveBeenCalledTimes(2);
+	});
+
+	it('shows no bribe from an earlier visit to the page while they are scanned again', async () => {
+		create();
+		await tick();
+		leaveModels();
+		await tick();
+
+		scanBribes.mockReturnValueOnce(new Promise(() => {}));
+		expect(create().current).toBe(null);
 	});
 
 	it('stops the scan of the account the wallet left, and scans for the new one', async () => {
