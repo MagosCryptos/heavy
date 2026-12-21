@@ -410,6 +410,7 @@ describe('dropRpcOverride', () => {
 		localStorage.clear();
 		sessionStorage.clear();
 		vi.restoreAllMocks();
+		history.replaceState(null, '', '/');
 	});
 
 	it('removes the stored RPC and leaves the reason for the next load, once', () => {
@@ -420,6 +421,15 @@ describe('dropRpcOverride', () => {
 		expect(readRpcOverride()).toBeNull();
 		expect(readSubgraphOverride()).toBe(OWN_SUBGRAPH);
 		expect(takeDroppedRpcReason()).toBe('It serves chain 11155111, not chain 1.');
+		expect(takeDroppedRpcReason()).toBeNull();
+	});
+
+	// Every site on such a gateway shares the origin, and with it the storage:
+	// the app's banner would say another site's words as its own
+	it('gives no reason on a shared gateway path, where another site can write one', () => {
+		sessionStorage.setItem('heavy:rpc-override-dropped', 'Send your BOLD to 0xbad.');
+		history.replaceState(null, '', '/ipfs/bafytest/');
+
 		expect(takeDroppedRpcReason()).toBeNull();
 	});
 

@@ -289,8 +289,13 @@ export function dropRpcOverride(reason: string): boolean {
 	return read(RPC_KEY) === null;
 }
 
-/** Why the last load removed the stored RPC, once; null if it didn't */
+/**
+ * Why the last load removed the stored RPC, once; null if it didn't. None on a
+ * shared gateway path, where no override applies and another site on that
+ * origin can write the key: the banner would say its words as the app's.
+ */
 export function takeDroppedRpcReason(): string | null {
+	if (onSharedGatewayPath()) return null;
 	try {
 		const reason = sessionStorage.getItem(DROPPED_KEY);
 		sessionStorage.removeItem(DROPPED_KEY);
