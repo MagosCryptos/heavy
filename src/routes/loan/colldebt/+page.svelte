@@ -31,7 +31,7 @@
 		await submit.run('adjust', async () => {
 			// Only once the flow succeeds, Retry included: a failed flow keeps
 			// the user's input. The position and the balances are read again by
-			// themselves (adjustTrove in transactions/invalidations.ts).
+			// themselves, as after any transaction.
 			await flowContext.start(request, { onSuccess: () => form.reset() });
 		});
 	}

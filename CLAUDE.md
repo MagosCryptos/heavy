@@ -35,7 +35,7 @@ bun run lint         # Check formatting only, writes nothing
 # Testing
 bun run test         # Run vitest in watch mode
 bun run test:run     # Run tests once
-bun run test:run -- tests/unit/troves/hints.test.ts  # Run single test file
+bun run test:run -- tests/unit/internals/troves/hints.test.ts  # Run single test file
 bun run test:coverage  # Run once with a v8 coverage report over src/ (untested files show up too)
 bun run e2e          # Browser tests against build/ (Playwright; run bun run build first)
 

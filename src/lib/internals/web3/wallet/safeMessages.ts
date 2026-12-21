@@ -1,6 +1,6 @@
 // What isSafeAccount (safe.ts) refuses a flow with, and what its wait on a
 // proposal fails with. They live apart from safe.ts, which loads wagmi and the
-// read config, so that describing a refusal (transactions/startError.ts)
+// read config, so that describing a refusal (recipes/startError.ts)
 // loads neither.
 
 export const SAFE_CHECK_FAILED_MESSAGE =

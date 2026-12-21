@@ -152,15 +152,17 @@ export const TROVE_NOT_OWNED_MESSAGE = 'this loan belongs to a different account
  *
  * Every trove flow pairs an account with a troveId taken from whatever the page
  * is displaying, and neither the contracts nor the signer re-check that pairing:
- * BorrowerOperations lets *any* caller add collateral or repay a trove whose
- * addManager is unset (AddRemoveManagers._requireSenderIsOwnerOrAddManager),
- * which is exactly how this app opens troves. So a stale trove on screen — an
- * account switch mid-load, a bookmarked deep link, a restored tab — turns into a
- * transaction that succeeds and funds someone else's position.
+ * anyone may add collateral to a trove, or repay it, whose owner named no add
+ * manager (AddRemoveManagers._requireSenderIsOwnerOrAddManager; a zapper keeps
+ * its own record of whom the owner named), and this app opens troves naming
+ * none. So a stale trove on screen — an account switch mid-load, a bookmarked
+ * deep link, a restored tab — turns into a transaction that succeeds and funds
+ * someone else's position.
  *
- * The state object clears across account switches so this should never fire; it is the
- * backstop that makes "the displayed trove is yours" true at the point where it
- * starts costing money rather than at the point where it was rendered.
+ * The troves a page shows are read for the account connected, so this should
+ * never fire; it is the backstop that makes "the displayed trove is yours" true
+ * at the point where it starts costing money rather than at the point where it
+ * was rendered.
  */
 export async function assertTroveOwner(
 	branchId: BranchId,

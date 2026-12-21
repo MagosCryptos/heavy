@@ -215,7 +215,7 @@ describe('findSent', () => {
 });
 
 // The decisions for a multisig's requests, with a real one's events, are in
-// tests/unit/transactions/safeDeferral.test.ts: these are the layer's own,
+// tests/unit/internals/recipes/safeDeferral.test.ts: these are the layer's own,
 // for a deferral that says only whether a request was carried out
 describe('reconcileSent', () => {
 	const mined = { status: 'success' as const, logs: [] };
