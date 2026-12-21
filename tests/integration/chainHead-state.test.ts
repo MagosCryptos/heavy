@@ -38,6 +38,7 @@ describe('the chain head state object', () => {
 
 	afterEach(() => {
 		vi.doUnmock('#lib/internals/web3/env.js');
+		localStorage.clear();
 		vi.useRealTimers();
 		vi.restoreAllMocks();
 	});
@@ -68,6 +69,30 @@ describe('the chain head state object', () => {
 		expect(read).toHaveBeenCalledTimes(1);
 		watches[0]!.onHead(blockAt(101n));
 		expect(read).toHaveBeenCalledTimes(2);
+
+		stop();
+		stopReading();
+	});
+
+	// The socket is the build's RPC's. Another provider's node can be seconds
+	// behind it, and asked for each block as it was pushed it failed every read
+	// with "header not found", while it would have answered at its own head
+	it("shows the block and has nothing read at it while the reads go to a user's own RPC", async () => {
+		localStorage.setItem('heavy:rpc-override', 'https://eth.drpc.org/');
+		const chainHead = await importChainHead();
+		const { everyBlock } = await import('#lib/web3state/index.js');
+		const { floorOf } = await import('#lib/web3state/position.js');
+		const read = vi.fn();
+		const stopReading = everyBlock(read);
+		const stop = chainHead.start();
+
+		watches[0]!.onHead(blockAt(100n));
+		expect(chainHead.blockNumber).toBe(100n);
+		expect(read).not.toHaveBeenCalled();
+		expect(floorOf(1)).toBeNull();
+		// The layer's own beat goes on: it asks that RPC for its head
+		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+		expect(read).toHaveBeenCalledTimes(1);
 
 		stop();
 		stopReading();

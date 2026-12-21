@@ -96,7 +96,9 @@ export function everyBlock(tick: () => void): () => void {
  * already learnt (the chain reorganised). Everything read once a block is
  * read now, while the page is visible. A head of another chain than the app
  * reads (its subscription not closed yet) is kept for a turn to that chain,
- * and beats nothing.
+ * and beats nothing. The node the reads go to has to hold the block within a
+ * second or so (`BLOCK_WAITS`, chain.ts), so the heads are its own, or its
+ * provider's: one further behind is better asked for its head by the timer.
  */
 export function chainHeadSeen(head: Block & { readonly chainId: number }): void {
 	const { chainId: chain, number, hash } = head;

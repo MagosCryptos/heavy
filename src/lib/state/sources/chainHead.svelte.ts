@@ -3,10 +3,10 @@
 // the web3state layer, whose reads follow it: a Web3Subscription
 // (src/lib/web3state/CLAUDE.md), the app's one. Started by the root layout;
 // with no socket configured it does nothing, and the layer asks for the head
-// itself, once a block.
+// itself, once a block, as it does while the reads go to a user's own RPC.
 
 import { watchHeads } from '#lib/internals/web3/index.js';
-import { CHAIN_CONFIG, CHAIN_WS_URL } from '#lib/internals/web3/env.js';
+import { CHAIN_CONFIG, CHAIN_WS_URL, DEFAULT_RPC_URL } from '#lib/internals/web3/env.js';
 import { chainHeadSeen, Web3Subscription } from '#lib/web3state/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
@@ -24,6 +24,10 @@ class ChainHead {
 				CHAIN_WS_URL,
 				(head) => {
 					push(head.number);
+					// The heads are the build's RPC's. A user's own can be seconds
+					// behind it: asked for each block as it lands there, it fails
+					// every read, where asked for its own head it answers
+					if (CHAIN_CONFIG.rpcUrl !== DEFAULT_RPC_URL) return;
 					chainHeadSeen({ chainId: CHAIN_CONFIG.id, ...head });
 				},
 				fail
