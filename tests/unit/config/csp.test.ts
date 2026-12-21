@@ -46,15 +46,20 @@ describe('cspDirectives', () => {
 		expect(connect.filter((source) => source.includes('/eth/KEY'))).toEqual([]);
 	});
 
-	it('allows the default Liquity API, RPC fallback and Safe service even when unset', () => {
+	it('allows the default Liquity API and RPC fallback even when unset', () => {
 		const connect = cspDirectives({})['connect-src']!;
 		expect(connect).toEqual(
-			expect.arrayContaining([
-				'https://api.liquity.org',
-				'https://ethereum-rpc.publicnode.com',
-				'https://safe-transaction-mainnet.safe.global'
-			])
+			expect.arrayContaining(['https://api.liquity.org', 'https://ethereum-rpc.publicnode.com'])
 		);
+	});
+
+	// The example's old address answered every request with a redirect to a host
+	// the policy blocked: a Safe's step stayed "Queued" for good
+	it('allows the Safe service the example names, and the address that redirects to it', () => {
+		const [, url] = readFileSync('.env.example', 'utf8').match(/PUBLIC_SAFE_API_URL=(\S+)/)!;
+		const connect = cspDirectives({})['connect-src']!;
+		expect(connect).toContain(new URL(url!).origin);
+		expect(connect).toContain('https://safe-transaction-mainnet.safe.global');
 	});
 
 	it('allows WalletConnect, WalletLink and both telemetry endpoints', () => {

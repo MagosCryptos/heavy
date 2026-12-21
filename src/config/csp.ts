@@ -37,12 +37,15 @@ const FETCHED_URL_VARS = [
 
 /**
  * Allowed even when unset in the build's .env: the RPC fallback in
- * web3/env.ts, the Liquity API, and the mainnet Safe Transaction Service, so
- * Safe support can be turned on in _app/env.js without a rebuild.
+ * web3/env.ts, the Liquity API, and the Safe Transaction Service, so Safe
+ * support can be turned on in _app/env.js without a rebuild. The service moved
+ * in 2026: the mainnet address it had redirects to the new one, and a request
+ * that is redirected needs both.
  */
 const DEFAULT_FETCH_ORIGINS = [
 	'https://ethereum-rpc.publicnode.com',
 	'https://api.liquity.org',
+	'https://api.safe.global',
 	'https://safe-transaction-mainnet.safe.global'
 ];
 
