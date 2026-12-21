@@ -106,17 +106,21 @@ export function liveLoans(troves: Loan[]): Loan[] {
 /**
  * Where a loan stands against the 7-day cooldown after its last interest-rate
  * change, inside which another change (or joining a batch) pays an upfront
- * fee. `known` is false until the live read has landed: before it the time in
- * hand is the subgraph's, which can trail a recent change.
+ * fee, at the chain's time (`blockTime`). `known` is false until the live read
+ * has landed (before it the time in hand is the subgraph's, which can trail a
+ * recent change) and the chain's time with it.
  */
-export function rateCooldown(lastAdjustedAt: bigint | null): {
+export function rateCooldown(
+	lastAdjustedAt: bigint | null,
+	blockTime: bigint | null
+): {
 	known: boolean;
 	running: boolean;
 	over: boolean;
 	/** "6d 1h", "5h 30m", "42m"; null unless it is running */
 	remaining: string | null;
 } {
-	const secondsLeft = secondsUntilRateAdjFree(lastAdjustedAt);
+	const secondsLeft = secondsUntilRateAdjFree(lastAdjustedAt, blockTime);
 	if (secondsLeft === null) return { known: false, running: false, over: false, remaining: null };
 	if (secondsLeft === 0n) return { known: true, running: false, over: true, remaining: null };
 	const total = Number(secondsLeft);

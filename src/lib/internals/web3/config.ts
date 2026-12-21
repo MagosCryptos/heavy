@@ -12,7 +12,7 @@ import { reportingOutcomes } from './rpcStatus.js';
 // Multicall3 sits at the same address on mainnet and nearly every other
 // chain. Without it on the chain object, viem has nothing to batch through
 // and wagmi's readContracts sends one eth_call per contract call.
-const MULTICALL3_ADDRESS = '0xcA11bde05977b3631167028862bE2a173976CA11';
+export const MULTICALL3_ADDRESS = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const MAINNET_MULTICALL3_BLOCK = 14353601;
 
 // Define the chain from environment config

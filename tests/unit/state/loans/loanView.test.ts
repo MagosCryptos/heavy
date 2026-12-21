@@ -1,5 +1,4 @@
 import { describe, it, expect } from 'vitest';
-import { vi, beforeEach, afterEach } from 'vitest';
 import { buildLoanView, liveLoans, rateCooldown } from '#lib/state/loans/loanView.js';
 import type { Loan } from '#lib/types/index.js';
 
@@ -116,51 +115,40 @@ describe('liveLoans', () => {
 
 // The 7-day window after a rate change, inside which another one pays the upfront fee
 describe('rateCooldown', () => {
-	const NOW = 1_800_000_000;
-	const ago = (seconds: number) => BigInt(NOW - seconds);
+	// The chain's time, whatever this device's clock says
+	const NOW = 1_800_000_000n;
+	const ago = (seconds: number) => NOW - BigInt(seconds);
 
-	beforeEach(() => {
-		vi.useFakeTimers();
-		vi.setSystemTime(NOW * 1000);
-	});
-
-	afterEach(() => {
-		vi.useRealTimers();
-	});
-
-	it('is unknown until the live read has landed', () => {
-		expect(rateCooldown(null)).toEqual({
-			known: false,
-			running: false,
-			over: false,
-			remaining: null
-		});
+	it('is unknown until the live read has landed, and the chain’s time with it', () => {
+		const unknown = { known: false, running: false, over: false, remaining: null };
+		expect(rateCooldown(null, NOW)).toEqual(unknown);
+		expect(rateCooldown(ago(8 * 86400), null)).toEqual(unknown);
 	});
 
 	it('is over a week after the last change, and free then', () => {
-		expect(rateCooldown(ago(8 * 86400))).toEqual({
+		expect(rateCooldown(ago(8 * 86400), NOW)).toEqual({
 			known: true,
 			running: false,
 			over: true,
 			remaining: null
 		});
-		expect(rateCooldown(0n).over).toBe(true);
+		expect(rateCooldown(0n, NOW).over).toBe(true);
 	});
 
 	it('says how long is left in days and hours, then hours and minutes, then minutes', () => {
 		// 23 hours ago: 6 days 1 hour left
-		expect(rateCooldown(ago(23 * 3600))).toEqual({
+		expect(rateCooldown(ago(23 * 3600), NOW)).toEqual({
 			known: true,
 			running: true,
 			over: false,
 			remaining: '6d 1h'
 		});
 		// 6 days 18 hours 30 minutes ago: 5 hours 30 minutes left
-		expect(rateCooldown(ago(6 * 86400 + 18 * 3600 + 30 * 60)).remaining).toBe('5h 30m');
+		expect(rateCooldown(ago(6 * 86400 + 18 * 3600 + 30 * 60), NOW).remaining).toBe('5h 30m');
 		// Exactly a day and exactly an hour left keep their larger unit
-		expect(rateCooldown(ago(5 * 86400 + 22 * 3600)).remaining).toBe('1d 2h');
-		expect(rateCooldown(ago(6 * 86400 + 22 * 3600 + 55 * 60)).remaining).toBe('1h 5m');
+		expect(rateCooldown(ago(5 * 86400 + 22 * 3600), NOW).remaining).toBe('1d 2h');
+		expect(rateCooldown(ago(6 * 86400 + 22 * 3600 + 55 * 60), NOW).remaining).toBe('1h 5m');
 		// 6 days 23 hours 18 minutes ago: 42 minutes left
-		expect(rateCooldown(ago(6 * 86400 + 23 * 3600 + 18 * 60)).remaining).toBe('42m');
+		expect(rateCooldown(ago(6 * 86400 + 23 * 3600 + 18 * 60), NOW).remaining).toBe('42m');
 	});
 });

@@ -807,20 +807,20 @@ export const INTEREST_RATE_ADJ_COOLDOWN_SECONDS = 7n * 24n * 60n * 60n;
  * Seconds until a trove may change its interest rate free of the upfront fee,
  * or 0 once the cooldown has elapsed.
  *
- * `lastInterestRateAdjTime` comes from TroveManager.getLatestTroveData; pass
- * null while that read hasn't landed and this returns null rather than
- * guessing that the change is free.
+ * Null while either time is unknown, rather than a guess that the change is
+ * free.
  *
- * @param lastAdjTime - Unix seconds of the last rate adjustment, or null
- * @param nowSeconds - Unix seconds to compare against (defaults to now)
+ * @param lastAdjTime - Unix seconds of the last rate adjustment (TroveManager.getLatestTroveData)
+ * @param blockTime - the chain's time, which BorrowerOperations compares it
+ *   with; never this device's, which may be ahead of it
  */
 export function secondsUntilRateAdjFree(
 	lastAdjTime: bigint | null,
-	nowSeconds: bigint = BigInt(Math.floor(Date.now() / 1000))
+	blockTime: bigint | null
 ): bigint | null {
-	if (lastAdjTime === null) return null;
+	if (lastAdjTime === null || blockTime === null) return null;
 	const freeAt = lastAdjTime + INTEREST_RATE_ADJ_COOLDOWN_SECONDS;
-	return freeAt > nowSeconds ? freeAt - nowSeconds : 0n;
+	return freeAt > blockTime ? freeAt - blockTime : 0n;
 }
 
 // Headroom over a predicted upfront fee: the fee keeps accruing with the

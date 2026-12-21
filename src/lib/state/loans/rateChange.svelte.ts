@@ -5,6 +5,7 @@
 // its $deriveds are then the page's, and a value read through one is shown.
 
 import { protocolStats, wallet } from '#lib/state/index.js';
+import { readBlockTime } from '#lib/internals/web3/index.js';
 import type { Address, Delegate } from '#lib/types/index.js';
 import type {
 	AdjustInterestRateRequest,
@@ -175,7 +176,18 @@ export class RateChangeForm extends LoanTab {
 	// protocol gives no warning. Predict it here so the user sees the number
 	// before signing; the flows cap the transaction just above the same
 	// prediction.
-	readonly cooldown = $derived(rateCooldown(this.trove?.lastInterestRateAdjTime ?? null));
+	//
+	// Whether the cooldown is over is the chain's to say, by its own time. By
+	// this device's clock, one that ran ahead had the page call a change free
+	// that was then charged, with no fee shown to confirm.
+	readonly #blockTime = new Web3Value({
+		label: "read the chain's time",
+		read: readBlockTime,
+		of: () => []
+	});
+	readonly cooldown = $derived(
+		rateCooldown(this.trove?.lastInterestRateAdjTime ?? null, this.#blockTime.current)
+	);
 
 	// null whenever a prediction isn't available, so it never blocks submission
 	readonly upfrontFee = valueOfPredictedUpfrontFee(() => {
@@ -288,7 +300,10 @@ export class RateChangeForm extends LoanTab {
 			// The fee preview and the checks run on the loan's debt
 			this.liveFigures &&
 			!this.isZombie &&
-			(this.rateMode === 'manual' ? this.#isValidManualChange : this.#isValidDelegateChange) &&
+			(this.rateMode === 'manual'
+				? // Whether it is charged the fee is known by the chain's time
+					this.#isValidManualChange && this.cooldown.known
+				: this.#isValidDelegateChange) &&
 			this.ccrBlock === null
 	);
 

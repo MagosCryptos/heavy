@@ -1,6 +1,6 @@
 // How the app reaches the chain and the wallet: the wagmi config every read
-// goes through, the contracts, the wallet stack, Safe detection and the
-// balance readers. Tests mock this module as "the chain". What the deployment
+// goes through, the contracts, the wallet stack, Safe detection, the balance
+// readers and the chain's time. Tests mock this module as "the chain". What the deployment
 // is (the branches, the chain, the contract addresses, the service URLs) is
 // `env.ts`, imported from there, and so are the Safe refusal texts
 // (`wallet/safeMessages.ts`, apart from `safe.ts` so as not to load wagmi).
@@ -17,6 +17,7 @@ export { getBranchContract, getProtocolContract } from './contracts.js';
 export { isSafeAccount, waitForSafeTransaction } from './wallet/safe.js';
 export { readSentTransaction } from './wallet/sentTransaction.js';
 export { watchHeads } from './heads.js';
+export { readBlockTime } from './blockTime.js';
 export {
 	readEthBalance,
 	readBoldBalance,

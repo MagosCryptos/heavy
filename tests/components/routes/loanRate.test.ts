@@ -16,6 +16,10 @@ import type { StateMock } from '../../mocks/stateMock.js';
 const ACCOUNT = '0x1111111111111111111111111111111111111111' as const;
 const DELEGATE_ADDRESS = '0x2222222222222222222222222222222222222222' as const;
 const WAD = 10n ** 18n;
+// The chain's time, years behind the clock of whatever runs the test: the
+// cooldown is the chain's to measure, so none of what follows may go by the
+// device's
+const CHAIN_TIME = 1_700_000_000n;
 
 const delegate: Delegate = {
 	id: 'steady',
@@ -151,6 +155,15 @@ function setRate(target: HTMLElement, value: string) {
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+/** Submits the form once it lets itself be, and waits for the flow to be started */
+async function submitted(target: HTMLElement) {
+	await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+	target
+		.querySelector('form')!
+		.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+	await settle();
+}
+
 async function pickDelegate(target: HTMLElement) {
 	clickButton(target, 'Delegate');
 	await tick();
@@ -163,6 +176,7 @@ async function pickDelegate(target: HTMLElement) {
 
 // What the chain says the delegate's rate is, once it is read again after the pick
 let delegateRateNow: bigint;
+let readBlockTime: () => Promise<bigint>;
 
 describe('loan rate page', () => {
 	beforeEach(() => {
@@ -172,6 +186,7 @@ describe('loan rate page', () => {
 		mockStartFlow = vi.fn().mockResolvedValue(true);
 		mockPredictRemoveFromBatchFee = vi.fn().mockResolvedValue(0n);
 		delegateRateNow = delegate.interestRate;
+		readBlockTime = async () => CHAIN_TIME;
 		ethPrice = 2000;
 		branchTotals = null;
 		totalsBranch = 0;
@@ -221,6 +236,7 @@ describe('loan rate page', () => {
 				}) satisfies StateMock
 		);
 
+		vi.doMock('#lib/internals/web3/blockTime.js', () => ({ readBlockTime: () => readBlockTime() }));
 		vi.doMock('#lib/internals/troves/fees.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/internals/troves/fees.js')>()),
 			predictAdjustInterestRateUpfrontFee: vi.fn().mockResolvedValue(0n),
@@ -279,11 +295,7 @@ describe('loan rate page', () => {
 				await vi.waitFor(() =>
 					expect(previewValue(target, 'Interest Rate (delegate)')).toBe('8.00%')
 				);
-				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
-				target
-					.querySelector('form')!
-					.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-				await settle();
+				await submitted(target);
 				expect(mockStartFlow.mock.calls[0]![1].review).toContainEqual({
 					label: 'Interest rate',
 					value: '5.50% → 8.00%'
@@ -553,7 +565,7 @@ describe('loan rate page', () => {
 				interestRate: batchRate,
 				interestRatePercent: (Number(batchRate) / 1e18) * 100,
 				// A day ago: inside the cooldown, where any rate change is charged
-				lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 86400)
+				lastInterestRateAdjTime: CHAIN_TIME - 86400n
 			});
 
 		function submit(target: HTMLElement) {
@@ -756,8 +768,7 @@ describe('loan rate page', () => {
 			target
 				.querySelector('form')!
 				.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-		const recentlyAdjusted = () =>
-			makeTrove({ lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 23 * 3600) });
+		const recentlyAdjusted = () => makeTrove({ lastInterestRateAdjTime: CHAIN_TIME - 23n * 3600n });
 
 		it(
 			'shows the rate and the fee for a manual change inside the cooldown',
@@ -906,7 +917,61 @@ describe('loan rate page', () => {
 			},
 			MOUNT_TEST_TIMEOUT
 		);
+
+		// The page went by the device's clock. One ahead of the chain had it say
+		// "this one is free" and ask for no confirmation, beside the fee the
+		// chain predicted, which was then charged; one behind warned of a fee
+		// that was not
+		it(
+			'goes by the chain’s time, not the device’s, for whether a change is free',
+			async () => {
+				const daysAgo = (days: number, chainTime: bigint) =>
+					makeTrove({ lastInterestRateAdjTime: chainTime - BigInt(days * 86400) });
+
+				// The device's clock says the cooldown ended years ago
+				const charged = await mountPage(daysAgo(5, CHAIN_TIME));
+				setRate(charged, '6');
+				await vi.waitFor(() => expect(charged.textContent).toContain('This change is not free'));
+				expect(charged.textContent).toContain('Waiting 2d 0h avoids it');
+				expect(charged.textContent).not.toContain('No upfront fee');
+				await submitted(charged);
+				expect(mockStartFlow.mock.calls[0]![1].review).toBeDefined();
+				cleanup?.();
+
+				// The device's clock says it has years to go
+				const ahead = BigInt(Math.floor(Date.now() / 1000)) + 100n * 86400n;
+				readBlockTime = async () => ahead;
+				vi.resetModules();
+				const free = await mountPage(daysAgo(8, ahead));
+				setRate(free, '6');
+				await vi.waitFor(() => expect(free.textContent).toContain('No upfront fee'));
+				expect(free.textContent).not.toContain('This change is not free');
+				await submitted(free);
+				expect(mockStartFlow.mock.calls[1]![1].review).toBeUndefined();
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'says nothing of the fee, and sends nothing, until it has the chain’s time',
+			async () => {
+				let answer!: (time: bigint) => void;
+				readBlockTime = () => new Promise((resolve) => (answer = resolve));
+				const target = await mountPage(makeTrove());
+				setRate(target, '6');
+				await settle();
+				expect(target.textContent).not.toContain('No upfront fee');
+				expect(target.textContent).not.toContain('This change is not free');
+				expect(submitButton(target).disabled).toBe(true);
+
+				answer(CHAIN_TIME);
+				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
+				expect(target.textContent).toContain('No upfront fee');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
 	});
+
 	// Every change that charges the upfront fee also needs the branch to end
 	// at CCR or above (_applyUpfrontFee), so in Safety Mode it reverts: a
 	// rate change inside the cooldown, and any delegate join or switch
@@ -920,8 +985,7 @@ describe('loan rate page', () => {
 		};
 		// 23 hours ago: inside the 7-day cooldown, with 6 days and an hour left,
 		// so the "6d" the page prints doesn't hang on the clock's next second
-		const recentlyAdjusted = () =>
-			makeTrove({ lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 23 * 3600) });
+		const recentlyAdjusted = () => makeTrove({ lastInterestRateAdjTime: CHAIN_TIME - 23n * 3600n });
 
 		it(
 			'refuses a rate change inside the cooldown, and says when it is free',
@@ -946,7 +1010,7 @@ describe('loan rate page', () => {
 					makeTrove({
 						collateralIndex: 1,
 						collateralSymbol: 'WSTETH',
-						lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 23 * 3600)
+						lastInterestRateAdjTime: CHAIN_TIME - 23n * 3600n
 					});
 
 				// ETH is under CCR; this loan is on wstETH, which is not
@@ -1011,7 +1075,7 @@ describe('loan rate page', () => {
 					makeTrove({
 						isInBatch: true,
 						batchManager: '0x3333333333333333333333333333333333333333',
-						lastInterestRateAdjTime: BigInt(Math.floor(Date.now() / 1000) - 86400)
+						lastInterestRateAdjTime: CHAIN_TIME - 86400n
 					})
 				);
 				await vi.waitFor(() => expect(submitButton(target).disabled).toBe(false));
