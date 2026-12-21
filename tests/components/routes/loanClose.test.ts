@@ -309,6 +309,8 @@ describe('close loan tab', () => {
 				expect(target.textContent!.replace(/\s+/g, ' ')).toContain(
 					"Couldn't check whether this loan can be closed from its collateral."
 				);
+				// Unknown is not a no: the page gives no reason the check didn't
+				expect(target.textContent).not.toContain('this one was opened another way');
 				[...target.querySelectorAll('button')]
 					.find((el) => el.textContent?.trim() === 'Retry')!
 					.click();
