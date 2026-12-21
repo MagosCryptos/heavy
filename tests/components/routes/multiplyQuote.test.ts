@@ -299,6 +299,7 @@ describe('multiply form: preview and submit from the quote', () => {
 
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
 			const request = mockStartFlow.mock.calls[0]![0];
+			expect(request.branchId).toBe(1);
 			expect(request.collateralAmount).toBe(5n * E18);
 			expect(request.flashLoanAmount).toBe(16n * E18);
 			expect(request.boldAmount).toBe(quotedBold);

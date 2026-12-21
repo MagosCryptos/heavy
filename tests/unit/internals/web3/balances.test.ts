@@ -133,8 +133,18 @@ describe('readTokenBalances', () => {
 			expect.anything(),
 			expect.objectContaining({ address: VIEWED })
 		);
+		// In the order the answers are given names below
 		const [, { contracts }] = readContracts.mock.calls[0]!;
-		for (const contract of contracts) expect(contract.args).toEqual([VIEWED]);
+		expect(
+			contracts.map(({ address, args }: { address: string; args: unknown[] }) => [address, args])
+		).toEqual(
+			[
+				getBranchContract(1, 'CollToken'),
+				getBranchContract(2, 'CollToken'),
+				getProtocolContract('BoldToken'),
+				getProtocolContract('LqtyToken')
+			].map(({ address }) => [address, [VIEWED]])
+		);
 		expect(Object.fromEntries(balances.map((b) => [b.symbol, b.balance]))).toEqual({
 			ETH: 2n * WAD,
 			wstETH: 3n * WAD,

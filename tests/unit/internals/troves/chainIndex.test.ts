@@ -136,16 +136,16 @@ beforeEach(() => {
 
 describe('findOwnerTroves', () => {
 	it('finds zapper and direct opens, zombies included, without reading the sorted list', async () => {
-		addTrove(0, zapperId(0, 2n), OWNER);
-		addTrove(0, getDirectTroveId(OWNER, 0n), OWNER, ZOMBIE);
-		addTrove(0, 777n, OTHER);
+		addTrove(2, zapperId(2, 2n), OWNER);
+		addTrove(2, getDirectTroveId(OWNER, 0n), OWNER, ZOMBIE);
+		addTrove(2, 777n, OTHER);
 
 		const result = await find();
 
 		expect(ids(result.troves)).toEqual(
 			ids([
-				{ branchId: 0, troveId: zapperId(0, 2n) },
-				{ branchId: 0, troveId: getDirectTroveId(OWNER, 0n) }
+				{ branchId: 2, troveId: zapperId(2, 2n) },
+				{ branchId: 2, troveId: getDirectTroveId(OWNER, 0n) }
 			])
 		);
 		expect(result.missingByBranch).toEqual({ 0: 0, 1: 0, 2: 0 });

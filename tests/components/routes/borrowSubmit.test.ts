@@ -201,9 +201,13 @@ describe('borrow form: typed amounts to calldata', () => {
 		priceIsStale = false;
 	});
 
-	it(
-		'sends exactly what was typed, comma decimals included',
-		async () => {
+	it.each([
+		['eth', 0],
+		['wsteth', 1]
+	])(
+		'sends exactly what was typed, comma decimals included, to the branch of the page (%s)',
+		async (page, branchId) => {
+			collateral = page;
 			const target = await mountPage();
 			// parseFloat reads '1,5' as 1 and parseEther('1,5') throws; the rate
 			// went through parseEther((5.6 / 100).toString()) = 55999999999999994
@@ -220,7 +224,7 @@ describe('borrow form: typed amounts to calldata', () => {
 			expect(mockStartFlow).toHaveBeenCalledTimes(1);
 			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({
 				recipeId: 'openBorrow',
-				branchId: 0,
+				branchId,
 				collateralAmount: 15n * 10n ** 17n,
 				borrowAmount: 20005n * 10n ** 17n,
 				interestRate: 56n * 10n ** 15n

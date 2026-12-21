@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { showModel } from '../../../mocks/show.svelte.js';
-import { WAD, makeScope } from '../../../mocks/loanFixtures.js';
+import { WAD, makeRethTrove, makeScope } from '../../../mocks/loanFixtures.js';
 
 /**
  * The Close tab's form (its page is tested through the DOM): when a close may
@@ -299,8 +299,7 @@ describe('CloseLoanForm', () => {
 				boldAmount: 10_010n * WAD,
 				minCollateral: 6n * WAD
 			});
-			scope.mode = 'multiply';
-			scope.leverable = true;
+			Object.assign(scope, makeScope(makeRethTrove(), { mode: 'multiply', leverable: true }));
 			const form = create();
 			await settle();
 
@@ -309,12 +308,13 @@ describe('CloseLoanForm', () => {
 			expect(quoteCloseFromCollateral).toHaveBeenLastCalledWith(
 				latest.entireDebt,
 				latest.entireColl,
-				0
+				2
 			);
 			expect(closing).toMatchObject({
 				kind: 'collateral',
 				request: {
 					recipeId: 'closeLeverage',
+					branchId: 2,
 					flashLoanAmount: 4n * WAD,
 					minCollateralAmount: 6n * WAD
 				}

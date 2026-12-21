@@ -3,7 +3,7 @@ import { flushSync } from 'svelte';
 import { getAddress } from 'viem';
 import type { Delegate } from '#lib/types/index.js';
 import { showModel } from '../../../mocks/show.svelte.js';
-import { makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
+import { makeRethTrove, makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
 /**
  * The Interest Rate tab's form (its page is tested through the DOM): when a
@@ -27,6 +27,9 @@ vi.mock('#lib/state/loans/upfrontFee.svelte.js', () => ({
 		return { current: null };
 	}
 }));
+
+// Long after the loan's last rate change
+vi.mock('#lib/internals/web3/blockTime.js', () => ({ readBlockTime: async () => 1_800_000_000n }));
 
 const { RateChangeForm } = await import('#lib/state/loans/rateChange.svelte.js');
 
@@ -83,8 +86,8 @@ describe('RateChangeForm', () => {
 				minInterestRateChangePeriod: 0n
 			}
 		};
-		const loanWith = (batchManager: string | null) => {
-			scope.trove = makeTrove({ isInBatch: batchManager !== null, batchManager });
+		const loanWith = (batchManager: string | null, make = makeTrove) => {
+			scope.trove = make({ isInBatch: batchManager !== null, batchManager });
 			scope.loan = { ...scope.loan, batchManager };
 			flushSync();
 		};
@@ -116,6 +119,33 @@ describe('RateChangeForm', () => {
 			loanWith(getAddress(picked.address));
 			expect(offered(form)).toEqual({ sends: null, quotes: null, reviewed: false });
 			expect(form.isWithPicked).toBe(true);
+		});
+
+		it('is joined, switched to or left on the loan’s own branch, as a rate is changed there', async () => {
+			Object.assign(scope, makeScope(makeRethTrove()));
+			const form = showModel(
+				() => new RateChangeForm(() => scope),
+				(shown) => shown.isValid
+			);
+			const sent = () => {
+				flushSync();
+				const request = form.request(ACCOUNT);
+				return [request?.recipeId, request?.branchId];
+			};
+
+			form.interestRate = '7';
+			// Once the chain's time is read, which says whether it is free
+			await vi.waitFor(() => expect(sent()).toEqual(['adjustInterestRate', 2]));
+
+			form.rateMode = 'delegate';
+			form.pickDelegate(picked);
+			expect(sent()).toEqual(['setBatchManager', 2]);
+
+			loanWith('0x2222222222222222222222222222222222222222', makeRethTrove);
+			expect(sent()).toEqual(['switchBatchManager', 2]);
+
+			form.rateMode = 'manual';
+			expect(sent()).toEqual(['removeFromBatch', 2]);
 		});
 	});
 

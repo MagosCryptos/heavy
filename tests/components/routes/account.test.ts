@@ -504,6 +504,10 @@ describe('account page: the connected wallet', () => {
 			});
 			claim.click();
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
+			expect(startFlow.mock.calls[0]![0]).toMatchObject({
+				recipeId: 'claimCollateralSurplus',
+				branchId: 1
+			});
 
 			getCollateralSurplus.mockResolvedValue(0n);
 			await landFlow(startFlow.mock.calls[0]);

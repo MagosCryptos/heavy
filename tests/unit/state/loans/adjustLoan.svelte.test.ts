@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
-import { WAD, makeScope } from '../../../mocks/loanFixtures.js';
+import { WAD, makeRethTrove, makeScope } from '../../../mocks/loanFixtures.js';
 
 /**
  * The Update Loan tab's form (its page is tested through the DOM): what a
@@ -69,6 +69,7 @@ describe('AdjustLoanForm', () => {
 	});
 
 	it('sends the collateral typed as an increase when adding and a decrease when removing', async () => {
+		Object.assign(scope, makeScope(makeRethTrove()));
 		const form = create();
 		await settle();
 
@@ -76,6 +77,7 @@ describe('AdjustLoanForm', () => {
 		flushSync();
 		expect(form.request(ACCOUNT)).toMatchObject({
 			recipeId: 'adjustTrove',
+			branchId: 2,
 			collateralChange: WAD,
 			debtChange: 0n
 		});

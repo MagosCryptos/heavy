@@ -241,27 +241,23 @@ describe('legacy page', () => {
 			legacy.hasAny = true;
 			legacy.positions = positions({
 				troves: [
-					trove({
-						branchId: 0,
-						troveId: 0x65e4n,
-						close: { kind: 'zapper', zapper: '0xd929c1927988625f834b9a39b562018cf6daeda5' }
-					}),
+					trove({ branchId: 1, troveId: 0x65e4n }),
 					trove({ branchId: 2, troveId: 0x2d4an, debt: 1746n * WAD, close: { kind: 'lastTrove' } })
 				]
 			});
 			const target = await mountPage();
-			const [eth, reth] = [...target.querySelectorAll<HTMLElement>('.row.loan')];
+			const [wsteth, reth] = [...target.querySelectorAll<HTMLElement>('.row.loan')];
 			const closeOf = (row: HTMLElement) => row.querySelector<HTMLButtonElement>('button')!;
 
 			expect(closeOf(reth!).disabled).toBe(true);
-			closeOf(eth!).click();
+			closeOf(wsteth!).click();
 
 			await vi.waitFor(() => expect(startFlow).toHaveBeenCalledTimes(1));
 			// The request says which recipe is its: the page names none
 			expect(startFlow.mock.calls[0]![0]).toEqual({
 				recipeId: 'legacyCloseTrove',
 				account: ACCOUNT,
-				branchId: 0,
+				branchId: 1,
 				troveId: '0x65e4'
 			});
 		},

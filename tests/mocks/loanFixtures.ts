@@ -28,6 +28,10 @@ export function makeTrove(overrides: Partial<Loan> = {}): Loan {
 	};
 }
 
+/** The same loan on rETH, for what a form must send to the loan's own branch, not to the first */
+export const makeRethTrove = (overrides: Partial<Loan> = {}): Loan =>
+	makeTrove({ id: '2:123', collateralIndex: 2, collateralSymbol: 'RETH', ...overrides });
+
 export function makeLoan(trove: Loan): LoanView {
 	return {
 		id: trove.id,

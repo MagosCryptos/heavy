@@ -478,6 +478,62 @@ describe('earn pool page: claim and compound', () => {
 	);
 });
 
+// Every case above but the last is the ETH pool's, with one position: a page
+// that showed the first one, or sent to branch 0 whatever its pool, passed them
+describe('earn pool page: another pool, for an account with a deposit in each', () => {
+	beforeEach(() => {
+		poolParam = 'reth';
+		// One for each branch, as they are read
+		earnPositions = [
+			position({ branchId: 0, symbol: 'ETH', deposit: 111n * WAD }),
+			position({ branchId: 1, symbol: 'WSTETH', deposit: 222n * WAD }),
+			position({ branchId: 2, symbol: 'RETH', deposit: 333n * WAD })
+		];
+	});
+
+	it(
+		'shows the deposit in this pool',
+		async () => {
+			const target = await mountPage();
+			await settle();
+
+			expect(target.querySelector('.pool-stats')!.textContent).toContain('333.0000');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it.each([
+		['earnDeposit', 'Deposit', 'Deposit BOLD'],
+		['earnWithdraw', 'Withdraw', 'Withdraw BOLD'],
+		['earnClaim', 'Claim', 'Claim Rewards'],
+		['earnClaimColl', 'Claim', 'Claim Rewards']
+	])(
+		'sends %s to this pool',
+		async (recipeId, tab, action) => {
+			// Collateral left behind by an earlier withdrawal of everything
+			if (recipeId === 'earnClaimColl') {
+				earnPositions[2] = position({
+					branchId: 2,
+					symbol: 'RETH',
+					deposit: 0n,
+					initialDeposit: 0n
+				});
+			}
+			const target = await mountPage();
+			await settle();
+			await openTab(target, tab);
+			if (tab !== 'Claim') setDeposit(target, '10');
+			await tick();
+
+			button(target, action).click();
+			await settle();
+
+			expect(mockStartFlow.mock.calls[0]![0]).toMatchObject({ recipeId, branchId: 2 });
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+});
+
 // startFlow builds the steps before the modal opens, so a failure there has no
 // transaction UI to show it; and until it returns a second click would start a
 // second flow. One flag and one alert serve the four actions.

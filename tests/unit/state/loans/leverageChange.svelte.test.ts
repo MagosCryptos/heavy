@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { showModel } from '../../../mocks/show.svelte.js';
-import { WAD, makeLoan, makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
+import { WAD, makeLoan, makeRethTrove, makeScope, makeTrove } from '../../../mocks/loanFixtures.js';
 
 /**
  * The Leverage tab's form (its page is tested through the DOM): the slider
@@ -42,7 +42,7 @@ function create() {
 }
 
 const quoteFor = (direction: 'up' | 'down', boldAmount: bigint, flashLoanAmount: bigint) => ({
-	branchId: 0,
+	branchId: scope.loan.branchId,
 	troveId: '123',
 	direction,
 	flashLoanAmount,
@@ -107,6 +107,7 @@ describe('LeverageChangeForm', () => {
 
 	describe('the request', () => {
 		it('borrows what the quote says to buy the flash-loaned collateral when levering up', () => {
+			Object.assign(scope, makeScope(makeRethTrove(), { leverable: true }));
 			const form = create();
 			form.setTarget(2.5);
 			quote.current = quoteFor('up', 5_000n * WAD, (5n * WAD) / 2n);
@@ -116,6 +117,7 @@ describe('LeverageChangeForm', () => {
 
 			expect(sent?.request).toMatchObject({
 				recipeId: 'updateLeverage',
+				branchId: 2,
 				direction: 'up',
 				flashLoanAmount: (5n * WAD) / 2n,
 				boldAmount: 5_000n * WAD
@@ -131,6 +133,7 @@ describe('LeverageChangeForm', () => {
 		});
 
 		it('asks for at least the quoted BOLD when levering down, and calls the debt a ceiling', () => {
+			Object.assign(scope, makeScope(makeRethTrove(), { leverable: true }));
 			const form = create();
 			form.setTarget(1.5);
 			quote.current = quoteFor('down', 2_500n * WAD, (5n * WAD) / 4n);
@@ -139,6 +142,7 @@ describe('LeverageChangeForm', () => {
 			const sent = form.request(ACCOUNT);
 
 			expect(sent?.request).toMatchObject({
+				branchId: 2,
 				direction: 'down',
 				flashLoanAmount: (5n * WAD) / 4n,
 				minBoldAmount: 2_500n * WAD
