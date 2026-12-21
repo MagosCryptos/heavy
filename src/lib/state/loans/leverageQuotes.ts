@@ -9,13 +9,28 @@ import {
 } from '#lib/internals/leverage/quotes.js';
 import { assertFlashLoanable } from '#lib/internals/leverage/flashLoans.js';
 import { applySlippage } from '#lib/internals/protocol/rules.js';
+import type { TxReviewItem } from '#lib/state/transactions/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import { formatNumber } from '#lib/utils/format.js';
+import { isWethBranch } from '../deployment/deployment.js';
 import { MatchedQuote } from './matchedQuote.svelte.js';
 
 /** A quote's price impact as a review row says it: a dash where it can't be told, never 0% */
 export function priceImpactInWords(priceImpact: number | null): string {
 	return priceImpact === null ? '—' : `${formatNumber(priceImpact * 100)}%`;
+}
+
+/**
+ * What an open or a lever up buys over the flash loan, as a review row says it.
+ * The swap spends all the BOLD borrowed, 0.05% more than quoted, and the zapper
+ * hands back what it buys beyond the collateral owed, as it bought it: on the
+ * ETH branch that is WETH, a balance no page shows.
+ */
+export function swapLeftover(branchId: BranchId, symbol: string): TxReviewItem {
+	return {
+		label: 'Left over from the swap',
+		value: `Returned to your wallet as ${isWethBranch(branchId) ? 'WETH' : symbol}`
+	};
 }
 
 /**

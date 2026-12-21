@@ -43,7 +43,11 @@
 		riskAllowsSubmit
 	} from '#lib/state/loans/positionChecks.js';
 	import { GAS_DEPOSIT_MESSAGE } from '#lib/state/account/balanceChecks.js';
-	import { openLeverageQuote, priceImpactInWords } from '#lib/state/loans/leverageQuotes.js';
+	import {
+		openLeverageQuote,
+		priceImpactInWords,
+		swapLeftover
+	} from '#lib/state/loans/leverageQuotes.js';
 	import { SwapCheck, judgeWayBack } from '#lib/state/loans/swapCheck.svelte.js';
 	import { parseEther, maxUint256 } from 'viem';
 
@@ -284,6 +288,7 @@
 					{ label: 'Debt', value: `${formatNumber(debtAmount)} BOLD` },
 					{ label: 'Price impact', value: priceImpactInWords(q.priceImpact) },
 					{ label: 'Swap vs oracle price', value: swap.inWords ?? '—' },
+					swapLeftover(branchId, branch.symbol),
 					{ label: 'Loan to value', value: `${formatNumber(ltv * 100, 1)}%` },
 					{
 						label: 'Liquidation price',

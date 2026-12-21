@@ -127,6 +127,7 @@ describe('LeverageChangeForm', () => {
 				'Debt',
 				'Price impact',
 				'Swap vs oracle price',
+				'Left over from the swap',
 				'Loan to value',
 				'Liquidation price'
 			]);
@@ -148,6 +149,8 @@ describe('LeverageChangeForm', () => {
 				minBoldAmount: 2_500n * WAD
 			});
 			expect(sent?.review[1]?.label).toBe('Debt, at most');
+			// All that the sale returns repays the debt
+			expect(sent?.review.map((row) => row.label)).not.toContain('Left over from the swap');
 		});
 
 		it('may be sent once the quote is in, and not before', () => {

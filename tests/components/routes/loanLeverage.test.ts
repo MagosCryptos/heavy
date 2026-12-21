@@ -381,6 +381,8 @@ describe('loan leverage page', () => {
 				{ label: 'Debt', value: '10,000.00 → 48,380.00 BOLD' },
 				{ label: 'Price impact', value: '0.60%' },
 				{ label: 'Swap vs oracle price', value: '1.00% worse' },
+				// The zapper unwraps none of it, and no page shows a WETH balance
+				{ label: 'Left over from the swap', value: 'Returned to your wallet as WETH' },
 				{ label: 'Loan to value', value: '83.4%' },
 				{ label: 'Liquidation price', value: '$1,835.10' }
 			]);

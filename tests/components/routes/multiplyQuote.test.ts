@@ -310,6 +310,7 @@ describe('multiply form: preview and submit from the quote', () => {
 				{ label: 'Debt', value: '32,288.00 BOLD' },
 				{ label: 'Price impact', value: '0.40%' },
 				{ label: 'Swap vs oracle price', value: '0.90% worse' },
+				{ label: 'Left over from the swap', value: 'Returned to your wallet as WSTETH' },
 				{ label: 'Loan to value', value: '76.9%' },
 				{ label: 'Liquidation price', value: '$1,845.03' }
 			]);
