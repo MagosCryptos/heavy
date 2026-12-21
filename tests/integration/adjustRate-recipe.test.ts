@@ -25,20 +25,20 @@ const request: AdjustInterestRateRequest = {
 
 /**
  * Answer the reads executeAdjustRate makes, in order: SortedTroves.getSize,
- * HintHelpers.getApproxHint, SortedTroves.findInsertPosition, then
- * HintHelpers.predictAdjustInterestRateUpfrontFee.
+ * HintHelpers.getApproxHint, SortedTroves.findInsertPosition (another place
+ * for each rate), then HintHelpers.predictAdjustInterestRateUpfrontFee.
  */
 function stubReads(predictedFee = PREDICTED_FEE) {
 	// readContract(config, params) — the call shape is on the second arg
 	mockReadContract.mockImplementation(
-		(_config: unknown, { functionName }: { functionName: string }) => {
+		(_config: unknown, { functionName, args }: { functionName: string; args: bigint[] }) => {
 			switch (functionName) {
 				case 'getSize':
 					return Promise.resolve(100n);
 				case 'getApproxHint':
 					return Promise.resolve([7n, 0n, 0n]);
 				case 'findInsertPosition':
-					return Promise.resolve([11n, 22n]);
+					return Promise.resolve([args[0]! + 1n, args[0]! + 2n]);
 				case 'predictAdjustInterestRateUpfrontFee':
 					return Promise.resolve(predictedFee);
 				default:
@@ -125,7 +125,7 @@ describe('AdjustRate flow', () => {
 		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe((PREDICTED_FEE * 110n) / 100n);
 	});
 
-	it('passes the trove, new rate and hints through unchanged', async () => {
+	it('passes the trove, the new rate, and the hints for that rate', async () => {
 		stubReads();
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
@@ -136,8 +136,8 @@ describe('AdjustRate flow', () => {
 		expect(call.functionName).toBe('adjustTroveInterestRate');
 		expect(call.args[0]).toBe(BigInt(MOCK_TROVE_ID));
 		expect(call.args[1]).toBe(NEW_RATE);
-		expect(call.args[2]).toBe(11n); // upperHint
-		expect(call.args[3]).toBe(22n); // lowerHint
+		expect(call.args[2]).toBe(NEW_RATE + 1n); // upperHint
+		expect(call.args[3]).toBe(NEW_RATE + 2n); // lowerHint
 	});
 
 	it('keeps the cap at 0 when the change is free', async () => {

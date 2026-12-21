@@ -21,6 +21,9 @@ const SHOWN_REMOVE_FEE = 49n;
 // The batch's current rate, between its 4% minimum and 8% maximum
 const BATCH_RATE = 65000000000000000n;
 
+/** The place in the list of loans for a rate: another for each */
+const hintsAt = (rate: bigint) => ({ upperHint: rate + 1n, lowerHint: rate + 2n });
+
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 
@@ -104,7 +107,7 @@ describe('BatchDelegation Flow Integration', () => {
 		}));
 
 		vi.doMock('#lib/internals/troves/hints.js', () => ({
-			getTroveOperationHints: vi.fn().mockResolvedValue({ upperHint: 111n, lowerHint: 222n })
+			getTroveOperationHints: vi.fn(async (_branchId: number, rate: bigint) => hintsAt(rate))
 		}));
 		await tellSending();
 	});
@@ -125,8 +128,8 @@ describe('BatchDelegation Flow Integration', () => {
 			expect(call.args).toEqual([
 				12345n,
 				MOCK_BATCH_MANAGER,
-				111n,
-				222n,
+				hintsAt(BATCH_RATE).upperHint,
+				hintsAt(BATCH_RATE).lowerHint,
 				(SHOWN_JOIN_FEE * 110n) / 100n
 			]);
 		});
@@ -194,32 +197,22 @@ describe('BatchDelegation Flow Integration', () => {
 			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.functionName).toBe('switchBatchManager');
 			expect(call.address).toBe(contractAddress('BorrowerOperations', 1));
+			// It leaves the list at the rate it has, and joins it at the new batch's
+			const { currentInterestRate, newInterestRate } = makeSwitchRequest();
 			// [troveId, removeUpper, removeLower, newManager, addUpper, addLower, maxUpfrontFee]
 			expect(call.args).toEqual([
 				12345n,
-				111n,
-				222n,
+				hintsAt(currentInterestRate).upperHint,
+				hintsAt(currentInterestRate).lowerHint,
 				MOCK_BATCH_MANAGER,
-				111n,
-				222n,
+				hintsAt(newInterestRate).upperHint,
+				hintsAt(newInterestRate).lowerHint,
 				(SHOWN_JOIN_FEE * 110n) / 100n
 			]);
 			const predictCall = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'predictJoinBatchInterestRateUpfrontFee'
 			);
 			expect(predictCall![1].args).toEqual([1n, 12345n, MOCK_BATCH_MANAGER]);
-		});
-
-		it('computes hints for both the current and the new rate', async () => {
-			const hints = await import('#lib/internals/troves/hints.js');
-			const { getSwitchBatchManagerSteps } =
-				await import('#lib/internals/recipes/batchDelegation.js');
-			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
-			await steps[0]!.send();
-
-			const rates = vi.mocked(hints.getTroveOperationHints).mock.calls.map((c) => c[1]);
-			expect(rates).toContain(45000000000000000n);
-			expect(rates).toContain(60000000000000000n);
 		});
 	});
 
@@ -254,8 +247,8 @@ describe('BatchDelegation Flow Integration', () => {
 			expect(call.args).toEqual([
 				12345n,
 				55000000000000000n,
-				111n,
-				222n,
+				hintsAt(55000000000000000n).upperHint,
+				hintsAt(55000000000000000n).lowerHint,
 				(SHOWN_REMOVE_FEE * 110n) / 100n
 			]);
 		});
