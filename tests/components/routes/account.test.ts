@@ -148,7 +148,11 @@ beforeEach(async () => {
 		stakedOffset: 0n,
 		allocations: []
 	});
-	readStakingRewards = reader().mockResolvedValue({ lusd: 12n * WAD, eth: WAD / 100n });
+	readStakingRewards = reader().mockResolvedValue({
+		lusd: 12n * WAD,
+		eth: WAD / 100n,
+		staked: true
+	});
 	getSboldPosition = reader().mockResolvedValue({
 		owner: OWN,
 		sboldBalance: 90n * WAD,

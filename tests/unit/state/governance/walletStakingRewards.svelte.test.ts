@@ -29,7 +29,7 @@ const { valueOfWalletStakingRewards } =
 	await import('#lib/state/governance/walletStakingRewards.svelte.js');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-const rewards = (lusd: bigint): StakingRewards => ({ lusd, eth: 0n });
+const rewards = (lusd: bigint): StakingRewards => ({ lusd, eth: 0n, staked: true });
 
 function deferred() {
 	let resolve!: (value: StakingRewards) => void;

@@ -40,10 +40,13 @@ let cleanup: (() => void) | null = null;
 
 const MOUNT_TEST_TIMEOUT = 30_000;
 
-function answer(contract: { functionName: string }) {
+function answer({ functionName, args }: { functionName: string; args?: readonly unknown[] }) {
 	if (failReads) throw new Error('429 Too Many Requests');
-	if (!(contract.functionName in reads)) throw new Error(`unexpected ${contract.functionName}`);
-	return reads[contract.functionName];
+	if (!(functionName in reads)) throw new Error(`unexpected ${functionName}`);
+	// The stake, its gains and the LUSD are the proxy's: the account's own are another stake's
+	if (args && functionName !== 'deriveUserProxyAddress' && args[0] !== PROXY)
+		throw new Error(`${functionName} asked of ${args[0]}`);
+	return reads[functionName];
 }
 
 async function mountPage() {
@@ -86,7 +89,8 @@ describe('stake claim page', () => {
 			lusdToken: LUSD,
 			getPendingLUSDGain: 0n,
 			getPendingETHGain: 0n,
-			balanceOf: 5n * WAD
+			balanceOf: 5n * WAD,
+			stakes: WAD
 		};
 
 		vi.doMock(
@@ -248,6 +252,37 @@ describe('stake claim page', () => {
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
 			expect(rewardShown(target, 'LUSD Rewards')).toMatch(/^7\.0+ LUSD$/);
 			expect(rewardShown(target, 'ETH Rewards')).toMatch(/^0\.30* ETH$/);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// Anyone can send ETH or LUSD to an account's proxy address, and V1 refuses
+	// a claim made with nothing staked: the page kept offering one that reverts
+	it(
+		'offers no claim with nothing staked, and says what it takes',
+		async () => {
+			reads.stakes = 0n;
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(target.textContent).toContain('Stake LQTY to claim these'));
+			expect(rewardShown(target, 'LUSD Rewards')).toMatch(/^5\.0+ LUSD$/);
+			expect(claimButton(target).disabled).toBe(true);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it.each([
+		['with a stake', WAD, 5n * WAD, /^5\.0+ LUSD$/],
+		['with nothing to claim', 0n, 0n, /^0(\.0+)? LUSD$/]
+	])(
+		'says nothing of staking %s',
+		async (_, stakes, balanceOf, lusd) => {
+			reads = { ...reads, stakes, balanceOf };
+			proxyEth = 0n;
+			const target = await mountPage();
+
+			await vi.waitFor(() => expect(rewardShown(target, 'LUSD Rewards')).toMatch(lusd));
+			expect(target.textContent).not.toContain('Stake LQTY');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

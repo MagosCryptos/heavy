@@ -18,10 +18,11 @@
 	const hasRewards = $derived(
 		read.current !== null && (read.current.lusd > 0n || read.current.eth > 0n)
 	);
+	const canClaim = $derived(hasRewards && read.current?.staked === true);
 
 	async function handleClaim() {
 		const account = wallet.address;
-		if (!account || !hasRewards) return;
+		if (!account || !canClaim) return;
 
 		await submit.run('claim', async () => {
 			const request: ClaimStakingRewardsRequest = {
@@ -71,6 +72,12 @@
 			</div>
 		</div>
 
+		{#if hasRewards && !canClaim}
+			<Alert variant="info" title="Stake LQTY to claim these">
+				Your staking proxy holds them, and pays them out only while you have LQTY staked.
+			</Alert>
+		{/if}
+
 		<div class="claim-actions">
 			{#if !wallet.isConnected}
 				<ConnectWalletButton />
@@ -79,7 +86,7 @@
 					variant="primary"
 					size="lg"
 					onclick={handleClaim}
-					disabled={!hasRewards || submit.isSubmitting}
+					disabled={!canClaim || submit.isSubmitting}
 				>
 					{submit.isSubmitting ? 'Processing...' : 'Claim All Rewards'}
 				</Button>
