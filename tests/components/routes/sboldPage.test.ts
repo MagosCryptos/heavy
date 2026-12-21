@@ -245,7 +245,12 @@ describe('sBOLD page', () => {
 			expect(target.textContent).toContain('More than the vault redeems right now');
 			expect(button(target, 'Redeem sBOLD').disabled).toBe(true);
 
-			setAmount(target, '15');
+			// Max filled in all that is held, which the form then refused
+			button(target, 'Max').click();
+			await tick();
+			expect(target.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!.value).toBe(
+				'15'
+			);
 			await vi.waitFor(() => expect(button(target, 'Redeem sBOLD').disabled).toBe(false));
 			expect(target.textContent).not.toContain('More than the vault redeems right now');
 		},

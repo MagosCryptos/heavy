@@ -336,7 +336,7 @@
 						bind:value={redeemAmount}
 						symbol="sBOLD"
 						label="Redeem Amount"
-						maxValue={sbold.sboldBalance ? formatEther(sbold.sboldBalance) : ''}
+						maxValue={sbold.redeemable ? formatEther(sbold.redeemable) : ''}
 						error={isInvalidNumber(redeemAmount)
 							? INVALID_NUMBER_MESSAGE
 							: exceedsBalance(redeemWei, sbold.sboldBalance)
