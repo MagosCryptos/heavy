@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { decodeErrorResult, type Abi } from 'viem';
+import {
+	ContractFunctionRevertedError,
+	decodeErrorResult,
+	encodeErrorResult,
+	parseAbi,
+	type Abi
+} from 'viem';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
@@ -23,6 +29,7 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', async (importOriginal) => (
 }));
 
 await tellFlowSettings();
+const { FLOW_SETTINGS } = await import('#lib/state/transactions/flowSettings.js');
 
 const send = () =>
 	writeContract({
@@ -58,5 +65,37 @@ describe('FLOW_SETTINGS', () => {
 		const { abi } = wagmi.simulateContract.mock.calls[0]![1] as { abi: Abi };
 		// TroveExists(), from BorrowerOperations
 		expect(decodeErrorResult({ abi, data: '0xed58d81a' }).errorName).toBe('TroveExists');
+	});
+
+	// A step built from a quote ends its flow once it would revert, and the flow
+	// says what to do then. Several of the failures said it as well, and one
+	// they had no words for ran into the sentence after it
+	it.each([
+		'Too little received',
+		'WZ: Not enough collateral received',
+		'GCZ: Not enough collateral received',
+		'BAL#528',
+		'CR: Fee exceeded provided maximum',
+		'Insufficient collateral redeemed',
+		'some other refusal'
+	])('says once to start again after "%s"', (message) => {
+		const reason = parseAbi(['error Error(string)']);
+		const failure = new ContractFunctionRevertedError({
+			abi: LeverageWETHZapper,
+			data: encodeErrorResult({ abi: reason, args: [message] }),
+			functionName: 'closeTroveFromCollateral'
+		});
+		const { describe: say, messages } = FLOW_SETTINGS;
+
+		expect(
+			messages
+				.termsMoved(say(failure))
+				.split(/(?<=[.]) /)
+				.slice(-2)
+		).toEqual([
+			'This step was built from figures read when you started.',
+			'Start again for fresh ones.'
+		]);
+		expect(messages.termsMoved(say(failure)).match(/again/gi)).toHaveLength(1);
 	});
 });

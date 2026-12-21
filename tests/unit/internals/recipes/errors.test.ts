@@ -35,6 +35,14 @@ function revert(data: `0x${string}`, abi: Abi) {
 	);
 }
 
+// A `require` that refused with a message, as the node hands it back
+function revertString(message: string) {
+	const abi: Abi = [
+		{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }
+	];
+	return revert(encodeErrorResult({ abi, errorName: 'Error', args: [message] }), ZAPPER_ABI);
+}
+
 // As the web3state layer simulates a call: its own ABI with the protocol's errors
 const ZAPPER_ABI: Abi = [...(LeverageWETHZapper as Abi), ...PROTOCOL_ERRORS];
 
@@ -78,15 +86,33 @@ describe('describeTxError', () => {
 		);
 	});
 
-	it('rewords a known revert string', () => {
-		const data = encodeErrorResult({
-			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
-			errorName: 'Error',
-			args: ['Governance: voting nothing']
-		});
-		const error = revert(data, Governance as Abi);
-
-		expect(describeTxError(error)).toBe('A vote must give some LQTY to every initiative it lists.');
+	// The tokens and the loans' NFT refuse with OpenZeppelin 4's strings (asked
+	// of the deployed ones, 2026-12-21). The app had the first two under
+	// OpenZeppelin 5's errors, which none of them raises, and showed the strings
+	it.each([
+		['ERC20: transfer amount exceeds balance', 'Not enough tokens in the wallet.'],
+		// BOLD's, and the collaterals' and LQTY's
+		...['ERC20: insufficient allowance', 'ERC20: transfer amount exceeds allowance'].map(
+			(string) => [
+				string,
+				'The token approval is lower than this transaction needs. Close this and start again, and approve the full amount.'
+			]
+		),
+		[
+			'ERC721: invalid token ID',
+			'This loan no longer exists. It was closed or liquidated since the page read it.'
+		],
+		['Governance: voting nothing', 'A vote must give some LQTY to every initiative it lists.'],
+		[
+			'CR: Fee exceeded provided maximum',
+			'The redemption fee rose above the limit set for this transaction.'
+		],
+		[
+			'Insufficient collateral redeemed',
+			'The redemption would return less collateral than the minimum set for it. Prices or fees moved.'
+		]
+	] as [string, string][])('rewords "%s"', (string, message) => {
+		expect(describeTxError(revertString(string))).toBe(message);
 	});
 
 	// The user proxy ignores a permit LQTY rejected, so the stake fails on
@@ -112,13 +138,33 @@ describe('describeTxError', () => {
 		expect(describeTxError(call('depositLQTYViaPermit'))).toBe(
 			"The permit signature wasn't accepted."
 		);
-		expect(describeTxError(call('depositLQTY'))).toBe(
-			'The transaction would fail: ERC20: transfer amount exceeds allowance'
-		);
+		expect(describeTxError(call('depositLQTY'))).toContain('The token approval is lower');
 	});
 
-	// Each of these used to show as "would fail (Name)"
+	// Each of these used to show as "would fail (Name)", but two: the branch's
+	// ratio was said to be under its limit where the change would have put it
+	// there, and a repayment of a debt at its minimum to be no change
 	it.each([
+		[
+			'TCRBelowCCR',
+			undefined,
+			"This would leave the branch under its critical collateral ratio, which the protocol doesn't allow."
+		],
+		[
+			'ZeroAdjustment',
+			undefined,
+			"This would change nothing: a repayment can't take the debt below 2,000 BOLD."
+		],
+		[
+			'OnlyOneTroveLeft',
+			undefined,
+			"This is the branch's last loan, which can't be closed while the branch is running."
+		],
+		[
+			'BatchSharesRatioTooHigh',
+			undefined,
+			"The delegate's batch can take on no more debt. Choose another delegate, or set the rate yourself."
+		],
 		['BatchManagerNotNew', undefined, 'The loan is already with that batch manager.'],
 		['InterestRateNotNew', undefined, 'The new rate is the same as the current one.'],
 		['TroveWithZeroDebt', undefined, 'This loan has no debt.'],
@@ -130,7 +176,7 @@ describe('describeTxError', () => {
 		[
 			'MinCollNotReached',
 			[1n],
-			'The redemption would return less collateral than the minimum set for it. Prices or fees moved. Try again.'
+			'The redemption would return less collateral than the minimum set for it. Prices or fees moved.'
 		]
 	])('words the %s revert', (errorName, args, message) => {
 		const data = encodeErrorResult({ abi: ZAPPER_ABI, errorName, args } as never);
@@ -143,53 +189,29 @@ describe('describeTxError', () => {
 	// router, and the two "Not enough BOLD obtained" requires are commented
 	// out in the zappers. "Try again" repeated the same failure.
 	it.each(['WZ', 'GCZ'])('says what %s: Not enough collateral received means', (prefix) => {
-		const data = encodeErrorResult({
-			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
-			errorName: 'Error',
-			args: [`${prefix}: Not enough collateral received`]
-		});
-
-		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
-			'After repaying from collateral, the loan would keep less collateral than the minimum set for this transaction. The loan has changed since it was quoted. Start again.'
+		expect(describeTxError(revertString(`${prefix}: Not enough collateral received`))).toBe(
+			'After repaying from collateral, the loan would keep less collateral than the minimum set for this transaction. The loan has changed since it was quoted.'
 		);
 	});
 
 	// The router's own revert string, when a swap returns less than the zapper
 	// asked for
 	it('says a swap fell short of its minimum', () => {
-		const data = encodeErrorResult({
-			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
-			errorName: 'Error',
-			args: ['Too little received']
-		});
-
-		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
-			'The swap would return less than the minimum set for this transaction. The price moved since it was quoted. Start again for a new quote.'
+		expect(describeTxError(revertString('Too little received'))).toBe(
+			'The swap would return less than the minimum set for this transaction. The price moved since it was quoted.'
 		);
 	});
 
 	// Balancer's vault, asked to flash-loan more of the collateral than it holds
 	it('says Balancer can’t lend that much', () => {
-		const data = encodeErrorResult({
-			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
-			errorName: 'Error',
-			args: ['BAL#528']
-		});
-
-		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
+		expect(describeTxError(revertString('BAL#528'))).toBe(
 			'Balancer, which lends the collateral, holds less of it than this flash loan asks for.'
 		);
 	});
 
 	it('quotes an unknown revert string', () => {
-		const data = encodeErrorResult({
-			abi: [{ type: 'error', name: 'Error', inputs: [{ name: 'message', type: 'string' }] }],
-			errorName: 'Error',
-			args: ['WZ: Wrong coll branch']
-		});
-
-		expect(describeTxError(revert(data, LeverageWETHZapper as Abi))).toBe(
-			'The transaction would fail: WZ: Wrong coll branch'
+		expect(describeTxError(revertString('WZ: Wrong coll branch'))).toBe(
+			'The transaction would fail: WZ: Wrong coll branch.'
 		);
 	});
 

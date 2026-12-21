@@ -1,4 +1,10 @@
 import { describe, it, expect } from 'vitest';
+import {
+	ContractFunctionExecutionError,
+	ContractFunctionRevertedError,
+	encodeErrorResult,
+	parseAbi
+} from 'viem';
 import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
 import {
 	SAFE_CHECK_FAILED_MESSAGE,
@@ -29,6 +35,27 @@ describe('describeFlowStartError', () => {
 	it('falls back for undefined', () => {
 		expect(describeFlowStartError(undefined)).toBe(
 			'Could not prepare the transaction. Check your connection and try again.'
+		);
+	});
+
+	// The owner check asks the loan's NFT, which burned with the loan. The page
+	// said that "the transaction would fail", of a loan that was gone
+	it('says that a loan closed or liquidated since the page read it is gone', () => {
+		const abi = parseAbi(['function ownerOf(uint256) view returns (address)']);
+		const reason = parseAbi(['error Error(string)']);
+		const cause = new ContractFunctionRevertedError({
+			abi,
+			data: encodeErrorResult({ abi: reason, args: ['ERC721: invalid token ID'] }),
+			functionName: 'ownerOf'
+		});
+		const error = new ContractFunctionExecutionError(cause, {
+			abi,
+			functionName: 'ownerOf',
+			args: [42n]
+		});
+
+		expect(describeFlowStartError(error)).toBe(
+			'Could not prepare the transaction: This loan no longer exists. It was closed or liquidated since the page read it.'
 		);
 	});
 

@@ -15,28 +15,6 @@ import { BribeInitiative } from '#lib/internals/abi/BribeInitiative.js';
 
 type AbiError = Extract<Abi[number], { type: 'error' }>;
 
-// OpenZeppelin 5 ERC20 errors, raised by BOLD (an OZ 5 ERC20Permit)
-const ERC20_ERRORS = [
-	{
-		type: 'error',
-		name: 'ERC20InsufficientBalance',
-		inputs: [
-			{ name: 'sender', type: 'address' },
-			{ name: 'balance', type: 'uint256' },
-			{ name: 'needed', type: 'uint256' }
-		]
-	},
-	{
-		type: 'error',
-		name: 'ERC20InsufficientAllowance',
-		inputs: [
-			{ name: 'spender', type: 'address' },
-			{ name: 'allowance', type: 'uint256' },
-			{ name: 'needed', type: 'uint256' }
-		]
-	}
-] as const satisfies readonly AbiError[];
-
 function errorsOf(abi: readonly { type: string }[]): AbiError[] {
 	return abi.filter((item): item is AbiError => item.type === 'error');
 }
@@ -52,9 +30,11 @@ export const PROTOCOL_ERRORS: readonly AbiError[] = [
 	...errorsOf(BorrowerOperations),
 	...errorsOf(TroveManager),
 	...errorsOf(Governance),
-	...errorsOf(BribeInitiative),
-	...ERC20_ERRORS
+	...errorsOf(BribeInitiative)
 ];
+
+const TOO_LITTLE_REDEEMED =
+	'The redemption would return less collateral than the minimum set for it. Prices or fees moved.';
 
 // What each named revert means for the user
 const CUSTOM_ERROR_MESSAGES: Record<string, string> = {
@@ -62,8 +42,9 @@ const CUSTOM_ERROR_MESSAGES: Record<string, string> = {
 	ICRBelowMCR: 'This would put the loan below the minimum collateral ratio.',
 	ICRBelowMCRPlusBCR:
 		'Loans in a batch need a collateral ratio 10 percentage points above the minimum.',
+	// Of the ratio the change would leave, whatever it is before it
 	TCRBelowCCR:
-		'The branch is below its critical collateral ratio, which blocks changes that lower it further.',
+		"This would leave the branch under its critical collateral ratio, which the protocol doesn't allow.",
 	DebtBelowMin: 'Debt cannot go below 2,000 BOLD.',
 	IsShutDown: 'This branch has been shut down.',
 	InterestRateTooLow: 'The interest rate is below the 0.5% minimum.',
@@ -87,23 +68,42 @@ const CUSTOM_ERROR_MESSAGES: Record<string, string> = {
 	NotOwnerNorInterestManager: 'Only the loan owner or its interest manager can do this.',
 	NewOracleFailureDetected:
 		'A price oracle failed during this transaction, so the branch is shutting down.',
-	ZeroAdjustment: 'There is nothing to change.',
+	// The app sends no empty change: a repayment is cut to what may be repaid,
+	// which is none of a debt at the minimum
+	ZeroAdjustment: "This would change nothing: a repayment can't take the debt below 2,000 BOLD.",
+	OnlyOneTroveLeft:
+		"This is the branch's last loan, which can't be closed while the branch is running.",
+	BatchSharesRatioTooHigh:
+		"The delegate's batch can take on no more debt. Choose another delegate, or set the rate yourself.",
 	BatchManagerNotNew: 'The loan is already with that batch manager.',
 	InterestRateNotNew: 'The new rate is the same as the current one.',
 	TroveWithZeroDebt: 'This loan has no debt.',
 	DelegateInterestRateChangePeriodNotPassed:
 		"This loan's interest manager changed its rate too recently. Try again once its cooldown has passed.",
-	MinCollNotReached:
-		'The redemption would return less collateral than the minimum set for it. Prices or fees moved. Try again.',
-	ERC20InsufficientBalance: 'Not enough tokens in the wallet.',
-	ERC20InsufficientAllowance: 'The token approval is too low. Approve the token and try again.'
+	MinCollNotReached: TOO_LITTLE_REDEEMED
 };
 
 const NOT_ENOUGH_COLLATERAL_LEFT =
-	'After repaying from collateral, the loan would keep less collateral than the minimum set for this transaction. The loan has changed since it was quoted. Start again.';
+	'After repaying from collateral, the loan would keep less collateral than the minimum set for this transaction. The loan has changed since it was quoted.';
 
-// Revert strings (require messages) worth rewording
+// The step can only fail the same way again: what approves is the step before it
+const APPROVAL_TOO_LOW =
+	'The token approval is lower than this transaction needs. Close this and start again, and approve the full amount.';
+
+// Revert strings (require messages) worth rewording. The flow adds what to do
+// after a step built from a quote (`termsMoved`), so those don't
 const REVERT_REASON_MESSAGES: Record<string, string> = {
+	// Every token the app moves says so as OpenZeppelin 4 does (WETH, which it
+	// never pulls from a wallet, says nothing)
+	'ERC20: transfer amount exceeds balance': 'Not enough tokens in the wallet.',
+	'ERC20: insufficient allowance': APPROVAL_TOO_LOW,
+	'ERC20: transfer amount exceeds allowance': APPROVAL_TOO_LOW,
+	// The loan's NFT, which burns with the loan
+	'ERC721: invalid token ID':
+		'This loan no longer exists. It was closed or liquidated since the page read it.',
+	'CR: Fee exceeded provided maximum':
+		'The redemption fee rose above the limit set for this transaction.',
+	'Insufficient collateral redeemed': TOO_LITTLE_REDEEMED,
 	'BZ: Zapper is not receiver for this trove':
 		"This loan wasn't opened through the app's ETH zapper, so the zapper can't pay out from it.",
 	'Governance: voting nothing': 'A vote must give some LQTY to every initiative it lists.',
@@ -119,7 +119,7 @@ const REVERT_REASON_MESSAGES: Record<string, string> = {
 		'Balancer, which lends the collateral, holds less of it than this flash loan asks for.',
 	// The router's own revert, when a swap returns less than the zapper asked for
 	'Too little received':
-		'The swap would return less than the minimum set for this transaction. The price moved since it was quoted. Start again for a new quote.'
+		'The swap would return less than the minimum set for this transaction. The price moved since it was quoted.'
 };
 
 // Revert strings that mean something else on one call, by function name
@@ -176,7 +176,7 @@ export function describeTxError(error: unknown): string {
 				return (
 					callMessage ??
 					REVERT_REASON_MESSAGES[revert.reason] ??
-					`The transaction would fail: ${revert.reason}`
+					`The transaction would fail: ${revert.reason}.`
 				);
 			}
 			if (name && name !== 'Error') return `The transaction would fail (${name}).`;
