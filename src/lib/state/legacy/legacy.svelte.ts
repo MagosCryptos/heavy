@@ -7,7 +7,11 @@ import {
 	readLegacyPositions,
 	type LegacyPositions
 } from '#lib/internals/legacy/positions.js';
-import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
+import {
+	legacyCloseBlocker,
+	legacyLastLoanWarning,
+	type LegacyTrove
+} from '#lib/internals/protocol/rules.js';
 import type { Address } from '#lib/types/index.js';
 import { Web3Value } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
@@ -70,6 +74,11 @@ class Legacy {
 	 */
 	closeBlocker(trove: LegacyTrove): string | null {
 		return legacyCloseBlocker(trove, this.positions?.boldBalance ?? 0n);
+	}
+
+	/** What to know of a loan that is one of its branch's last two: the second can't be closed; null for any other */
+	lastLoanWarning(trove: LegacyTrove): string | null {
+		return legacyLastLoanWarning(trove);
 	}
 
 	/** Read the account's legacy positions again, without waiting: the alert's Retry */

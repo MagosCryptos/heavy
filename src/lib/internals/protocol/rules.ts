@@ -973,6 +973,8 @@ export interface LegacyTrove {
 	status: number;
 	/** Whether its branch has shut down, where no more interest is charged */
 	shutDown: boolean;
+	/** The troves its branch still has, this one among them */
+	leftOnBranch: bigint;
 	close: LegacyCloseRoute;
 }
 
@@ -1025,6 +1027,18 @@ export function legacyCloseBlocker(
 		return `Closing it repays ${debt} legacy BOLD${interest}, and this account has ${formatAmount(boldBalance, { rounding: 'down' })}.`;
 	}
 	return null;
+}
+
+/**
+ * What the owner of one of a legacy branch's last two troves should know while
+ * either can still be closed, null for any other: whichever is second never can
+ * be (`lastTrove`)
+ */
+export function legacyLastLoanWarning(
+	trove: Pick<LegacyTrove, 'branchId' | 'leftOnBranch'>
+): string | null {
+	if (trove.leftOnBranch !== 2n) return null;
+	return `Only two loans are left on the legacy ${LEGACY.BRANCHES[trove.branchId].name} branch. Once either is closed, the other can\u2019t be: the legacy protocol never closes a branch\u2019s last loan.`;
 }
 
 // ===== stabilityPool =====

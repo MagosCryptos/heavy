@@ -157,6 +157,7 @@ describe('readLegacyPositions', () => {
 		// The branch's only trove can't close, and is charged no more interest
 		expect(positions.troves[1]!.close).toEqual({ kind: 'lastTrove' });
 		expect(positions.troves.map((t) => t.shutDown)).toEqual([false, true]);
+		expect(positions.troves.map((t) => t.leftOnBranch)).toEqual([2n, 1n]);
 		expect(positions.branches.map((b) => b.troveCount)).toEqual([2n, 1n, 1n]);
 	});
 
@@ -282,6 +283,7 @@ describe('readLegacyClose', () => {
 				coll: WAD,
 				status: 4,
 				shutDown: true,
+				leftOnBranch: 1n,
 				close: { kind: 'lastTrove' }
 			},
 			owner: ACCOUNT,

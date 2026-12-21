@@ -64,6 +64,7 @@ function trove(extra: Partial<LegacyTrove>): LegacyTrove {
 		coll: WAD / 4n,
 		status: 4,
 		shutDown: false,
+		leftOnBranch: 2n,
 		close: { kind: 'zapper', zapper: D929 },
 		...extra
 	};

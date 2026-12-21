@@ -215,6 +215,7 @@ async function readTroves(account: Address, branches: LegacyBranchState[]): Prom
 				coll: data.entireColl,
 				status: Number(details[3 * i + 1]),
 				shutDown,
+				leftOnBranch: troveCount,
 				close: legacyCloseRoute(t.branchId, troveCount, removeManager, receiver)
 			};
 		})
@@ -277,6 +278,7 @@ export async function readLegacyClose(
 			coll: entireColl,
 			status: Number(status),
 			shutDown: (shutdownTime as bigint) > 0n,
+			leftOnBranch: count as bigint,
 			close: legacyCloseRoute(branchId, count as bigint, removeManager, receiver)
 		},
 		owner: owner as Address,

@@ -2,7 +2,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
-import { legacyCloseBlocker, type LegacyTrove } from '#lib/internals/protocol/rules.js';
+import {
+	legacyCloseBlocker,
+	legacyLastLoanWarning,
+	type LegacyTrove
+} from '#lib/internals/protocol/rules.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 
 /**
@@ -22,6 +26,7 @@ let legacy: {
 	error: Error | null;
 	refresh: ReturnType<typeof vi.fn>;
 	closeBlocker: (trove: LegacyTrove) => string | null;
+	lastLoanWarning: (trove: LegacyTrove) => string | null;
 };
 let enabled: boolean;
 let startFlow: ReturnType<typeof vi.fn<(...args: unknown[]) => Promise<unknown>>>;
@@ -61,6 +66,7 @@ function trove(extra: Partial<LegacyTrove>): LegacyTrove {
 		coll: WAD,
 		status: 1,
 		shutDown: false,
+		leftOnBranch: 3n,
 		close: { kind: 'borrowerOperations' },
 		...extra
 	};
@@ -88,8 +94,9 @@ beforeEach(async () => {
 		reading: false,
 		error: null,
 		refresh: vi.fn(),
-		// The state object's own answer, from the rule: the page shows what it is given
-		closeBlocker: (trove) => legacyCloseBlocker(trove, legacy.positions?.boldBalance ?? 0n)
+		// The state object's own answers, from the rules: the page shows what it is given
+		closeBlocker: (trove) => legacyCloseBlocker(trove, legacy.positions?.boldBalance ?? 0n),
+		lastLoanWarning: legacyLastLoanWarning
 	};
 	enabled = true;
 	startFlow = vi.fn<(...args: unknown[]) => Promise<unknown>>().mockResolvedValue(true);
@@ -156,6 +163,31 @@ describe('legacy page', () => {
 			expect(text(target)).toContain('wstETH pool');
 			expect(text(target)).toContain('3,648.0000 Legacy BOLD');
 			expect(text(target)).toContain('150.0000 LQTY');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The legacy ETH branch holds two, of two accounts: once one of them closed,
+	// the other's owner read that theirs can't be, for good
+	it(
+		'says of the two loans left on a branch that the second can’t be closed after the first',
+		async () => {
+			const warning =
+				'Only two loans are left on the legacy ETH branch. Once either is closed, the other can’t be: the legacy protocol never closes a branch’s last loan.';
+			legacy.hasAny = true;
+			legacy.positions = positions({
+				troves: [
+					trove({ troveId: 1n, leftOnBranch: 2n }),
+					trove({ troveId: 2n, leftOnBranch: 3n }),
+					trove({ troveId: 3n, leftOnBranch: 1n, close: { kind: 'lastTrove' } })
+				]
+			});
+			const target = await mountPage();
+
+			const [two, three, one] = [...target.querySelectorAll('.row.loan')];
+			expect(text(two!)).toContain(warning);
+			expect(text(three!)).not.toContain('Only two loans are left');
+			expect(text(one!)).not.toContain('Only two loans are left');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

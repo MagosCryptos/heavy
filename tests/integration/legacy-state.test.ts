@@ -80,6 +80,7 @@ const loan: LegacyTrove = {
 	coll: WAD,
 	status: 1,
 	shutDown: false,
+	leftOnBranch: 3n,
 	close: { kind: 'borrowerOperations' }
 };
 

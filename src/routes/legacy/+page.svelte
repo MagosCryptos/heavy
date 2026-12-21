@@ -119,6 +119,7 @@
 						<ul class="rows">
 							{#each positions.troves as trove (`${trove.branchId}:${trove.troveId}`)}
 								{const blocker = $derived(legacy.closeBlocker(trove))}
+								{const warning = $derived(legacy.lastLoanWarning(trove))}
 								<li class="row loan">
 									<div class="row-main">
 										<div class="token">
@@ -149,6 +150,9 @@
 									</div>
 									{#if blocker}
 										<p class="blocker">{blocker}</p>
+									{/if}
+									{#if warning}
+										<p class="blocker">{warning}</p>
 									{/if}
 									<div class="row-actions">
 										<Button
