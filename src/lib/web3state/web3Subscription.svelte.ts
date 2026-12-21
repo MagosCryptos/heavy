@@ -8,6 +8,7 @@
 import { everyBlock } from './blockClock.js';
 import { poll } from './poll.js';
 import { config } from './config.js';
+import { contain, report } from './contain.js';
 
 interface Web3SubscriptionOptions<T> {
 	/** What a failure is logged as: `Failed to <label>:` */
@@ -103,22 +104,22 @@ export class Web3Subscription<T> {
 			fail(thrown instanceof Error ? thrown : new Error(`Failed to ${this.#options.label}`));
 			return;
 		}
+		this.#close = close;
 		// It failed as it opened, and has been given up on already
-		if (opened !== this.#opened) close();
-		else this.#close = close;
+		if (opened !== this.#opened) this.#shut();
 	}
 
 	#shut() {
 		this.#opened++;
 		const close = this.#close;
 		this.#close = undefined;
-		close?.();
+		if (close) contain(`Failed to ${this.#options.label}, as it was closed:`, close);
 	}
 
 	#fail(error: Error) {
 		this.#shut();
 		this.current = null;
-		if (this.#failures === 0) config.onError(`Failed to ${this.#options.label}:`, error);
+		if (this.#failures === 0) report(`Failed to ${this.#options.label}:`, error);
 		this.#failures++;
 		// poll waits for a hidden tab to show; its first tick is the retry
 		this.#stopRetry = poll(() => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
 	getBlockNumber,
 	getTransactionReceipt,
@@ -16,6 +16,7 @@ import {
 	type Web3FlowSettings,
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
+import { config } from '#lib/web3state/config.js';
 import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
 import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
@@ -129,6 +130,15 @@ function tell(more: Partial<Web3FlowSettings> = {}) {
 		}
 	});
 }
+
+// Where the app has failures reported, in place of the console: what was reported there
+const { onError } = config;
+function reporting() {
+	const reported = vi.fn<typeof config.onError>();
+	configure({ onError: reported });
+	return reported;
+}
+afterEach(() => configure({ onError }));
 
 beforeEach(() => {
 	signer.account = ALICE;
@@ -1095,6 +1105,96 @@ describe('Web3Flow: retried after its wallet gave no answer', () => {
 	});
 });
 
+// What the app tells the layer is run in the middle of the flow's own work: a
+// flow whose failure could not be worded once stood at its step for good,
+// with the wallet's refusal nowhere to be seen
+describe('Web3Flow: what the app told the layer throws', () => {
+	const bug = new Error('a bug of the app');
+	const throws = () => {
+		throw bug;
+	};
+
+	it('has failed with the error as it is, when what words a failure does', async () => {
+		const reported = reporting();
+		tell({ describe: throws });
+		const flow = flowOf([step('deposit', vi.fn().mockRejectedValue('refused'))]);
+
+		expect(await flow.run()).toBe(false);
+
+		expect(flow.status).toBe('error');
+		expect(flow.error).toBe('refused');
+		expect(flow.steps[0]!.error?.message).toBe('refused');
+		expect(reported.mock.calls.map(([, error]) => error)).toEqual([bug]);
+	});
+
+	it('could not be started, with the error as it is, when what words that does', async () => {
+		reporting();
+		tell({ describeStart: throws });
+		const unread = new Error('no allowance read');
+		const flow = flowOf([], { steps: () => Promise.reject(unread) });
+
+		await expect(flow.build()).rejects.toBe(unread);
+
+		expect(flow.status).toBe('error');
+		expect(flow.error).toBe('Error: no allowance read');
+		expect(watching.size).toBe(0);
+	});
+
+	it('is spent, and drops its terms, when what words terms that moved does', async () => {
+		reporting();
+		const { messages } = config.flows!;
+		tell({ messages: { ...messages, termsMoved: throws } });
+		const dropped = vi.fn();
+		const stop = onDrop('quotes', dropped);
+		const lever = step('lever', vi.fn().mockRejectedValue(new Web3TermsMovedError('too few')), {
+			drops: ['quotes']
+		});
+		const flow = flowOf([lever]);
+
+		expect(await flow.run()).toBe(false);
+
+		expect(flow.spent).toBe(true);
+		expect(flow.error).toBe('Said: too few');
+		expect(dropped).toHaveBeenCalledTimes(1);
+		stop();
+	});
+
+	it('succeeds, and fails for another signer, when the end of its watch on the wallet does', async () => {
+		reporting();
+		const { signer: told } = config.flows!;
+		tell({
+			signer: {
+				...told,
+				onChange: (changed) => {
+					told.onChange(changed);
+					return throws;
+				}
+			}
+		});
+		const onSuccess = vi.fn();
+		const done = flowOf([step('deposit')], { onSuccess });
+		expect(await done.run()).toBe(true);
+		expect(onSuccess).toHaveBeenCalledTimes(1);
+
+		watching.clear();
+		const answer = held<typeof HASH>();
+		const cut = flowOf([
+			step(
+				'deposit',
+				vi.fn(() => answer.promise)
+			)
+		]);
+		const run = cut.run();
+		await vi.waitFor(() => expect(cut.steps[0]?.status).toBe('pending'));
+		signerChanges();
+
+		expect(cut.status).toBe('error');
+		expect(cut.error).toBe('Told: signer changed');
+		answer.resolve(HASH);
+		await run;
+	});
+});
+
 describe('Web3Flow: what follows its success', () => {
 	it('runs the callback once, when the flow succeeds through a retry too', async () => {
 		const onSuccess = vi.fn();
@@ -1127,21 +1227,20 @@ describe('Web3Flow: what follows its success', () => {
 		stop();
 	});
 
-	it('stays done when the callback throws, or rejects', async () => {
-		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+	it('stays done when the callback throws, or rejects, which is reported where the app said to', async () => {
+		const reported = reporting();
+		const gone = new Error('form gone');
 		const thrown = flowOf([step('deposit')], {
 			onSuccess: () => {
-				throw new Error('form gone');
+				throw gone;
 			}
 		});
-		const rejected = flowOf([step('deposit')], {
-			onSuccess: () => Promise.reject(new Error('form gone'))
-		});
+		const rejected = flowOf([step('deposit')], { onSuccess: () => Promise.reject(gone) });
 
 		expect(await thrown.run()).toBe(true);
 		expect(await rejected.run()).toBe(true);
 		expect(thrown.status).toBe('success');
-		logged.mockRestore();
+		expect(reported.mock.calls.map(([, error]) => error)).toEqual([gone, gone]);
 	});
 
 	it('never runs the callback for a flow stopped before its transaction was mined', async () => {

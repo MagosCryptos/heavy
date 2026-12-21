@@ -46,6 +46,31 @@ describe('shareEqual', () => {
 		expect(shared.at).toBe(at);
 	});
 
+	// A value that can't be gone through is still a value: read a second time,
+	// a tree whose leaves name their parent once left its read unfinished for good
+	it.each<[string, () => object]>([
+		[
+			'holds itself',
+			() => {
+				const tree = { name: 'root', leaves: [] as object[] };
+				tree.leaves.push({ name: 'leaf', parent: tree });
+				return tree;
+			}
+		],
+		[
+			'throws as it is looked at',
+			() => ({
+				get name(): string {
+					throw new Error('gone');
+				}
+			})
+		]
+	])('hands back one that %s as it came', (_name, make) => {
+		const next = make();
+
+		expect(shareEqual(make(), next)).toBe(next);
+	});
+
 	it('keeps a list a list', () => {
 		const shared = shareEqual([{ id: 1 }, { id: 2 }], [{ id: 1 }, { id: 9 }]);
 

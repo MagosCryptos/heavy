@@ -16,6 +16,7 @@ import type { Abi, Address, Hash } from 'viem';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { flowSettings } from './config.js';
+import { contain, worded } from './contain.js';
 import { drop, type Tag } from './invalidation.js';
 import type { Deferral, SentTransaction } from './mining.js';
 import { noncesOf } from './nonces.js';
@@ -244,7 +245,7 @@ export class Web3Flow {
 			if (this.status === 'building') {
 				this.status = 'error';
 				this.spent = true;
-				this.error = (describeStart ?? describe)(e);
+				this.error = worded(describeStart ?? describe, e);
 			}
 			this.#stopFollowing();
 			throw e;
@@ -418,8 +419,9 @@ export class Web3Flow {
 	}
 
 	#stopFollowing() {
-		this.#unfollow?.();
+		const unfollow = this.#unfollow;
 		this.#unfollow = null;
+		if (unfollow) contain('Failed to stop following the wallet:', unfollow);
 	}
 
 	/**
@@ -489,8 +491,10 @@ export class Web3Flow {
 		const succeeded = await this.#runSteps(run, startIndex);
 		if (run !== this.#runs) return false;
 		this.#stopFollowing();
-		if (succeeded) {
-			runSuccessCallback(onSuccess, this.steps.at(-1)?.transaction.refreshed ?? Promise.resolve());
+		if (succeeded && onSuccess) {
+			const refreshed = this.steps.at(-1)?.transaction.refreshed ?? Promise.resolve();
+			// The transaction has landed: what is done after it can't fail the flow
+			contain('Flow success callback failed:', () => onSuccess(refreshed));
 		}
 		return succeeded;
 	}
@@ -516,7 +520,7 @@ export class Web3Flow {
 
 				// A refusal of its own the flow says as it was told to, a step's
 				// failure as the app describes one
-				let message = e instanceof SignerRefused ? e.message : describe(e);
+				let message = e instanceof SignerRefused ? e.message : worded(describe, e);
 
 				// A step built from a quote reverting in its simulation means the
 				// terms no longer hold. Sending the same ones again would revert
@@ -524,7 +528,7 @@ export class Web3Flow {
 				const spent =
 					e instanceof Web3TermsMovedError || (step.drops.length > 0 && isSimulationRevert(e));
 				if (spent) {
-					message = messages.termsMoved(message);
+					message = worded((failure) => messages.termsMoved(failure), message);
 					// Whoever holds those terms would hand them over again: drop
 					// them, and take fresh ones while the failure shows
 					if (step.drops.length > 0) drop(step.drops);
@@ -596,23 +600,3 @@ export class Web3Flow {
 
 /** A step the flow refused to send: its message is one the layer was told (`messages`) */
 class SignerRefused extends Error {}
-
-/**
- * Run a flow's success callback without letting it affect the flow: the
- * transaction has landed, and a callback that throws must not turn that into
- * a failure.
- */
-function runSuccessCallback(
-	onSuccess: Web3FlowOptions['onSuccess'],
-	refreshed: Promise<void>
-): void {
-	if (!onSuccess) return;
-	try {
-		const result = onSuccess(refreshed);
-		if (result instanceof Promise) {
-			result.catch((e) => console.error('Flow success callback failed:', e));
-		}
-	} catch (e) {
-		console.error('Flow success callback failed:', e);
-	}
-}

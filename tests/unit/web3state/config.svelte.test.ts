@@ -115,6 +115,34 @@ describe('what the app tells the web3state layer', () => {
 		toConsole.mockRestore();
 	});
 
+	// The read was left without an end: loading for good, whoever waited for it
+	// waiting still, and never read again
+	it('fails a read like any other when the reporter it is given throws, and says both to the console', async () => {
+		const toConsole = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const broken = new Error('the reporter is down');
+		configure({
+			onError: () => {
+				throw broken;
+			}
+		});
+		const down = new Error('down');
+		const read = vi.fn().mockRejectedValue(down);
+		const { value } = shown(read);
+		const waited = expect(value.loadedValue()).rejects.toBe(down);
+		await tick();
+		await waited;
+
+		expect(value.error).toBe(down);
+		expect(value.loading).toBe(false);
+		expect(toConsole.mock.calls).toEqual([
+			['Failed to read test value:', down],
+			[expect.any(String), broken]
+		]);
+		await tick(config.retryDelay(1));
+		expect(read).toHaveBeenCalledTimes(2);
+		toConsole.mockRestore();
+	});
+
 	it('reports to the console unless told otherwise', async () => {
 		const toConsole = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const down = new Error('down');

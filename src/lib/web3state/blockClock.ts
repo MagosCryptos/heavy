@@ -15,6 +15,7 @@
 
 import { blockPassed, chainMoved } from './calls.js';
 import { config } from './config.js';
+import { contain } from './contain.js';
 import { poll } from './poll.js';
 import { askHeadNow, chainId, floorOf, headPushed, type Block } from './position.js';
 
@@ -25,8 +26,9 @@ let pushedAt = -Infinity;
 // The hash of the block each chain was last beaten for
 const beaten = new Map<number, string>();
 
+// One that throws is called again at the next beat, and the others at this one
 function beat() {
-	for (const each of [...ticks]) each();
+	for (const each of [...ticks]) contain('Failed to do what is due each block:', each);
 }
 
 /**

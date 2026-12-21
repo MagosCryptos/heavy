@@ -57,6 +57,27 @@ describe('Web3FlowSubmit', () => {
 		logged.mockRestore();
 	});
 
+	it('says the error as it is when what words it throws, and the form can be sent again', async () => {
+		const broken = new Error('no message on it');
+		configure({
+			flows: {
+				...flows,
+				describeStart: () => {
+					throw broken;
+				}
+			}
+		});
+		const submit = new Web3FlowSubmit();
+		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+		await submit.run('deposit', () => Promise.reject('refused'));
+
+		expect(submit.error).toBe('refused');
+		expect(submit.isSubmitting).toBe(false);
+		expect(logged.mock.calls.map(([, error]) => error)).toEqual(['refused', broken]);
+		logged.mockRestore();
+	});
+
 	it('lets only the newest run set what the form shows', async () => {
 		configure({ flows });
 		const submit = new Web3FlowSubmit();

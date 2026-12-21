@@ -141,6 +141,33 @@ describe('the block clock', () => {
 			expect(tick).toHaveBeenCalledTimes(2);
 		});
 
+		// One tick's bug kept everything after it on the beat from being read, at
+		// that block and at every one after, and was thrown at whoever pushed the head
+		it('calls the others when one throws, or rejects, at each block, and reports it', async () => {
+			const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
+			const thrown = new Error('a bug in a tick');
+			const rejected = new Error('a bug in what it waits for');
+			const after = vi.fn();
+			watch(() => {
+				throw thrown;
+			});
+			watch(() => Promise.reject(rejected));
+			watch(after);
+
+			chainHeadSeen(blockAt(nextHead()));
+			chainHeadSeen(blockAt(nextHead()));
+			await vi.advanceTimersByTimeAsync(0);
+
+			expect(after).toHaveBeenCalledTimes(2);
+			expect(reported.mock.calls.map(([, error]) => error)).toEqual([
+				thrown,
+				thrown,
+				rejected,
+				rejected
+			]);
+			reported.mockRestore();
+		});
+
 		// The chain reorganised: the node pushes the blocks of the branch it
 		// turned to, at numbers already pushed
 		it('beats for another block at a number already pushed, and for each that follows it', () => {

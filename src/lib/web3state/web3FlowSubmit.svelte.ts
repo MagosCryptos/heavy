@@ -6,6 +6,7 @@
 // page writes that try/catch itself.
 
 import { config } from './config.js';
+import { report, worded } from './contain.js';
 
 export class Web3FlowSubmit {
 	/** A start is running, wallet prompts included: disable the submit button */
@@ -28,7 +29,7 @@ export class Web3FlowSubmit {
 		try {
 			await start();
 		} catch (error) {
-			config.onError(`Failed to start ${label} flow:`, error);
+			report(`Failed to start ${label} flow:`, error);
 			if (run === this.#runs) this.error = describeStart(error);
 		} finally {
 			if (run === this.#runs) this.isSubmitting = false;
@@ -44,5 +45,5 @@ export class Web3FlowSubmit {
 function describeStart(error: unknown): string {
 	// Told nothing, the layer has no words of its own: the error as it is
 	const say = config.flows?.describeStart ?? config.flows?.describe ?? String;
-	return say(error);
+	return worded(say, error);
 }

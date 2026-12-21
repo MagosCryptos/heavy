@@ -167,6 +167,65 @@ describe('Web3Subscription', () => {
 		stop();
 	});
 
+	// Its source's own close: a socket already gone can throw at it
+	describe('whose close throws', () => {
+		const gone = new Error('already closed');
+
+		it('has failed like any other, and is opened again', async () => {
+			const subscription = create();
+			const stop = subscription.start();
+			openings[0]!.push(100);
+			openings[0]!.close.mockImplementation(() => {
+				throw gone;
+			});
+
+			openings[0]!.fail(new Error('closed'));
+			expect(subscription.current).toBe(null);
+			expect(logged.mock.calls.map(([, error]) => (error as Error).message)).toEqual([
+				'already closed',
+				'closed'
+			]);
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+			expect(openings).toHaveLength(2);
+
+			stop();
+		});
+
+		it('is stopped all the same', async () => {
+			const subscription = create();
+			const stop = subscription.start();
+			openings[0]!.push(100);
+			openings[0]!.close.mockImplementation(() => {
+				throw gone;
+			});
+
+			stop();
+			expect(subscription.current).toBe(null);
+			await vi.advanceTimersByTimeAsync(10 * BLOCK_TIME_MS);
+			expect(openings).toHaveLength(1);
+		});
+
+		it('is opened again after it failed as it opened', async () => {
+			let opens = 0;
+			const subscription = new Web3Subscription<number>({
+				label: 'follow the test value',
+				silenceMs: SILENCE_MS,
+				open: (push, fail) => {
+					if (++opens === 1) fail(new Error('refused'));
+					else push(7);
+					return () => {
+						throw gone;
+					};
+				}
+			});
+
+			const stop = subscription.start();
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+			expect(subscription.current).toBe(7);
+			stop();
+		});
+	});
+
 	it('closes when stopped, hides the value, and opens no more', async () => {
 		const subscription = create();
 		const stop = subscription.start();

@@ -25,6 +25,7 @@
 //   someone who wants it retried shows the key.
 
 import { config } from './config.js';
+import { report } from './contain.js';
 import { changeCount } from './invalidation.js';
 import { inThisTurn, thisTurn } from './turn.js';
 import { chainId, noteAsked, type Block, type Pin } from './position.js';
@@ -319,7 +320,7 @@ export class Entry<T> {
 
 	#fail(reading: Reading<T>, thrown: unknown, ask: Ask<T>) {
 		this.#inProgress = null;
-		if (this.#failures === 0) config.onError(`Failed to ${ask.label}:`, thrown);
+		if (this.#failures === 0) report(`Failed to ${ask.label}:`, thrown);
 		this.#failures++;
 		const error = thrown instanceof Error ? thrown : new Error(`Failed to ${ask.label}`);
 		this.failure = error;

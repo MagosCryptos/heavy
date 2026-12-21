@@ -6,7 +6,7 @@
 // page lists the refreshes of the transactions it starts, and none can leave
 // the pre-transaction figure on screen by forgetting one.
 
-import { config } from './config.js';
+import { contain, report } from './contain.js';
 import { askHeadAnew } from './position.js';
 
 /**
@@ -120,7 +120,7 @@ export async function invalidate(tags?: readonly Tag[]): Promise<void> {
 	const settled = await Promise.allSettled([...hooks].map(async (refresh) => refresh()));
 	for (const result of settled) {
 		if (result.status === 'rejected')
-			config.onError('Failed to refresh after a transaction:', result.reason);
+			report('Failed to refresh after a transaction:', result.reason);
 	}
 }
 
@@ -145,11 +145,5 @@ export function drop(tags: readonly Tag[]): void {
 	changes++;
 	for (const tag of tags) lastDropped.set(tag, changes);
 	const hooks = new Set(tags.flatMap((tag) => [...(whenDropped.get(tag) ?? [])]));
-	for (const forget of hooks) {
-		try {
-			forget();
-		} catch (error) {
-			config.onError('Failed to drop a value:', error);
-		}
-	}
+	for (const forget of hooks) contain('Failed to drop a value:', forget);
 }
