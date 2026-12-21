@@ -8,8 +8,9 @@
 // - Join or replace: a read in progress answers an ask only when it began
 //   after the latest transaction that changes what is asked for (`since`),
 //   and since the app last changed chains; one from before is replaced there
-//   and then, and what it brings later is dropped. An ask for the value as it is now (`anew`) is answered only by
-//   a read that began in the turn it is asked in.
+//   and then, and what it brings later is dropped. An ask for the value as it
+//   is now (`anew`) is answered only by a read that began in the turn it is
+//   asked in.
 // - An ask is answered by the read it started or joined, or, once that one is
 //   replaced, by the read that replaced it: whoever waits is never handed
 //   what was held before.

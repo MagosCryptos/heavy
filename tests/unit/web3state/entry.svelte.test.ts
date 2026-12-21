@@ -8,7 +8,7 @@ import { collect } from '../../mocks/collector.js';
 import { settled } from '../../mocks/settled.js';
 
 // The timings the layer was told (tests/setup.ts)
-const { readTimeoutMs: READ_TIMEOUT_MS } = config;
+const { readTimeoutMs: READ_TIMEOUT_MS, retryDelay } = config;
 
 // Read by nothing but the test: with no period, and after a transaction only
 // when the test says one changed it (`invalidate(['legacy'])`)
@@ -118,6 +118,28 @@ describe('the rules of a key', () => {
 		pending.resolve('landed');
 		await settled();
 		expect(query.current).toBe('landed');
+	});
+
+	it('fails for the first time again once the key was emptied: logged, and retried as soon', async () => {
+		vi.useFakeTimers();
+		try {
+			const read = vi.fn().mockRejectedValue(new Error('rpc down'));
+			const query = keyed<number>(read);
+			const stop = show(() => query.current);
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+			expect(read).toHaveBeenCalledTimes(2);
+			expect(errorSpy).toHaveBeenCalledTimes(1);
+
+			entryFor(query.key).reset();
+			query.refresh();
+			await settled();
+			expect(errorSpy).toHaveBeenCalledTimes(2);
+			await vi.advanceTimersByTimeAsync(retryDelay(1));
+			expect(read).toHaveBeenCalledTimes(4);
+			stop();
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	// A read that heeds it stops sending requests once nothing will apply them

@@ -120,6 +120,29 @@ describe('Web3Subscription', () => {
 		stop();
 	});
 
+	// The third retry waits longer than the silence. One that is down is
+	// silent, which is no failure of its own: taken for one, it set another
+	// retry beside the first, and each went on opening sockets
+	it('has not failed again while it waits longer than silenceMs to be opened', async () => {
+		const subscription = create();
+		const stop = subscription.start();
+		for (const failures of [1, 2, 3]) {
+			openings.at(-1)!.fail(new Error('closed'));
+			await vi.advanceTimersByTimeAsync(retryDelay(failures));
+			expect(openings).toHaveLength(failures + 1);
+		}
+		expect(retryDelay(3)).toBeGreaterThan(SILENCE_MS);
+
+		for (let value = 1; value <= 10; value++) {
+			openings[3]!.push(value);
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+		}
+		expect(openings).toHaveLength(4);
+		expect(subscription.current).toBe(10);
+
+		stop();
+	});
+
 	it('keeps one that pushes within each silence', async () => {
 		const subscription = create();
 		const stop = subscription.start();
@@ -277,6 +300,26 @@ describe('Web3Subscription', () => {
 		stopSecond();
 		expect(openings[0]!.close).toHaveBeenCalledTimes(1);
 		expect(subscription.current).toBe(null);
+	});
+
+	it('fails for the first time again once stopped and started', async () => {
+		const subscription = create();
+		const stop = subscription.start();
+		openings[0]!.fail(new Error('closed'));
+		await vi.advanceTimersByTimeAsync(retryDelay(1));
+		openings[1]!.fail(new Error('closed'));
+		stop();
+
+		const stopAgain = subscription.start();
+		openings[2]!.fail(new Error('closed after the start'));
+		expect(logged.mock.calls.map(([, error]) => (error as Error).message)).toEqual([
+			'closed',
+			'closed after the start'
+		]);
+		await vi.advanceTimersByTimeAsync(retryDelay(1));
+		expect(openings).toHaveLength(4);
+
+		stopAgain();
 	});
 
 	it('drops the retry a failure set when stopped', async () => {

@@ -242,6 +242,21 @@ describe('the reads of the chain, answered by the call', () => {
 		});
 	});
 
+	it('makes one that sends another value apart', async () => {
+		sent.simulateContract.mockImplementation(async (_config, { value }) => ({ result: value }));
+		const quote = (value: bigint) =>
+			simulateRead(config, {
+				address: TOKEN,
+				abi: [
+					{ type: 'function', name: 'quote', stateMutability: 'payable', inputs: [], outputs: [] }
+				],
+				functionName: 'quote',
+				value
+			});
+
+		expect([(await quote(1n)).result, (await quote(2n)).result]).toEqual([1n, 2n]);
+	});
+
 	// The same call, as the same sender, read as a view is another request
 	it('keeps a simulation apart from a read of the same call', async () => {
 		const asBob = { ...balanceOf(ALICE), account: BOB } as const;
@@ -316,6 +331,25 @@ describe('the reads of the chain, answered by the call', () => {
 			expect(sent.readContract).toHaveBeenCalledTimes(2);
 			expect(sent.readContracts).toHaveBeenCalledTimes(2);
 			expect(sent.getBalance).toHaveBeenCalledTimes(2);
+		});
+
+		// One that names no block is made at its chain's own head, which tells
+		// the two apart by itself
+		it('asks another chain the same call at the same block number', async () => {
+			sent.readContract.mockImplementation(async (_config, call) => (call.chainId === 1 ? 5n : 6n));
+			sent.getBalance.mockImplementation(async (_config, asked) => ({
+				value: asked.chainId === 1 ? 1n : 2n
+			}));
+			const read = async (chainId: number) => {
+				const at = { chainId, blockNumber: 100n } as never;
+				return [
+					await readContract(config, Object.assign({ ...balanceOf(ALICE) }, at)),
+					(await getBalance(config, Object.assign({ address: ALICE } as const, at))).value
+				];
+			};
+
+			expect(await read(1)).toEqual([5n, 1n]);
+			expect(await read(SEPOLIA)).toEqual([6n, 2n]);
 		});
 
 		it('answers a call that names the chain the app reads with what the call that named none read', async () => {
