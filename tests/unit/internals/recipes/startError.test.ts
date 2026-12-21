@@ -8,6 +8,7 @@ import {
 import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
 import {
 	SAFE_CHECK_FAILED_MESSAGE,
+	SAFE_SILENT_VERSION_MESSAGE,
 	SAFE_UNSUPPORTED_MESSAGE
 } from '#lib/internals/web3/wallet/safeMessages.js';
 
@@ -60,7 +61,7 @@ describe('describeFlowStartError', () => {
 	});
 
 	// They say that nothing was sent and what to do, so no prefix
-	it.each([SAFE_CHECK_FAILED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE])(
+	it.each([SAFE_CHECK_FAILED_MESSAGE, SAFE_SILENT_VERSION_MESSAGE, SAFE_UNSUPPORTED_MESSAGE])(
 		'shows a Safe check refusal as it is: %s',
 		(message) => {
 			expect(describeFlowStartError(new Error(message))).toBe(message);

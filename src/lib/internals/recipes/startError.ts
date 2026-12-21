@@ -22,6 +22,7 @@ import { describeTxError } from './errors.js';
 import { USER_PROXY_MISMATCH_MESSAGE } from '#lib/internals/governance/userProxy.js';
 import {
 	SAFE_CHECK_FAILED_MESSAGE,
+	SAFE_SILENT_VERSION_MESSAGE,
 	SAFE_UNSUPPORTED_MESSAGE
 } from '#lib/internals/web3/wallet/safeMessages.js';
 
@@ -55,6 +56,7 @@ export function describeFlowStartError(error: unknown): string {
 	if (
 		error instanceof FlowRefusal ||
 		error.message === SAFE_CHECK_FAILED_MESSAGE ||
+		error.message === SAFE_SILENT_VERSION_MESSAGE ||
 		error.message === SAFE_UNSUPPORTED_MESSAGE
 	) {
 		return error.message;

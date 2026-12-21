@@ -26,8 +26,12 @@ vi.mock('@wagmi/core', () => chainMock);
 const SAFE_ADDRESS = '0x1234567890123456789012345678901234567890' as const;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = '0x' + '1'.repeat(64);
-const { SAFE_CHECK_FAILED_MESSAGE, SAFE_SERVICE_REFUSED_MESSAGE, SAFE_UNSUPPORTED_MESSAGE } =
-	await import('#lib/internals/web3/wallet/safeMessages.js');
+const {
+	SAFE_CHECK_FAILED_MESSAGE,
+	SAFE_SERVICE_REFUSED_MESSAGE,
+	SAFE_SILENT_VERSION_MESSAGE,
+	SAFE_UNSUPPORTED_MESSAGE
+} = await import('#lib/internals/web3/wallet/safeMessages.js');
 
 function jsonResponse(body: unknown, status = 200): Response {
 	return {
@@ -41,7 +45,8 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 const safeAbi = parseAbi([
 	'function getThreshold() view returns (uint256)',
-	'function getOwners() view returns (address[])'
+	'function getOwners() view returns (address[])',
+	'function VERSION() view returns (string)'
 ]);
 const OWNER_A = '0x000000000000000000000000000000000000000a';
 const OWNER_B = '0x000000000000000000000000000000000000000b';
@@ -58,18 +63,22 @@ const owners = (list: `0x${string}`[]): Answer => ({
 	success: true,
 	returnData: encodeFunctionResult({ abi: safeAbi, functionName: 'getOwners', result: list })
 });
+const version = (text: string): Answer => ({
+	success: true,
+	returnData: encodeFunctionResult({ abi: safeAbi, functionName: 'VERSION', result: text })
+});
 // A revert whose data would read as an answer: only the success flag tells
 // them apart
 const reverting = (answer: Answer): Answer => ({ ...answer, success: false });
 const empty: Answer = { success: true, returnData: '0x' };
 
-/** Multicall3's answer to an aggregate3 of getThreshold and getOwners */
-function aggregate3(first: Answer, second: Answer) {
+/** Multicall3's answer to an aggregate3 of getThreshold, getOwners and VERSION */
+function aggregate3(first: Answer, second: Answer, third = version('1.4.1')) {
 	return {
 		data: encodeFunctionResult({
 			abi: multicall3Abi,
 			functionName: 'aggregate3',
-			result: [first, second]
+			result: [first, second, third]
 		})
 	};
 }
@@ -114,7 +123,7 @@ describe('Safe support', () => {
 			expect(chainMock.call).not.toHaveBeenCalled();
 		});
 
-		it("asks the account's code for its threshold and owners through Multicall3", async () => {
+		it("asks the account's code for its threshold, owners and version through Multicall3", async () => {
 			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
 			chainMock.call.mockResolvedValue(aggregate3(threshold(2n), owners([OWNER_A, OWNER_B])));
 
@@ -128,11 +137,39 @@ describe('Safe support', () => {
 			const calls = args![0] as readonly { target: string; allowFailure: boolean; callData: Hex }[];
 			expect(calls.map((c) => [c.target, c.allowFailure])).toEqual([
 				[SAFE_ADDRESS, true],
+				[SAFE_ADDRESS, true],
 				[SAFE_ADDRESS, true]
 			]);
 			expect(
 				calls.map((c) => decodeFunctionData({ abi: safeAbi, data: c.callData }).functionName)
-			).toEqual(['getThreshold', 'getOwners']);
+			).toEqual(['getThreshold', 'getOwners', 'VERSION']);
+		});
+
+		// Before 1.1.0 a Safe emits nothing as it executes (its singletons' code
+		// holds the topic of ExecutionFailed alone; mainnet asked, 2026-12-21).
+		// Every step it carried out was said to have failed, and Retry said so again
+		it.each(['0.0.2', '0.1.0', '1.0.0'])(
+			'refuses a Safe of version %s, which never says that it executed',
+			async (old) => {
+				chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+				chainMock.call.mockResolvedValue(
+					aggregate3(threshold(1n), owners([OWNER_A]), version(old))
+				);
+				await expect(isSafeAccount()).rejects.toThrow(SAFE_SILENT_VERSION_MESSAGE);
+			}
+		);
+
+		it.each([
+			['the first that does, 1.1.0', version('1.1.0')],
+			['1.3.0', version('1.3.0')],
+			['a later one', version('1.10.0')],
+			// One that answers as a Safe does and has no version to be judged by
+			['none', reverting(version('1.0.0'))],
+			['nothing readable', empty]
+		])('takes a Safe whose version is %s', async (_which, said) => {
+			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.call.mockResolvedValue(aggregate3(threshold(1n), owners([OWNER_A]), said));
+			expect(await isSafeAccount()).toBe(true);
 		});
 
 		it.each([

@@ -10,7 +10,7 @@
 // we only read the fields we use.
 
 import { call, getTransaction } from '@wagmi/core';
-import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi } from 'viem';
+import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi, type Hex } from 'viem';
 import { isPlainAccount } from '#lib/web3state/index.js';
 import type { Address } from '#lib/types/index.js';
 import { isJsonObject } from '#lib/utils/fetchJson.js';
@@ -20,22 +20,42 @@ import { SAFE_API_URL } from '../env.js';
 import {
 	SAFE_CHECK_FAILED_MESSAGE,
 	SAFE_SERVICE_REFUSED_MESSAGE,
+	SAFE_SILENT_VERSION_MESSAGE,
 	SAFE_UNSUPPORTED_MESSAGE
 } from './safeMessages.js';
 
 const safeAbi = parseAbi([
 	'function getThreshold() view returns (uint256)',
-	'function getOwners() view returns (address[])'
+	'function getOwners() view returns (address[])',
+	'function VERSION() view returns (string)'
 ]);
 
 /**
- * Whether the code at `address` answers getThreshold and getOwners as a Safe
- * does. Both calls go through Multicall3, so the EVM decides whether they
+ * What `decode` reads of one call's answer, through Multicall3; null where the
+ * account did not answer as a Safe does: it reverted, or handed back something
+ * else (a fallback that returns nothing, for one)
+ */
+function answerOf<T>(
+	result: { success: boolean; returnData: Hex } | undefined,
+	decode: (data: Hex) => T
+): T | null {
+	if (!result?.success) return null;
+	try {
+		return decode(result.returnData);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * The Safe at `address`, told by its code answering getThreshold and getOwners
+ * as a Safe does, with its version where it says one; null for any other
+ * account. The calls go through Multicall3, so the EVM decides whether they
  * fail: a node error rejects instead of reading as "not a Safe" (viem
  * reports an internal RPC error as a revert).
  */
-async function readIsSafe(address: Address): Promise<boolean> {
-	if (await isPlainAccount(wagmiConfig, { address })) return false;
+async function readSafe(address: Address): Promise<{ version: string | null } | null> {
+	if (await isPlainAccount(wagmiConfig, { address })) return null;
 
 	const multicall3 = chain.contracts?.multicall3?.address;
 	if (!multicall3) throw new Error('No Multicall3 address for this chain');
@@ -45,62 +65,58 @@ async function readIsSafe(address: Address): Promise<boolean> {
 			abi: multicall3Abi,
 			functionName: 'aggregate3',
 			args: [
-				[
-					{
-						target: address,
-						allowFailure: true,
-						callData: encodeFunctionData({ abi: safeAbi, functionName: 'getThreshold' })
-					},
-					{
-						target: address,
-						allowFailure: true,
-						callData: encodeFunctionData({ abi: safeAbi, functionName: 'getOwners' })
-					}
-				]
+				(['getThreshold', 'getOwners', 'VERSION'] as const).map((functionName) => ({
+					target: address,
+					allowFailure: true,
+					callData: encodeFunctionData({ abi: safeAbi, functionName })
+				}))
 			]
 		})
 	});
-	const [threshold, owners] = decodeFunctionResult({
+	const results = decodeFunctionResult({
 		abi: multicall3Abi,
 		functionName: 'aggregate3',
 		data: data ?? '0x'
 	});
-	if (!threshold?.success || !owners?.success) return false;
-	try {
-		const required = decodeFunctionResult({
-			abi: safeAbi,
-			functionName: 'getThreshold',
-			data: threshold.returnData
-		});
-		const signers = decodeFunctionResult({
-			abi: safeAbi,
-			functionName: 'getOwners',
-			data: owners.returnData
-		});
-		return required >= 1n && BigInt(signers.length) >= required;
-	} catch {
-		// It answered, but not with what a Safe returns (a fallback that
-		// returns nothing, for one)
-		return false;
-	}
+	const threshold = answerOf(results[0], (data) =>
+		decodeFunctionResult({ abi: safeAbi, functionName: 'getThreshold', data })
+	);
+	const owners = answerOf(results[1], (data) =>
+		decodeFunctionResult({ abi: safeAbi, functionName: 'getOwners', data })
+	);
+	if (!threshold || !owners || BigInt(owners.length) < threshold) return null;
+	return {
+		version: answerOf(results[2], (data) =>
+			decodeFunctionResult({ abi: safeAbi, functionName: 'VERSION', data })
+		)
+	};
 }
+
+// The versions that emit nothing as they execute a transaction, only
+// ExecutionFailed where the call inside it failed (0.0.2, 0.1.0 and 1.0.0:
+// their singletons' code on mainnet, 2026-12-21). What the app takes for an
+// execution (`safeExecution.ts`) came with 1.1.0
+const SILENT_VERSION = /^(0|1\.0)\./;
 
 /**
  * Whether transactions from `address` go through a Safe, read from the chain.
  * Throws rather than guess when the chain can't be read: a Safe taken for an
  * ordinary wallet has its proposal hash waited on as a transaction, and Retry
- * proposes the transaction again. Also throws for a Safe when no Safe
- * Transaction Service is set up, since nothing could follow its proposals.
+ * proposes the transaction again. Also throws for a Safe whose proposals
+ * nothing could follow to their execution: any, when no Safe Transaction
+ * Service is set up, and one of a version that never says it executed.
  */
 export async function isSafeAccount(address: Address): Promise<boolean> {
-	let safe: boolean;
+	let safe: Awaited<ReturnType<typeof readSafe>>;
 	try {
-		safe = await readIsSafe(address);
+		safe = await readSafe(address);
 	} catch (error) {
 		throw new Error(SAFE_CHECK_FAILED_MESSAGE, { cause: error });
 	}
-	if (safe && !SAFE_API_URL) throw new Error(SAFE_UNSUPPORTED_MESSAGE);
-	return safe;
+	if (!safe) return false;
+	if (!SAFE_API_URL) throw new Error(SAFE_UNSUPPORTED_MESSAGE);
+	if (SILENT_VERSION.test(safe.version ?? '')) throw new Error(SAFE_SILENT_VERSION_MESSAGE);
+	return true;
 }
 
 // How often the Safe Transaction Service is asked whether a proposal has been
