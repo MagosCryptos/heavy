@@ -199,8 +199,29 @@ describe('urgent redemption math', () => {
 			expect(output.bonus > 0n).toBe(true);
 		});
 
+		// urgentRedemption goes down the list it is given and stops where the BOLD runs out
+		it('counts the troves the amount draws on, not the ones it never reaches', () => {
+			const selected = [
+				trove(1n, 1000n * ONE, 0n), // no collateral left: nothing to draw on
+				trove(2n, 1000n * ONE, ONE),
+				trove(3n, 5000n * ONE, ONE), // absorbs ~1960
+				trove(4n, 1000n * ONE, ONE)
+			];
+			const troves = (bold: bigint) =>
+				calculateRedemptionOutput(selected, bold, PRICE).trovesDrawnOn;
+
+			expect(troves(1000n * ONE)).toBe(1);
+			expect(troves(1000n * ONE + 1n)).toBe(2);
+			expect(troves(2961n * ONE)).toBe(3);
+		});
+
 		it('returns zeros for an empty selection or zero price', () => {
-			const zeroOutput = { collateral: 0n, collateralWithoutBonus: 0n, bonus: 0n };
+			const zeroOutput = {
+				collateral: 0n,
+				collateralWithoutBonus: 0n,
+				bonus: 0n,
+				trovesDrawnOn: 0
+			};
 			expect(calculateRedemptionOutput([], 1000n * ONE, PRICE)).toEqual(zeroOutput);
 			expect(calculateRedemptionOutput([trove(1n, 1000n * ONE, ONE)], 1000n * ONE, 0n)).toEqual(
 				zeroOutput

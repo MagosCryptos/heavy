@@ -1205,35 +1205,38 @@ export function selectTrovesById(
 /**
  * Preview the collateral received for redeeming boldAmount against the
  * selected troves: per-trove, capped at the trove's debt and collateral,
- * with the 2% bonus baked into the exchange rate.
+ * with the 2% bonus baked into the exchange rate. `trovesDrawnOn` counts the
+ * ones the amount reaches: the contract goes down the list it is given and
+ * stops where the BOLD runs out.
  */
 export function calculateRedemptionOutput(
 	selectedTroves: TroveWithICR[],
 	boldAmount: bigint,
 	price: bigint
-): { collateral: bigint; collateralWithoutBonus: bigint; bonus: bigint } {
+): { collateral: bigint; collateralWithoutBonus: bigint; bonus: bigint; trovesDrawnOn: number } {
 	if (price === 0n || selectedTroves.length === 0) {
-		return { collateral: 0n, collateralWithoutBonus: 0n, bonus: 0n };
+		return { collateral: 0n, collateralWithoutBonus: 0n, bonus: 0n, trovesDrawnOn: 0 };
 	}
 
 	let totalCollateral = 0n;
 	let remainingBold = boldAmount;
+	let trovesDrawnOn = 0;
 
 	for (const trove of selectedTroves) {
 		if (remainingBold <= 0n) break;
 
-		const boldFromTrove = trove.debt < remainingBold ? trove.debt : remainingBold;
-		const collFromTrove = (boldFromTrove * URGENT_REDEMPTION_BONUS_MULTIPLIER) / price;
-
-		if (collFromTrove < trove.coll) {
-			totalCollateral += collFromTrove;
-			remainingBold -= boldFromTrove;
-		} else {
+		let boldFromTrove = trove.debt < remainingBold ? trove.debt : remainingBold;
+		let collFromTrove = (boldFromTrove * URGENT_REDEMPTION_BONUS_MULTIPLIER) / price;
+		if (collFromTrove >= trove.coll) {
 			// Collateral-limited trove: take all of it, absorbing only the
 			// BOLD its collateral is worth net of the bonus
-			totalCollateral += trove.coll;
-			remainingBold -= (trove.coll * price) / URGENT_REDEMPTION_BONUS_MULTIPLIER;
+			collFromTrove = trove.coll;
+			boldFromTrove = (trove.coll * price) / URGENT_REDEMPTION_BONUS_MULTIPLIER;
 		}
+
+		totalCollateral += collFromTrove;
+		remainingBold -= boldFromTrove;
+		if (boldFromTrove > 0n) trovesDrawnOn += 1;
 	}
 
 	const collateralWithoutBonus = ((boldAmount - remainingBold) * ONE) / price;
@@ -1241,7 +1244,8 @@ export function calculateRedemptionOutput(
 	return {
 		collateral: totalCollateral,
 		collateralWithoutBonus,
-		bonus: totalCollateral - collateralWithoutBonus
+		bonus: totalCollateral - collateralWithoutBonus,
+		trovesDrawnOn
 	};
 }
 

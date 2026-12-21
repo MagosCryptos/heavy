@@ -54,6 +54,12 @@ export class RedeemForm {
 		wallet.isConnected && this.plan !== null && canSubmitRedemption(this.plan, this.input.balance)
 	);
 
+	/**
+	 * How far what is received may fall under the simulation, in percent, and the
+	 * fee rise over it, in percentage points: past either the transaction reverts
+	 */
+	readonly tolerancePercent = Number(REDEMPTION_SLIPPAGE_TOLERANCE) / 1e16;
+
 	/** After a redemption was confirmed: the amount is spent */
 	reset() {
 		this.input.reset();

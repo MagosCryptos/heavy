@@ -9,10 +9,10 @@
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { RedeemForm } from '#lib/state/redeem/redeemForm.svelte.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';
-	import { formatEther } from 'viem';
-	import { toFloat } from '#lib/utils/decimal.js';
 
 	const flowContext = getFlowContext();
+
+	const WAD = 10n ** 18n;
 
 	// Names of the tokens a redemption pays out, per collateral symbol. The
 	// ETH branch's collateral token is WETH, and redemptions transfer that
@@ -27,29 +27,23 @@
 	const submit = new Web3FlowSubmit();
 	let showAdvanced = $state(false);
 
-	const redeemValue = $derived(toFloat(form.input.amount));
-
 	const simulation = $derived(form.simulation);
 	const plan = $derived(form.plan);
 
-	const feeBold = $derived(plan ? Number(formatEther(plan.feeBold)) : 0);
 	const isTruncated = $derived(plan?.isTruncated ?? false);
 	const nothingRedeemable = $derived(plan?.nothingRedeemable ?? false);
-	const truncatedBoldDisplay = $derived(
-		simulation ? Number(formatEther(simulation.truncatedBold)) : 0
-	);
 
 	const collateralReceived = $derived(
 		simulation === null
 			? []
 			: BRANCHES.map((branch, i) => {
-					const amount = Number(formatEther(simulation!.collRedeemed[i] ?? 0n));
-					const price = prices.getPrice(branch.symbol);
+					const amount = simulation!.collRedeemed[i] ?? 0n;
+					const price = prices.getRawPrice(branch.symbol);
 					return {
 						symbol: PAYOUT_SYMBOLS[branch.symbol] ?? branch.symbol,
 						amount,
 						// No dollar figure without a price, rather than $0.00
-						value: amount === 0 ? 0 : price === undefined ? null : amount * price
+						value: amount === 0n ? 0n : price === undefined ? null : (amount * price) / WAD
 					};
 				})
 	);
@@ -57,12 +51,11 @@
 	const totalReceivedValue = $derived(
 		collateralReceived.some((coll) => coll.value === null)
 			? null
-			: collateralReceived.reduce((sum, coll) => sum + (coll.value ?? 0), 0)
+			: collateralReceived.reduce((sum, coll) => sum + (coll.value ?? 0n), 0n)
 	);
 
-	// Large redemption warning threshold (100,000 BOLD)
-	const LARGE_REDEMPTION_THRESHOLD = 100000;
-	const isLargeRedemption = $derived(redeemValue >= LARGE_REDEMPTION_THRESHOLD);
+	const LARGE_REDEMPTION = 100_000n * WAD;
+	const isLargeRedemption = $derived(form.input.amount >= LARGE_REDEMPTION);
 
 	async function handleRedeem() {
 		const account = wallet.address;
@@ -120,9 +113,9 @@
 		{:else if isTruncated}
 			<Alert variant="info" title="Redemption Will Be Capped">
 				Your redemption will be capped at
-				<Amount value={truncatedBoldDisplay} decimals={2} /> BOLD — the most that can be redeemed right
-				now. Raising the max iterations in advanced settings may increase this; any remainder can be redeemed
-				in a follow-up transaction.
+				<Amount value={simulation?.truncatedBold} decimals={2} rounding="down" /> BOLD — the most that
+				can be redeemed right now. Raising the max iterations in advanced settings may increase this;
+				any remainder can be redeemed in a follow-up transaction.
 			</Alert>
 		{/if}
 
@@ -169,7 +162,7 @@
 			{/if}
 		</div>
 
-		{#if redeemValue > 0}
+		{#if form.input.amount > 0n}
 			<div class="summary">
 				<h3 class="summary-title">Redemption Summary</h3>
 
@@ -187,9 +180,11 @@
 									<span class="collateral-symbol">{coll.symbol}</span>
 								</div>
 								<div class="collateral-amounts">
-									<span class="collateral-amount"><Amount value={coll.amount} decimals={6} /></span>
+									<span class="collateral-amount">
+										<Amount value={coll.amount} decimals={6} rounding="down" />
+									</span>
 									<span class="collateral-value">
-										{coll.value === null ? '—' : `$${coll.value.toFixed(2)}`}
+										<Amount value={coll.value} prefix="$" decimals={2} />
 									</span>
 								</div>
 							</div>
@@ -205,19 +200,22 @@
 						<span class="summary-label">
 							Redemption Fee ({form.feePercent === null ? '—' : form.feePercent.toFixed(2)}%)
 						</span>
-						<span class="summary-value">-<Amount value={feeBold} decimals={2} /> BOLD</span>
+						<span class="summary-value">-<Amount value={plan?.feeBold} decimals={2} /> BOLD</span>
 					</div>
 
 					<div class="summary-row total">
 						<span class="summary-label">Value Received</span>
 						<span class="summary-value">
-							{#if totalReceivedValue === null}
-								—
-							{:else}
-								$<Amount value={totalReceivedValue} decimals={2} />
-							{/if}
+							<Amount value={totalReceivedValue} prefix="$" decimals={2} />
 						</span>
 					</div>
+
+					<span class="breakdown-note">
+						By the time it lands you may receive up to {form.tolerancePercent}% less, or pay a fee
+						up to
+						{form.tolerancePercent} percentage points higher. If either would move further, the redemption
+						fails and costs only gas.
+					</span>
 				{/if}
 			</div>
 		{/if}

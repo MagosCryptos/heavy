@@ -16,7 +16,7 @@ const WAD = 10n ** 18n;
 let cleanup: (() => void) | null = null;
 let mockSimulate: ReturnType<typeof vi.fn>;
 let mockStartFlow: ReturnType<typeof vi.fn>;
-let getPrice: ReturnType<typeof vi.fn>;
+let getRawPrice: ReturnType<typeof vi.fn>;
 // Whether the wallet is connected, and how its BOLD balance reads
 let connected: boolean;
 // What the wallet holds of BOLD; null while it is not read yet
@@ -59,7 +59,7 @@ describe('redeem page', () => {
 		connected = true;
 		boldBalance = 1000n * WAD;
 		mockStartFlow = vi.fn().mockResolvedValue(true);
-		getPrice = vi.fn(() => 2000);
+		getRawPrice = vi.fn(() => 2000n * WAD);
 		mockSimulate = vi.fn().mockResolvedValue({
 			truncatedBold: 0n,
 			feePct: 5n * 10n ** 15n,
@@ -81,7 +81,7 @@ describe('redeem page', () => {
 							return boldBalance;
 						}
 					},
-					prices: { getPrice },
+					prices: { getRawPrice },
 					shutdown: { branchesInShutdown: [], branchNamesInShutdown: '' }
 				}) satisfies StateMock
 		);
@@ -193,7 +193,9 @@ describe('redeem page', () => {
 	it(
 		"shows no dollar figure for a coin whose price isn't known, nor for the total",
 		async () => {
-			getPrice.mockImplementation((symbol: string) => (symbol === 'WSTETH' ? undefined : 2000));
+			getRawPrice.mockImplementation((symbol: string) =>
+				symbol === 'WSTETH' ? undefined : 2000n * WAD
+			);
 			mockSimulate.mockResolvedValue({
 				truncatedBold: 100n * WAD,
 				feePct: 5n * 10n ** 15n,
@@ -208,12 +210,78 @@ describe('redeem page', () => {
 			const values = Object.fromEntries(
 				[...target.querySelectorAll('.collateral-item')].map((item) => [
 					item.querySelector('.collateral-symbol')?.textContent?.trim(),
-					item.querySelector('.collateral-value')?.textContent?.trim()
+					item.querySelector('.collateral-value')?.textContent?.replace(/\s+/g, ' ').trim()
 				])
 			);
-			expect(values).toEqual({ WETH: '$20.00', wstETH: '—', rETH: '$0.00' });
+			expect(values).toEqual({ WETH: '$ 20.00', wstETH: '—', rETH: '$ 0.00' });
 			const total = target.querySelector('.summary-row.total .summary-value');
 			expect(total?.textContent?.trim()).toBe('—');
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	it(
+		'says a redemption of 100,000 BOLD or more may be capped by the loans it goes through',
+		async () => {
+			const target = await mountPage();
+			setAmount(target, '99999.999999999999999999');
+			await vi.waitFor(() => expect(target.textContent).toContain('Redemption Summary'));
+			expect(target.textContent).not.toContain('Large Redemption');
+
+			setAmount(target, '100000');
+			await vi.waitFor(() => expect(target.textContent).toContain('Large Redemption'));
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// The transaction carries both limits, and one that trips read as a fault:
+	// the page said "You will receive" with six decimals and nothing of either
+	it(
+		'says how far what is received and the fee may move before the redemption fails',
+		async () => {
+			mockSimulate.mockResolvedValue({
+				truncatedBold: 100n * WAD,
+				feePct: 5n * 10n ** 15n,
+				collRedeemed: [WAD / 20n, 0n, 0n]
+			});
+			const target = await mountPage();
+			const page = () => target.textContent!.replace(/\s+/g, ' ');
+			expect(page()).not.toContain('costs only gas');
+			setAmount(target, '100');
+
+			await vi.waitFor(() => expect(page()).toContain('You will receive'), { timeout: 3000 });
+			expect(page()).toContain(
+				'By the time it lands you may receive up to 0.1% less, or pay a fee up to 0.1 percentage points higher. If either would move further, the redemption fails and costs only gas.'
+			);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
+	// They were floats: no digits past the shown ones, and the cap rounded up to
+	// more than the redemption takes
+	it(
+		'shows its figures exactly, every digit on hover, and the cap rounded down',
+		async () => {
+			getRawPrice.mockReturnValue(2345n * WAD);
+			mockSimulate.mockResolvedValue({
+				truncatedBold: 612_345_678_900_000_000_001n,
+				feePct: 7n * 10n ** 15n,
+				collRedeemed: [261_130_352_409_381_663n, 0n, 0n]
+			});
+			const target = await mountPage();
+			setAmount(target, '800');
+			await vi.waitFor(() => expect(target.textContent).toContain('Redemption Will Be Capped'), {
+				timeout: 3000
+			});
+
+			const figure = (within: string) => {
+				const amount = target.querySelector(`${within} .amount`);
+				return [amount?.textContent?.replace(/\s+/g, ''), amount?.getAttribute('title')];
+			};
+			expect(figure('.alert')).toEqual(['612.34', '612.345678900000000001']);
+			expect(figure('.collateral-amount')).toEqual(['0.261130', '0.261130352409381663']);
+			expect(figure('.summary-row:not(.total) .summary-value')).toEqual(['4.29', '4.2864197523']);
+			expect(figure('.summary-row.total .summary-value')[0]).toBe('$612.35');
 		},
 		MOUNT_TEST_TIMEOUT
 	);

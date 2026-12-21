@@ -10,7 +10,6 @@
 	import { Web3FlowSubmit } from '#lib/web3state/index.js';
 	import { UrgentRedemption } from '#lib/state/redeem/urgentRedemption.svelte.js';
 	import { isWethBranch } from '#lib/state/deployment/deployment.js';
-	import { formatEther } from 'viem';
 
 	const flowContext = getFlowContext();
 
@@ -55,16 +54,11 @@
 	const urgent = new UrgentRedemption(() => activeBranch);
 	const submit = new Web3FlowSubmit();
 
-	const usdPrice = $derived(Number(formatEther(urgent.price)));
 	// The branch then pays out at the protocol's fallback price for good, and
 	// nothing here says what the collateral trades at
 	const oracleFailed = $derived(activeBranch !== null && prices.oracleFailed(activeBranch.symbol));
 
-	// --- Display values
-	const actualBoldDisplay = $derived(Number(formatEther(urgent.selection.actualBoldToRedeem)));
-	const collateralDisplay = $derived(Number(formatEther(urgent.output.collateral)));
-	const bonusDisplay = $derived(Number(formatEther(urgent.output.bonus)));
-	const minCollateralDisplay = $derived(Number(formatEther(urgent.minCollateral)));
+	const picked = $derived(urgent.selection.selectedTroves.length);
 
 	async function handleRedeem() {
 		const account = wallet.address;
@@ -141,12 +135,25 @@
 							are disabled until it loads.
 						</Alert>
 					{/if}
-				{:else if urgent.selection.isAmountCapped && urgent.input.amount > 0n && urgent.troves.length > 0}
-					<Alert variant="info" title="Amount Capped">
-						Only <Amount value={actualBoldDisplay} decimals={2} /> BOLD can be redeemed against the
-						{urgent.troves.length} redeemable troves of this branch. The remainder can be redeemed in
-						a follow-up transaction.
-					</Alert>
+				{:else if urgent.selection.isAmountCapped && urgent.troves.length > 0}
+					{#if picked === 0}
+						<Alert variant="info" title="No Troves Picked">
+							Pick the troves to redeem against below, or untick “Select troves manually” to have
+							the best ones taken.
+						</Alert>
+					{:else}
+						<Alert variant="info" title="Amount Capped">
+							{#if picked < urgent.troves.length}
+								The {picked === 1 ? 'trove you picked takes' : `${picked} troves you picked take`} only
+								<Amount value={urgent.selection.actualBoldToRedeem} decimals={2} rounding="down" /> BOLD.
+								Pick more to redeem more.
+							{:else}
+								This branch has only
+								<Amount value={urgent.selection.actualBoldToRedeem} decimals={2} rounding="down" /> BOLD
+								left to redeem. The rest of the amount stays in your wallet.
+							{/if}
+						</Alert>
+					{/if}
 				{/if}
 
 				{#if urgent.input.amount > 0n && urgent.selection.selectedTroves.length > 0 && urgent.price > 0n}
@@ -156,17 +163,23 @@
 						<div class="summary-row">
 							<span class="summary-label">BOLD redeemed</span>
 							<span class="summary-value">
-								<Amount value={actualBoldDisplay} decimals={2} /> BOLD
+								<Amount value={urgent.selection.actualBoldToRedeem} decimals={2} /> BOLD
 							</span>
 						</div>
 
 						<div class="summary-row">
 							<span class="summary-label">You will receive</span>
 							<span class="summary-value">
-								<Amount value={collateralDisplay} decimals={6} />
+								<Amount value={urgent.output.collateral} decimals={6} rounding="down" />
 								{payoutSymbol}
 								{#if activeBranch && !oracleFailed}
-									<span class="summary-usd">${(collateralDisplay * usdPrice).toFixed(2)}</span>
+									<span class="summary-usd">
+										<Amount
+											value={(urgent.output.collateral * urgent.price) / 10n ** 18n}
+											prefix="$"
+											decimals={2}
+										/>
+									</span>
 									<StalePriceNote symbol={activeBranch.symbol} />
 								{/if}
 							</span>
@@ -177,7 +190,7 @@
 								{oracleFailed ? 'Included 2% over the fallback price' : 'Included 2% bonus'}
 							</span>
 							<span class="summary-value">
-								<Amount value={bonusDisplay} decimals={6} />
+								<Amount value={urgent.output.bonus} decimals={6} rounding="down" />
 								{payoutSymbol}
 							</span>
 						</div>
@@ -187,14 +200,17 @@
 								Minimum received ({urgent.slippage.percent}% slippage)
 							</span>
 							<span class="summary-value">
-								<Amount value={minCollateralDisplay} decimals={6} />
+								<Amount value={urgent.minCollateral} decimals={6} rounding="down" />
 								{payoutSymbol}
 							</span>
 						</div>
 
 						<div class="summary-row">
 							<span class="summary-label">Troves redeemed against</span>
-							<span class="summary-value">{urgent.selection.selectedTroves.length}</span>
+							<span class="summary-value">
+								{urgent.output.trovesDrawnOn}
+								{#if urgent.output.trovesDrawnOn < picked}of the {picked} picked{/if}
+							</span>
 						</div>
 
 						{#if payoutSymbol === 'WETH'}

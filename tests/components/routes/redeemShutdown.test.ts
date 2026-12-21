@@ -180,7 +180,9 @@ describe('shutdown redemption page', () => {
 
 			await vi.waitFor(() => expect(target.textContent).toContain('Redemption Summary'));
 			// 0.765 wstETH at $2000
-			expect(target.querySelector('.summary-usd')?.textContent?.trim()).toBe('$1530.00');
+			expect(target.querySelector('.summary-usd')?.textContent?.replace(/\s+/g, '')).toBe(
+				'$1,530.00'
+			);
 			expect(target.textContent).toContain('Included 2% bonus');
 			expect(target.textContent).not.toContain('oracle has failed');
 			expect(target.textContent).not.toContain('last recorded');
@@ -226,7 +228,9 @@ describe('shutdown redemption page', () => {
 			await vi.waitFor(() =>
 				expect(target.querySelector('.stale-price')?.textContent?.trim()).toBe('last recorded')
 			);
-			expect(target.querySelector('.summary-usd')?.textContent?.trim()).toBe('$1530.00');
+			expect(target.querySelector('.summary-usd')?.textContent?.replace(/\s+/g, '')).toBe(
+				'$1,530.00'
+			);
 			expect(target.textContent).not.toContain('oracle has failed');
 		},
 		MOUNT_TEST_TIMEOUT
@@ -249,20 +253,88 @@ describe('shutdown redemption page', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
-	// The list is the whole branch now, not the first 200 of it
-	it(
-		'says how many troves it could use when the amount is more than they hold',
-		async () => {
-			const target = await mountPage();
-			setAmount(target, '5000');
+	// It said "against the 2 redeemable troves of this branch" and promised a
+	// follow-up, whatever was ticked and though nothing was left to follow up on
+	describe('an amount that is more than the troves take', () => {
+		const page = (target: HTMLElement) => target.textContent!.replace(/\s+/g, ' ');
+		const summaryRow = (target: HTMLElement, label: string) =>
+			[...target.querySelectorAll('.summary-row')]
+				.find((row) => row.textContent?.includes(label))
+				?.querySelector('.summary-value')
+				?.textContent?.replace(/\s+/g, ' ')
+				.trim();
+		const box = (target: HTMLElement, name: string) =>
+			target.querySelector<HTMLInputElement>(`input[aria-label="Select trove ${name}"]`)!;
 
-			await vi.waitFor(() => expect(target.textContent).toContain('Amount Capped'));
-			const text = target.textContent!.replace(/\s+/g, ' ');
-			expect(text).toContain('against the 2 redeemable troves of this branch');
-			expect(text).not.toContain('up to');
-		},
-		MOUNT_TEST_TIMEOUT
-	);
+		async function pickByHand(target: HTMLElement) {
+			[...target.querySelectorAll('label')]
+				.find((el) => el.textContent?.includes('Select troves manually'))!
+				.querySelector('input')!
+				.click();
+			await vi.waitFor(() => expect(box(target, '0x0000…aaaa')).not.toBeNull());
+		}
+
+		it(
+			'says that is all the branch has left when every trove is taken',
+			async () => {
+				const target = await mountPage();
+				setAmount(target, '5000');
+
+				await vi.waitFor(() => expect(target.textContent).toContain('Amount Capped'));
+				expect(page(target)).toContain(
+					'This branch has only 4,000.00 BOLD left to redeem. The rest of the amount stays in your wallet.'
+				);
+				expect(page(target)).not.toContain('follow-up');
+				expect(summaryRow(target, 'Troves redeemed against')).toBe('2');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'counts the troves picked by hand, and says to pick more or to pick at all',
+			async () => {
+				const target = await mountPage();
+				await pickByHand(target);
+				setAmount(target, '5000');
+
+				await vi.waitFor(() => expect(page(target)).toContain('No Troves Picked'));
+				expect(page(target)).not.toContain('Amount Capped');
+				expect(redeemButton(target).disabled).toBe(true);
+
+				box(target, '0x0000…bbbb').click();
+				await vi.waitFor(() =>
+					expect(page(target)).toContain(
+						'The trove you picked takes only 3,000.00 BOLD. Pick more to redeem more.'
+					)
+				);
+				expect(redeemButton(target).disabled).toBe(false);
+
+				// Every trove of the branch: there are no more to pick
+				box(target, '0x0000…aaaa').click();
+				await vi.waitFor(() =>
+					expect(page(target)).toContain('This branch has only 4,000.00 BOLD left to redeem.')
+				);
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+
+		it(
+			'counts the troves the amount draws on, of the ones picked',
+			async () => {
+				const target = await mountPage();
+				await pickByHand(target);
+				setAmount(target, '900');
+				box(target, '0x0000…aaaa').click();
+				box(target, '0x0000…bbbb').click();
+
+				await vi.waitFor(() =>
+					expect(summaryRow(target, 'Troves redeemed against')).toBe('1 of the 2 picked')
+				);
+				expect(page(target)).not.toContain('Amount Capped');
+			},
+			MOUNT_TEST_TIMEOUT
+		);
+	});
 
 	it(
 		'uses the slippage typed, and the 0.1% minimum when the field is cleared',
