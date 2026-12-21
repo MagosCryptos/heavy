@@ -25,7 +25,8 @@ import {
 	readInitiativeVoteTotals
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
-import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
+import { readBlockTime } from '#lib/internals/web3/index.js';
+import { invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
 
 // Initiatives the user has ever allocated to (lowercased): these stay
@@ -130,6 +131,14 @@ class Governance {
 		},
 		of: () => []
 	});
+	// Governance tells the epoch's period, and what a stake's votes come to, by
+	// the block's time. The device's clock closed the upvotes early where it ran
+	// ahead, and where it ran behind left them open for a vote that reverts
+	#blockTime = new Web3Value({
+		label: "read the chain's time",
+		read: readBlockTime,
+		of: () => []
+	});
 	// All staked LQTY and its offset, allocated or not, from the subgraph's
 	// governanceVotingPower "total". A share of voting power is a share of
 	// this, as upstream has it.
@@ -206,16 +215,20 @@ class Governance {
 		return this.#user.error;
 	}
 
-	// A shared reactive clock so time-linear voting power (lqty * t - offset)
-	// ticks between reads, and so the share ratio below divides two values
-	// measured at the SAME instant, not at two readings of Date.now().
-	// Advanced by startClock(); wired from the root layout.
-	nowSec = $state(Math.floor(Date.now() / 1000));
+	/**
+	 * The chain's time, in Unix seconds, read once a block; null before the
+	 * first read. The epoch's countdown, its period and a share of the voting
+	 * power (which grows with time: lqty * t - offset) all go by it, so the two
+	 * sides of a share are taken at the same instant.
+	 */
+	get blockTime(): bigint | null {
+		return this.#blockTime.current;
+	}
 
-	/** Voting or cutoff, by the live clock */
+	/** Voting or cutoff, by the chain's time; null until that and the epoch are read */
 	get period(): GovernancePeriod | null {
-		const state = this.governanceState;
-		return state ? governancePeriodAt(state.epochStart, this.nowSec) : null;
+		const { governanceState: state, blockTime } = this;
+		return state && blockTime !== null ? governancePeriodAt(state.epochStart, blockTime) : null;
 	}
 
 	/**
@@ -231,11 +244,11 @@ class Governance {
 
 	/**
 	 * The same share for any account's stake (the account page shows one that
-	 * isn't the connected wallet's), by the same clock
+	 * isn't the connected wallet's), at the same time
 	 */
 	votingPowerShareOf(state: GovernanceUserState): number | null {
-		if (!this.totalStake) return null;
-		return votingPowerShare(state, this.totalStake, BigInt(this.nowSec));
+		const { totalStake, blockTime } = this;
+		return totalStake && blockTime !== null ? votingPowerShare(state, totalStake, blockTime) : null;
 	}
 
 	/**
@@ -250,18 +263,6 @@ class Governance {
 		const state = this.userState;
 		if (!state || amount === 0n || amount > state.stakedLQTY) return 'none';
 		return unstakeVoteEffectOf(state, this.initiativeStates, amount);
-	}
-
-	/**
-	 * Start the clock that advances `nowSec` once a block, as the chain's own
-	 * time moves, so voting power, the period and the epoch countdown follow
-	 * it. On the block clock's beat: paused on a hidden tab, where a clock
-	 * past the epoch's end would read the chain each block. Returns the stop.
-	 */
-	startClock(): () => void {
-		const tick = () => (this.nowSec = Math.floor(Date.now() / 1000));
-		tick();
-		return everyBlock(tick);
 	}
 
 	/** Read the governance state again, without waiting (its alert's Retry) */

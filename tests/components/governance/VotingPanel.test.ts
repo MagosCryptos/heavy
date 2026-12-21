@@ -68,8 +68,8 @@ describe('VotingPanel without a wallet', () => {
 				onContextChange: () => () => {}
 			},
 			governance: {
-				// The state object's clock, which the epoch timer counts down by
-				nowSec: Math.floor(Date.now() / 1000),
+				// The chain's time, which the epoch timer counts down by
+				blockTime: BigInt(Math.floor(Date.now() / 1000)),
 				get governanceState() {
 					return governanceState;
 				},
@@ -182,8 +182,8 @@ describe('VotingPanel with a stake', () => {
 				onContextChange: () => () => {}
 			},
 			governance: {
-				// The state object's clock, which the epoch timer counts down by
-				nowSec: Math.floor(Date.now() / 1000),
+				// The chain's time, which the epoch timer counts down by
+				blockTime: BigInt(Math.floor(Date.now() / 1000)),
 				governanceState: STATE,
 				statesError: null,
 				period: 'voting',
@@ -324,8 +324,8 @@ describe('VotingPanel allocations', () => {
 		vi.doMock('#lib/state/index.js', () => ({
 			wallet,
 			governance: {
-				// The state object's clock, which the epoch timer counts down by
-				nowSec: Math.floor(Date.now() / 1000),
+				// The chain's time, which the epoch timer counts down by
+				blockTime: BigInt(Math.floor(Date.now() / 1000)),
 				governanceState: STATE,
 				statesError: null,
 				get period() {

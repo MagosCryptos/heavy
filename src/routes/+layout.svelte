@@ -3,7 +3,7 @@
 	import { AppShell, FramedNotice } from '#lib/components/layout/index.js';
 	import { onMount } from 'svelte';
 	import { isFramed } from '#lib/utils/frame.js';
-	import { wallet, rpcHealth, chainHead, dataSources, governance } from '#lib/state/index.js';
+	import { wallet, rpcHealth, chainHead, dataSources } from '#lib/state/index.js';
 	import { configure } from '#lib/web3state/index.js';
 	import { WEB3STATE_TIMINGS } from '#lib/utils/timing.js';
 	import { FLOW_SETTINGS } from '#lib/state/transactions/flowSettings.js';
@@ -34,12 +34,10 @@
 		const stopChainHead = chainHead.start();
 		// A stored RPC for another chain or far behind is dropped, and the page reloads
 		dataSources.verifyStoredRpc();
-		const stopGovClock = governance.startClock(); // once a block, so voting power and the epoch countdown follow the chain
 
 		return () => {
 			stopRpcHealth();
 			stopChainHead();
-			stopGovClock();
 		};
 	});
 </script>

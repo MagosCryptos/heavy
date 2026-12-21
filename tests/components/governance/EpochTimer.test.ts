@@ -5,13 +5,15 @@ import EpochTimer from '../../../src/lib/components/governance/EpochTimer.svelte
 import { createReactiveState } from '../../mocks/reactiveState.svelte.js';
 
 /**
- * The epoch timer's period label. The period comes from the governance
- * state object's clock (governance-state.test.ts: it turns at day 6 with no refetch),
- * so a page left open across the cutoff says "Voting Cutoff".
+ * The epoch timer: its period label, and the countdown by the chain's time.
+ * Both come from the governance state object (governance-state.test.ts: the
+ * period turns at day 6), so a page left open across the cutoff says "Voting
+ * Cutoff".
  */
 
-const NOW = Math.floor(Date.now() / 1000);
-const EPOCH_START = BigInt(NOW) - 3600n;
+// The chain's time, years behind the clock of whatever runs the test
+const NOW = 1_700_000_000n;
+const EPOCH_START = NOW - 3600n;
 
 function mountTimer(period: GovernancePeriod | null) {
 	const target = document.createElement('div');
@@ -20,7 +22,7 @@ function mountTimer(period: GovernancePeriod | null) {
 		target,
 		props: {
 			period,
-			nowSec: NOW,
+			blockTime: NOW,
 			governanceState: {
 				epoch: 5n,
 				epochStart: EPOCH_START,
@@ -47,8 +49,8 @@ describe('EpochTimer', () => {
 		unmount(component);
 	});
 
-	it('labels the cutoff, whatever the clock of the epoch says', () => {
-		// An hour into the epoch, as the clock sees it: only the period it is given decides
+	it('labels the cutoff, whatever the time of the epoch says', () => {
+		// An hour into the epoch by the time it is given: only the period decides
 		const { target, component } = mountTimer('cutoff');
 
 		expect(target.querySelector('.timer-label')?.textContent).toBe('Voting Cutoff');
@@ -57,13 +59,13 @@ describe('EpochTimer', () => {
 	});
 
 	// It kept a second clock of its own beside the state object's
-	describe('on the clock it is given', () => {
+	describe('by the time it is given', () => {
 		function mountAt(epochEnd: bigint) {
 			const target = document.createElement('div');
 			document.body.appendChild(target);
 			const props = createReactiveState({
 				period: 'voting' as GovernancePeriod | null,
-				nowSec: NOW,
+				blockTime: NOW as bigint | null,
 				governanceState: {
 					epoch: 5n,
 					epochStart: EPOCH_START,
@@ -74,8 +76,8 @@ describe('EpochTimer', () => {
 			});
 			const component = mount(EpochTimer, { target, props });
 			flushSync();
-			const at = (nowSec: number) => {
-				props.nowSec = nowSec;
+			const at = (blockTime: bigint | null) => {
+				props.blockTime = blockTime;
 				flushSync();
 			};
 			return { target, component, at };
@@ -83,12 +85,21 @@ describe('EpochTimer', () => {
 
 		// The clock moves once a block: the last hour counts in minutes
 		it('counts down as the clock moves, in whole minutes in the last hour', () => {
-			const { target, component, at } = mountAt(BigInt(NOW + 37 * 60 + 20));
+			const { target, component, at } = mountAt(NOW + 37n * 60n + 20n);
 			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('37m');
 
-			at(NOW + 37 * 60 - 30);
+			at(NOW + 37n * 60n - 30n);
 
 			expect(target.querySelector('.timer-value')?.textContent?.trim()).toBe('<1m');
+			unmount(component);
+		});
+
+		it('says it is loading until the time is known, not that a period is on', () => {
+			const { target, component, at } = mountAt(NOW + 3600n);
+			at(null);
+
+			expect(target.textContent).toContain('Loading governance state');
+			expect(target.textContent).not.toContain('Voting');
 			unmount(component);
 		});
 	});

@@ -894,13 +894,11 @@ export const EPOCH_DURATION = 604_800n;
 const EPOCH_VOTING_CUTOFF = 518_400n;
 
 /**
- * The epoch's period at `nowSec`: voting for its first 6 days, then the
- * cutoff, as Governance checks it (`secondsWithinEpoch() > EPOCH_VOTING_CUTOFF`).
- * It comes from the clock, not a fetch: a period read once kept a page left
- * open across day 6 in voting, with the cutoff guard off.
+ * The epoch's period at the chain's time: voting for its first 6 days, then
+ * the cutoff, as Governance checks it (`secondsWithinEpoch() > EPOCH_VOTING_CUTOFF`).
  */
-export function governancePeriodAt(epochStart: bigint, nowSec: number): GovernancePeriod {
-	return BigInt(nowSec) - epochStart > EPOCH_VOTING_CUTOFF ? 'cutoff' : 'voting';
+export function governancePeriodAt(epochStart: bigint, blockTime: bigint): GovernancePeriod {
+	return blockTime - epochStart > EPOCH_VOTING_CUTOFF ? 'cutoff' : 'voting';
 }
 
 /**
@@ -1303,11 +1301,11 @@ export function votingPower(
 export function votingPowerShare(
 	user: { stakedLQTY: bigint; stakedOffset: bigint },
 	total: { lqty: bigint; offset: bigint },
-	nowSec: bigint
+	blockTime: bigint
 ): number | null {
-	const all = votingPower(total.lqty, total.offset, nowSec);
+	const all = votingPower(total.lqty, total.offset, blockTime);
 	if (all <= 0n) return null;
-	const own = votingPower(user.stakedLQTY, user.stakedOffset, nowSec);
+	const own = votingPower(user.stakedLQTY, user.stakedOffset, blockTime);
 	return Number((own * SHARE_SCALE) / all) / Number(SHARE_SCALE);
 }
 

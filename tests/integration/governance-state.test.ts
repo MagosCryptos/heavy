@@ -16,6 +16,12 @@ vi.mock('@wagmi/core', () => ({
 	readContracts: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
+// The chain's time, which moves on with the clock but stands where a test puts
+// it: a month behind the clock of whatever runs the test, unless it says
+// otherwise, so nothing here can go by that clock
+let chainBehindBy = 30n * 86_400n;
+const chainTime = () => BigInt(Math.floor(Date.now() / 1000)) - chainBehindBy;
+
 // Mock web3 module
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
@@ -25,6 +31,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	readBoldBalance: vi.fn(),
 	readLqtyBalance: vi.fn(),
 	readCollateralBalance: vi.fn(),
+	readBlockTime: async () => chainTime(),
 	getProtocolContract: vi.fn(() => ({
 		abi: [],
 		address: '0xGovernanceContract'
@@ -157,6 +164,15 @@ async function showAll(governance: Governance) {
 	return true;
 }
 
+/** A page shows what goes by the chain's time from now on, and the chain says it is `time` */
+async function showAt(governance: Governance, time = chainTime()) {
+	chainBehindBy += chainTime() - time;
+	const { show } = await import('#lib/web3state/testing.svelte.js');
+	stops.push(show(() => governance.blockTime));
+	await settled();
+	expect(governance.blockTime).toBe(time);
+}
+
 /** A page shows a share of all staked LQTY from now on, as the account page does: that reads the total */
 async function showTotalStake(governance: Governance) {
 	const { show } = await import('#lib/web3state/testing.svelte.js');
@@ -229,6 +245,7 @@ describe('governance', () => {
 		vi.clearAllMocks();
 		mockKnownInitiativesUrl = '';
 		mockGovernanceUrl = '';
+		chainBehindBy = 30n * 86_400n;
 		vi.resetModules();
 
 		// Nothing on the chain but epoch 1, nothing in the subgraph, nothing in the API
@@ -505,7 +522,7 @@ describe('governance', () => {
 		it('fetches and parses governance state from contract', async () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 
-			const now = BigInt(Math.floor(Date.now() / 1000));
+			const now = chainTime();
 			const epochStart = now - 100000n; // 100k seconds into epoch
 
 			multicalls.epoch.mockResolvedValueOnce([
@@ -522,56 +539,31 @@ describe('governance', () => {
 			expect(governance.governanceState?.countedVoteLQTY).toBe(1000n * 10n ** 18n);
 			expect(governance.governanceState?.countedVoteOffset).toBe(500n * 10n ** 18n);
 			expect(governance.governanceState?.epochEnd).toBe(epochStart + 604800n);
+			// The epoch is known, and not yet what time it is on the chain
+			expect(governance.period).toBe(null);
+			await showAt(governance);
 			expect(governance.period).toBe('voting'); // 100000 < 518400 (cutoff)
 		});
 
-		// A hidden tab ticked once a second for nothing
-		it('stands still while the tab is hidden, and catches up when it shows again', async () => {
-			vi.useFakeTimers();
-			let hidden = false;
-			Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
-			try {
-				const { governance } = await import('#lib/state/governance/governance.svelte.js');
-				const stop = governance.startClock();
-				const started = governance.nowSec;
-
-				hidden = true;
-				vi.advanceTimersByTime(BLOCK_TIME_MS);
-				expect(governance.nowSec).toBe(started);
-
-				hidden = false;
-				document.dispatchEvent(new Event('visibilitychange'));
-				expect(governance.nowSec).toBe(started + BLOCK_TIME_MS / 1000);
-				stop();
-			} finally {
-				Reflect.deleteProperty(document, 'hidden');
-				vi.useRealTimers();
-			}
-		});
-
 		// The period was read once per fetch, so a page left open across day 6
-		// kept voting open and the cutoff guard off
-		it('turns to the cutoff when the clock crosses day 6, without a refetch', async () => {
+		// kept voting open and the cutoff guard off; then it went by the device's
+		// clock, a month ahead of the chain here
+		it('turns to the cutoff as the chain’s time crosses day 6', async () => {
 			vi.useFakeTimers();
 			try {
 				const { governance } = await import('#lib/state/governance/governance.svelte.js');
-				const now = Math.floor(Date.now() / 1000);
 				// 10 s before the cutoff
-				const epochStart = BigInt(now) - 518400n + 10n;
-				multicalls.epoch.mockResolvedValueOnce(stateResults(5n, epochStart));
-				governance.refreshState();
-				await settled();
-				const stop = governance.startClock();
+				multicalls.epoch.mockResolvedValue(stateResults(5n, chainTime() - 518_400n + 10n));
+				await showAll(governance);
+				await showAt(governance);
 				expect(governance.period).toBe('voting');
 
 				// Once a block, as the chain's time moves
-				vi.advanceTimersByTime(BLOCK_TIME_MS - 1);
+				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
 				expect(governance.period).toBe('voting');
-				vi.advanceTimersByTime(1);
+				await vi.advanceTimersByTimeAsync(1);
 
 				expect(governance.period).toBe('cutoff');
-				expect(mockReadContracts).toHaveBeenCalledTimes(1);
-				stop();
 			} finally {
 				vi.useRealTimers();
 			}
@@ -594,18 +586,15 @@ describe('governance', () => {
 		// saw a new epoch, and the panel then told the state object to read the rest
 		describe('a new epoch', () => {
 			const WEEK = 604_800n;
-			const nowSec = () => BigInt(Math.floor(Date.now() / 1000));
-
 			beforeEach(() => vi.useFakeTimers());
 			afterEach(() => vi.useRealTimers());
 
 			/** The epoch ends in 6 s, and a page shows the state and the initiatives' states */
 			async function shownNearTheEnd() {
 				const { governance } = await import('#lib/state/governance/governance.svelte.js');
-				const start = nowSec() - WEEK + 6n;
+				const start = chainTime() - WEEK + 6n;
 				multicalls.epoch.mockResolvedValue(stateResults(5n, start));
 				await listInitiatives(governance, [{ address: INITIATIVE_1 }]);
-				stops.push(governance.startClock());
 				expect(governance.governanceState?.epoch).toBe(5n);
 				mockReadContracts.mockClear();
 				return { governance, start };
@@ -621,12 +610,10 @@ describe('governance', () => {
 				return told;
 			}
 
-			it('reads the state once a block while a page shows it, whatever the clock says', async () => {
-				const { governance } = await shownNearTheEnd();
-				stops.splice(-1)[0]!();
+			it('reads the state once a block while a page shows it', async () => {
+				await shownNearTheEnd();
 
 				await vi.advanceTimersByTimeAsync(3 * BLOCK_TIME_MS);
-				expect(governance.nowSec).toBeLessThan(Number(governance.governanceState!.epochEnd));
 				expect(epochReads()).toBe(3);
 				// And the initiatives' states with it: others' votes move them
 				expect(multicallsAsked().filter((name) => name === 'getInitiativeState')).toHaveLength(3);
@@ -672,7 +659,7 @@ describe('governance', () => {
 				const { governance } = await shownNearTheEnd();
 				const told = await toldToReadAgain();
 
-				// The clock is past the end, and the chain is not yet
+				// The epoch's time is up, and no block has begun the next
 				await vi.advanceTimersByTimeAsync(2 * BLOCK_TIME_MS);
 
 				expect(epochReads()).toBe(2);
@@ -1208,8 +1195,8 @@ describe('governance', () => {
 		// Voting power is lqty * t - offset; with offset = lqty * t0 it is
 		// lqty * (t - t0). At NOW, 4,000 LQTY staked 1,000 s ago in all, of which
 		// 3,000 has voted, and this user's 100 staked 1,000 s ago.
-		const NOW = 1_800_000_000;
-		const age = (lqty: bigint) => lqty * BigInt(NOW - 1000);
+		const NOW = 1_800_000_000n;
+		const age = (lqty: bigint) => lqty * (NOW - 1000n);
 		const LQTY = 10n ** 18n;
 		const userState: [bigint, bigint, bigint, bigint] = [100n * LQTY, age(100n * LQTY), 0n, 0n];
 
@@ -1229,7 +1216,8 @@ describe('governance', () => {
 			await showTotalStake(governance);
 			await settled();
 			await loadStake(governance, userState);
-			governance.nowSec = NOW;
+			expect(governance.userVotingPowerShare).toBeNull();
+			await showAt(governance, NOW);
 
 			expect(governance.userVotingPowerShare).toBe(0.025);
 		});
@@ -1251,7 +1239,7 @@ describe('governance', () => {
 			await loadStake(governance, userState);
 			const handed = governance.userState!;
 			await connect(undefined); // the connected wallet has no stake of its own here
-			governance.nowSec = NOW;
+			await showAt(governance, NOW);
 
 			expect(governance.userState).toBeNull();
 			expect(governance.votingPowerShareOf(handed)).toBe(0.025);
@@ -1261,7 +1249,7 @@ describe('governance', () => {
 			const { governance } = await import('#lib/state/governance/governance.svelte.js');
 			await loadStake(governance, userState);
 			const handed = governance.userState!;
-			governance.nowSec = NOW;
+			await showAt(governance, NOW);
 
 			expect(governance.totalStake).toBeNull();
 			expect(governance.votingPowerShareOf(handed)).toBeNull();
@@ -1298,7 +1286,7 @@ describe('governance', () => {
 			await showTotalStake(governance);
 			await settled();
 			await loadStake(governance, userState);
-			governance.nowSec = NOW;
+			await showAt(governance, NOW);
 
 			expect(governance.totalStake).toBeNull();
 			expect(governance.userVotingPowerShare).toBeNull();

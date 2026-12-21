@@ -3,22 +3,20 @@
 
 	interface Props {
 		governanceState: GovernanceState | null;
-		// Voting or cutoff, from the state object's clock, so the label turns at day 6
-		// without a refetch
+		// Voting or cutoff, null until it is known
 		period: GovernancePeriod | null;
-		// Unix seconds, from the state object's clock (it ticks once a block), so the
-		// countdown moves between reads of the state. Past the epoch's end the
-		// state object reads the next epoch by itself
-		nowSec: number;
+		// The chain's time, in Unix seconds, which moves once a block. Past the
+		// epoch's end the state object reads the next epoch by itself
+		blockTime: bigint | null;
 	}
 
-	let { governanceState, period, nowSec }: Props = $props();
+	let { governanceState, period, blockTime }: Props = $props();
 
-	// Format time remaining, computed live from the epoch end timestamp
+	// What is left of the epoch, or null until it is known
 	const timeRemaining = $derived.by(() => {
-		if (!governanceState) return '';
+		if (!governanceState || blockTime === null) return null;
 
-		const seconds = Math.max(0, Number(governanceState.epochEnd) - nowSec);
+		const seconds = Math.max(0, Number(governanceState.epochEnd - blockTime));
 		const days = Math.floor(seconds / 86400);
 		const hours = Math.floor((seconds % 86400) / 3600);
 		const minutes = Math.floor((seconds % 3600) / 60);
@@ -28,7 +26,7 @@
 		} else if (hours > 0) {
 			return `${hours}h ${minutes}m`;
 		} else {
-			// The clock moves once a block, so no seconds
+			// The time moves once a block, so no seconds
 			return minutes > 0 ? `${minutes}m` : '<1m';
 		}
 	});
@@ -36,7 +34,7 @@
 	const periodLabel = $derived(period === 'cutoff' ? 'Voting Cutoff' : 'Voting Period');
 </script>
 
-{#if governanceState}
+{#if governanceState && timeRemaining !== null}
 	<div class="epoch-timer">
 		<div class="epoch-info">
 			<span class="epoch-label">Epoch</span>

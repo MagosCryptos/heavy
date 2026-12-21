@@ -21,8 +21,7 @@ async function render() {
 		vi.spyOn(state.wallet, 'start').mockResolvedValue(),
 		vi.spyOn(state.rpcHealth, 'startAutoRefresh').mockReturnValue(stop),
 		// Drops a stored RPC for another chain or far behind, and reloads
-		vi.spyOn(state.dataSources, 'verifyStoredRpc').mockResolvedValue(),
-		vi.spyOn(state.governance, 'startClock').mockReturnValue(stop)
+		vi.spyOn(state.dataSources, 'verifyStoredRpc').mockResolvedValue()
 	];
 	// The shell's banners show these on every page: held, they are not read
 	holdShellState();

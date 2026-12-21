@@ -71,7 +71,7 @@
 		<EpochTimer
 			governanceState={governance.governanceState}
 			period={governance.period}
-			nowSec={governance.nowSec}
+			blockTime={governance.blockTime}
 		/>
 	{/if}
 
