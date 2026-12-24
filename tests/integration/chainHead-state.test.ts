@@ -81,7 +81,7 @@ describe('the chain head state object', () => {
 		localStorage.setItem('heavy:rpc-override', 'https://eth.drpc.org/');
 		const chainHead = await importChainHead();
 		const { everyBlock } = await import('#lib/web3state/index.js');
-		const { floorOf } = await import('#lib/web3state/position.js');
+		const { floorOf } = await import('#lib/web3state/testing.svelte.js');
 		const read = vi.fn();
 		const stopReading = everyBlock(read);
 		const stop = chainHead.start();

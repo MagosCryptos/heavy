@@ -20,7 +20,7 @@ global.fetch = mockFetch;
 
 // Import after mocks
 import { liquityStats, readLiquityStats } from '#lib/state/protocol/liquityStats.svelte.js';
-import { invalidate } from '#lib/web3state/invalidation.js';
+import { invalidate } from '#lib/web3state/index.js';
 import { emptyRead, show } from '#lib/web3state/testing.svelte.js';
 import { retryDelay, SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { settled } from '../mocks/settled.js';

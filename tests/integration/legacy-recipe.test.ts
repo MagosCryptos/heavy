@@ -31,9 +31,11 @@ vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyClose: async () => closeState
 }));
-vi.mock('#lib/web3state/write.js', async () => {
+// The layer's write, as the recipes import it: the rest of the layer is its own
+vi.mock('#lib/web3state/index.js', async (importOriginal) => {
 	const { encodingLayerWrite } = await import('../mocks/realAbis.js');
 	return {
+		...(await importOriginal<typeof import('#lib/web3state/index.js')>()),
 		writeContract: encodingLayerWrite(
 			(params: Record<string, unknown>, options?: { minGasHeadroom?: bigint }) =>
 				options === undefined ? writeContract(params) : writeContract(params, options)

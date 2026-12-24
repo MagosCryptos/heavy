@@ -595,7 +595,7 @@ describe('pools', () => {
 	describe('invalidation', () => {
 		it('reads the pools again when a transaction changes the branches', async () => {
 			const { pools } = await import('#lib/state/earn/pools.svelte.js');
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			serve([ETH_DEPOSITS]);
 			await watch(pools);
 			await settled();
@@ -609,7 +609,7 @@ describe('pools', () => {
 
 		it('reads nothing before the first read', async () => {
 			await import('#lib/state/earn/pools.svelte.js');
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 
 			await invalidate(['branches']);
 

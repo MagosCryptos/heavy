@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { invalidate } from '#lib/web3state/invalidation.js';
+import { invalidate } from '#lib/web3state/index.js';
 import { troves } from '#lib/state/loans/troves.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';

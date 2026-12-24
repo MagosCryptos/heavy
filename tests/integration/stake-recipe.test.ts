@@ -91,8 +91,11 @@ describe('Unstake LQTY Flow Integration', () => {
 		mockReadContract = vi.fn();
 		mockReadContracts = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		// Default: the staking proxy already exists (a returning staker)
-		mockGetBytecode = vi.fn().mockResolvedValue('0x363d3d37363d34f0');
+		// Default: the staking proxy already exists (a returning staker), and the
+		// account signs with its own key: it has no code
+		mockGetBytecode = vi.fn(async (_config: unknown, { address }: { address: Address }) =>
+			address === MOCK_ACCOUNT ? undefined : '0x363d3d37363d34f0'
+		);
 		mockGraphqlRequest = vi.fn();
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
@@ -114,9 +117,6 @@ describe('Unstake LQTY Flow Integration', () => {
 			getBytecode: mockGetBytecode,
 			estimateGas: vi.fn().mockResolvedValue(200_000n)
 		}));
-
-		// The account signs with its own key; the code asked for above is the proxy's
-		vi.doMock('#lib/web3state/plainAccount.js', () => ({ isPlainAccount: async () => true }));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: { getClient: () => ({}) },

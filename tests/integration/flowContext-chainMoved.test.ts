@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { erc20Abi } from 'viem';
 import { makeFlowContext } from '../mocks/flowContext.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -6,11 +7,17 @@ import type { TxRequest } from '#lib/internals/recipes/types.js';
 /**
  * A flow acts on the chain as it is: what its steps are built from, and what
  * each step reads as it is sent, is asked of the chain then, not answered by
- * what a page read earlier in the block (the calls are shared: web3state/calls.ts).
+ * what a page read earlier in the block (the layer answers a call made again
+ * within a block by what it read).
  */
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const request = { recipeId: 'stakeLqty', account: '0x1234' } as unknown as TxRequest;
+const LQTY = '0x00000000000000000000000000000000000000aa';
+const OWNER = '0x0000000000000000000000000000000000001234';
+const SPENDER = '0x00000000000000000000000000000000000000bb';
+// The chain, asked for the allowance: each time the layer sends the call
+const ask = vi.fn(async () => 1n);
 
 describe('flowContext and what the chain answered before the flow', () => {
 	beforeEach(() => {
@@ -30,7 +37,8 @@ describe('flowContext and what the chain answered before the flow', () => {
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: () => undefined,
-			getTransactionReceipt: vi.fn()
+			getTransactionReceipt: vi.fn(),
+			readContract: ask
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			wagmiConfig: { getClient: () => ({}) },
@@ -54,11 +62,18 @@ describe('flowContext and what the chain answered before the flow', () => {
 
 	it('asks anew for what the steps are built from, and for what each step reads as it is sent', async () => {
 		const flowContext = await makeFlowContext();
-		const { shareCalls } = await import('#lib/web3state/calls.js');
-		const ask = vi.fn(async () => [{ status: 'success' as const, result: 1n }]);
-		const readAllowance = () => shareCalls<bigint>([['call', 'lqty', 'allowance']], ask)[0]!;
-		// A page read it earlier in the block
+		const { readContract } = await import('#lib/web3state/index.js');
+		const readAllowance = () =>
+			readContract({
+				address: LQTY,
+				abi: erc20Abi,
+				functionName: 'allowance',
+				args: [OWNER, SPENDER]
+			});
+		// A page read it earlier in the block, and a second ask was answered by that
 		await readAllowance();
+		await readAllowance();
+		expect(ask).toHaveBeenCalledTimes(1);
 		const asked: Record<string, number> = {};
 
 		const completed = await flowContext.startFlow(request, {

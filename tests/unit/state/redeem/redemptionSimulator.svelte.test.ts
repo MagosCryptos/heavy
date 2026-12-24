@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { showModel } from '../../../mocks/show.svelte.js';
 import type { BranchId } from '#lib/types/index.js';
-import { invalidate } from '#lib/web3state/invalidation.js';
+import { invalidate } from '#lib/web3state/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 /**

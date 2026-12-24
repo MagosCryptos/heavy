@@ -38,7 +38,7 @@ async function importContext() {
 	const flowContext = await makeFlowContext();
 	// What a value that names a tag registers: only a landing, of which nothing
 	// is known, has it read again in these tests
-	(await import('#lib/web3state/invalidation.js')).onInvalidate('legacy', everythingRead);
+	(await import('#lib/web3state/testing.svelte.js')).onInvalidate('legacy', everythingRead);
 	return flowContext;
 }
 

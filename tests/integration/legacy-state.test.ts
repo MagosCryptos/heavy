@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 import { flushSync } from 'svelte';
-import { invalidate } from '#lib/web3state/invalidation.js';
+import { invalidate } from '#lib/web3state/index.js';
 import type { LegacyPositions } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
 import { settled } from '../mocks/settled.js';

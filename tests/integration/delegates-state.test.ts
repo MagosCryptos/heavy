@@ -307,7 +307,7 @@ describe('delegates', () => {
 			await showList(delegates);
 			await settled();
 			expect(delegates.knownDelegates).not.toBeNull();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 
 			await invalidate(['loans', 'branches']);
 			await invalidate();

@@ -37,7 +37,11 @@ beforeEach(async () => {
 	wallet = createReactiveWallet(A);
 	waitingTransactions = createReactiveState({ count: 0 });
 	vi.doMock('#lib/state/index.js', () => ({ wallet }));
-	vi.doMock('#lib/web3state/waitingTransactions.js', () => ({ waitingTransactions }));
+	// The layer's count, as the app imports it: the rest of the layer is its own
+	vi.doMock('#lib/web3state/index.js', async (importOriginal) => ({
+		...(await importOriginal<typeof import('#lib/web3state/index.js')>()),
+		waitingTransactions
+	}));
 });
 
 afterEach(() => {

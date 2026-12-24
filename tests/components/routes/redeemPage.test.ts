@@ -68,7 +68,10 @@ describe('redeem page', () => {
 		});
 		// Nothing here reads the chain but the block clock, which asks for the
 		// head once a block time and beats for a new block
-		vi.doMock('#lib/web3state/head.js', () => ({ headOf: headMovingOn() }));
+		vi.doMock('@wagmi/core', async (importOriginal) => ({
+			...(await importOriginal<typeof import('@wagmi/core')>()),
+			getBlock: headMovingOn()
+		}));
 		vi.doMock(
 			'#lib/state/index.js',
 			() =>

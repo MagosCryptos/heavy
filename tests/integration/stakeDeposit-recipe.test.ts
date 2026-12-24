@@ -101,9 +101,6 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 				abi: realAbi(name)
 			}))
 		}));
-		vi.doMock('#lib/web3state/plainAccount.js', () => ({
-			isPlainAccount: async () => plainAccount
-		}));
 
 		mockSignPermit = vi.fn().mockResolvedValue(PERMIT);
 		vi.doMock('#lib/internals/recipes/permit.js', () => ({
@@ -111,7 +108,11 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			walletSignsPermits: () => signsPermits
 		}));
 		mockWrite = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		vi.doMock('#lib/web3state/write.js', () => ({
+		// The layer's write and its answer to who signs, as the recipe imports
+		// them: the rest of the layer is its own
+		vi.doMock('#lib/web3state/index.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/web3state/index.js')>()),
+			isPlainAccount: async () => plainAccount,
 			writeContract: encodingLayerWrite(mockWrite)
 		}));
 

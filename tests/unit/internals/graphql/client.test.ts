@@ -175,8 +175,7 @@ describe('the floor of a query', () => {
 	) {
 		const { ClientError } = await import('graphql-request');
 		const loaded = await loadHealth(request as () => Promise<unknown>);
-		const { noteMinedBlock } = await import('#lib/web3state/mining.js');
-		const { config } = await import('#lib/web3state/config.js');
+		const { noteMinedBlock, settings } = await import('#lib/web3state/testing.svelte.js');
 		// The error graphql-request throws for a response that holds errors
 		const refusal = (message: string) =>
 			new ClientError({ errors: [{ message }], status: 200, headers: new Headers() } as never, {
@@ -187,7 +186,7 @@ describe('the floor of a query', () => {
 				blockNumber: number,
 				blockHash: `0x${number.toString(16).padStart(64, '0')}`
 			});
-		return { ...loaded, refusal, mined, blockTime: config.blockTimeMs };
+		return { ...loaded, refusal, mined, blockTime: settings.blockTimeMs };
 	}
 
 	afterEach(() => {

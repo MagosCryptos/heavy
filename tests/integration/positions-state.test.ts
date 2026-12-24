@@ -551,7 +551,7 @@ describe('positions', () => {
 		it('reads the deposits again when a transaction changes them', async () => {
 			wallet.address = A;
 			const { positions, shown } = await load();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			shown();
 			await settled();
 
@@ -564,7 +564,7 @@ describe('positions', () => {
 		it('reads nothing after a transaction while no page shows them', async () => {
 			wallet.address = A;
 			await load();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 
 			await invalidate(['earn']);
 
@@ -576,7 +576,7 @@ describe('positions', () => {
 		it('reads the deposits again after a transaction of any kind', async () => {
 			wallet.address = A;
 			const { shown } = await load();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			shown();
 			await settled();
 			mockReadContracts.mockClear();

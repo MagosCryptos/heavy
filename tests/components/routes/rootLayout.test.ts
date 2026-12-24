@@ -54,7 +54,8 @@ describe('root layout', () => {
 
 	// The layer holds none of the app's timings: the app passes them as it starts
 	it('tells the web3state layer the app’s timings', async () => {
-		const { config, configure } = await import('#lib/web3state/config.js');
+		const { configure } = await import('#lib/web3state/index.js');
+		const { settings: config } = await import('#lib/web3state/testing.svelte.js');
 		const { WEB3STATE_TIMINGS } = await import('#lib/utils/timing.js');
 		const untold = { blockTimeMs: 1, readTimeoutMs: 1, debounceMs: 1, retryDelay: () => 1 };
 		configure(untold);
@@ -68,7 +69,8 @@ describe('root layout', () => {
 	// No reader hands the layer a config: every read, simulation and wait for
 	// a receipt goes through the one it is told here
 	it('tells the web3state layer the config the app reads through', async () => {
-		const { config, configure } = await import('#lib/web3state/config.js');
+		const { configure } = await import('#lib/web3state/index.js');
+		const { settings: config } = await import('#lib/web3state/testing.svelte.js');
 		const { wagmiConfig } = await import('#lib/internals/web3/index.js');
 		const told = config.wagmi;
 		configure({ wagmi: null });
@@ -82,7 +84,8 @@ describe('root layout', () => {
 
 	// Every call and every value is kept under it, and sent to it
 	it('tells the web3state layer the chain the build is made for', async () => {
-		const { config, configure } = await import('#lib/web3state/config.js');
+		const { configure } = await import('#lib/web3state/index.js');
+		const { settings: config } = await import('#lib/web3state/testing.svelte.js');
 		const { CHAIN_SETTINGS } = await import('#lib/state/sources/chainSettings.js');
 		const { PUBLIC_CHAIN_ID } = await import('$app/env/public');
 		// The same chain, so what the shell shows stays held under it

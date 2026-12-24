@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import type { Address } from '#lib/types/index.js';
-import { invalidate } from '#lib/web3state/invalidation.js';
+import { invalidate } from '#lib/web3state/index.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 

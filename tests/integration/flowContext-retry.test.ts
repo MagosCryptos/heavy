@@ -196,7 +196,7 @@ describe('flowContext retry', () => {
 
 		it('needs a fresh start, not a retry, once its simulation reverts', async () => {
 			const flowContext = await importContext();
-			const { onDrop } = await import('#lib/web3state/invalidation.js');
+			const { onDrop } = await import('#lib/web3state/testing.svelte.js');
 			const requote = vi.fn();
 			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValue(revert());
@@ -223,7 +223,7 @@ describe('flowContext retry', () => {
 
 		it('can still be retried when it failed for another reason', async () => {
 			const flowContext = await importContext();
-			const { onDrop } = await import('#lib/web3state/invalidation.js');
+			const { onDrop } = await import('#lib/web3state/testing.svelte.js');
 			const requote = vi.fn();
 			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValueOnce(new BaseError('HTTP request failed'));
@@ -546,7 +546,7 @@ describe('flowContext retry', () => {
 	// names the kinds of data it changes, and what holds them registered
 	describe('invalidation', () => {
 		async function importInvalidation() {
-			return import('#lib/web3state/invalidation.js');
+			return import('#lib/web3state/testing.svelte.js');
 		}
 		const oneStep = (invalidates: readonly DataTag[] = ['loans']) =>
 			makeRecipe(

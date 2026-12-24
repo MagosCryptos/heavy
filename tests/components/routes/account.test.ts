@@ -175,7 +175,10 @@ beforeEach(async () => {
 
 	// Nothing here reads the chain but the block clock, which asks for the
 	// head once a block time and beats for a new block
-	vi.doMock('#lib/web3state/head.js', () => ({ headOf: headMovingOn() }));
+	vi.doMock('@wagmi/core', async (importOriginal) => ({
+		...(await importOriginal<typeof import('@wagmi/core')>()),
+		getBlock: headMovingOn()
+	}));
 	vi.doMock(
 		'#lib/state/index.js',
 		() =>
@@ -422,7 +425,7 @@ describe('account page: the connected wallet', () => {
 			await vi.waitFor(() => expect(readTokenBalances).toHaveBeenCalledWith(OWN));
 			const reads = readTokenBalances.mock.calls.length;
 
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			await invalidate(['balances']);
 
 			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBe(reads + 1));
@@ -462,7 +465,7 @@ describe('account page: the connected wallet', () => {
 				allocations: []
 			});
 
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			await invalidate(['stake']);
 
 			await vi.waitFor(() => expect(reads()).toEqual([stake! + 1, rewards! + 1]));

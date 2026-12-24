@@ -471,7 +471,7 @@ describe('sbold', () => {
 			mockGetSboldPosition.mockResolvedValue(mockPosition);
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importSbold();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			await shown(sbold);
 			await settled();
 
@@ -509,7 +509,7 @@ describe('sbold', () => {
 			wallet.address = undefined;
 			mockGetSboldStats.mockResolvedValue(mockStats);
 			const sbold = await importSbold();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			await shown(sbold);
 			await settled();
 			expect(sbold.position).toBeNull();
@@ -526,7 +526,7 @@ describe('sbold', () => {
 			mockGetSboldPosition.mockRejectedValueOnce(new Error('rpc down'));
 			mockGetSboldStats.mockRejectedValueOnce(new Error('rpc down'));
 			const sbold = await importSbold();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 			await shown(sbold);
 			await settled();
 			expect(sbold.positionUnavailable).toBe(true);
@@ -542,7 +542,7 @@ describe('sbold', () => {
 		it('reads nothing while no page shows them', async () => {
 			wallet.address = USER_ADDRESS;
 			await importSbold();
-			const { invalidate } = await import('#lib/web3state/invalidation.js');
+			const { invalidate } = await import('#lib/web3state/index.js');
 
 			await invalidate(['sbold']);
 

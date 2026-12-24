@@ -1,7 +1,8 @@
 // What a test needs of the layer, whether it tests the layer or an app made
 // on it: to show a value as a page does, to hold one as if it had been read,
 // to empty what was read, and to say that a block passed. No part of an app:
-// the index does not export it, and a test imports this file.
+// the index does not export it, and a test imports this file. With the index
+// it is all a test of an app takes from the layer (`web3stateEntry.test.ts`).
 
 import { flushSync } from 'svelte';
 import { entries, entryFor, valueKey } from './cache.svelte.js';
@@ -74,3 +75,19 @@ export function emptyRead(
 export async function aBlockLater(): Promise<void> {
 	(await import('./calls.js')).chainMoved();
 }
+
+// What the layer keeps to itself and a test of an app still asks it, each by
+// the name it has inside:
+// - `settings`: what the layer was told (`configure`), for a test of what an
+//   app tells it, and for one that goes by a timing it was told
+// - `onInvalidate` and `onDrop`: a registration of the test's own, as a value
+//   makes one for itself, to see what a flow has read again or dropped
+// - `noteMinedBlock`: a transaction mined in a block, as a `Web3Transaction`
+//   notes it, for a test of what a request to a source names after it
+// - `floorOf`: the newest block the layer learnt of a chain
+// - `reconcileSent`: what the layer decides for a transaction sent in an
+//   earlier run, for a test of an app's own `Deferral`
+export { config as settings } from './config.js';
+export { onDrop, onInvalidate } from './invalidation.js';
+export { noteMinedBlock, reconcileSent } from './mining.js';
+export { floorOf } from './position.js';
