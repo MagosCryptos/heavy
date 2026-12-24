@@ -6,7 +6,7 @@
 // show the same debt for the same branch.
 
 import type { BranchId } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '#lib/web3state/index.js';
 
@@ -37,7 +37,7 @@ const READS_PER_BRANCH = TROVE_MANAGER_READS.length + 1;
  * whose read failed is null.
  */
 export async function readBranchFigures(): Promise<Record<BranchId, BranchFigures>> {
-	const results = await readContracts(wagmiConfig, {
+	const results = await readContracts({
 		contracts: BRANCHES.flatMap((branch) => {
 			const troveManager = getBranchContract(branch.id, 'TroveManager');
 			const sortedTroves = getBranchContract(branch.id, 'SortedTroves');

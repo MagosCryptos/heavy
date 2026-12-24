@@ -1,4 +1,5 @@
-// Reads of the chain, in wagmi's own shapes, answered by the call: the same
+// Reads of the chain, in wagmi's own shapes without its config (the layer is
+// told one, once: config.ts), answered by the call: the same
 // call made again before the chain has moved (calls.ts: a block, a
 // transaction, the start of a flow) is answered by what the first one read,
 // or joins its request. This is the layer's function interface: a reader
@@ -27,7 +28,6 @@
 
 import {
 	getBalance as sendGetBalance,
-	getBlock as sendGetBlock,
 	getClient,
 	getTransactionCount as sendGetTransactionCount,
 	readContract as sendReadContract,
@@ -39,7 +39,9 @@ import {
 	type ReadContractParameters,
 	type ReadContractReturnType,
 	type ReadContractsParameters,
-	type ReadContractsReturnType
+	type ReadContractsReturnType,
+	type SimulateContractParameters,
+	type SimulateContractReturnType
 } from '@wagmi/core';
 import type {
 	Abi,
@@ -55,7 +57,7 @@ import {
 	multicall
 } from 'viem/actions';
 import { shareCalls, type CallOutcome } from './calls.js';
-import { config as settings } from './config.js';
+import { config as settings, wagmiConfig } from './config.js';
 import { blockLeft, chainId as chainNow, pinFor, type Block, type Pin } from './position.js';
 
 // What a request failed with as a whole (the RPC down, another block than the
@@ -91,22 +93,10 @@ function onChain<Scope extends { chainId?: number }>(scope: Scope): Scope & { ch
 }
 
 // The pin a call is made at; none for one that names its own block
-function pinOf(config: Config, scope: CallScope & { chainId: number }): Pin | null {
+function pinOf(scope: CallScope & { chainId: number }): Pin | null {
 	const { blockNumber, blockTag, blockHash, chainId } = scope;
 	const named = blockNumber !== undefined || blockTag !== undefined || blockHash !== undefined;
-	return named ? null : pinAt(config, chainId);
-}
-
-// The pin of the chain, its head asked for through `config` where it has to be
-function pinAt(config: Config, chainId: number): Pin {
-	return pinFor(chainId, async () => {
-		const head = await sendGetBlock(config, { chainId, blockTag: 'latest' } as Parameters<
-			typeof sendGetBlock
-		>[1]);
-		// The latest block has both; one still being built has neither
-		if (head.number === null || head.hash === null) throw new Error('The head is not a block yet');
-		return { number: head.number, hash: head.hash };
-	});
+	return named ? null : pinFor(chainId);
 }
 
 // A node asked for a block it does not hold yet answers with one of these
@@ -525,19 +515,18 @@ function callKey(
 	];
 }
 
-/** wagmi's `readContract`, answered by the call */
+/** wagmi's `readContract` without its config, answered by the call */
 export function readContract<
-	config extends Config,
 	const abi extends Abi | readonly unknown[],
 	functionName extends ContractFunctionName<abi, 'pure' | 'view'>,
 	const args extends ContractFunctionArgs<abi, 'pure' | 'view', functionName>
 >(
-	config: config,
-	parameters: ReadContractParameters<abi, functionName, args, config>
+	parameters: ReadContractParameters<abi, functionName, args, Config>
 ): Promise<ReadContractReturnType<abi, functionName, args>> {
 	type Answer = ReadContractReturnType<abi, functionName, args>;
+	const config = wagmiConfig();
 	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
-	const pin = pinOf(config, call);
+	const pin = pinOf(call);
 	const [answer] = shareCalls<Answer>([callKey(call, call, pin)], async () => [
 		{
 			status: 'success',
@@ -553,19 +542,18 @@ export function readContract<
 }
 
 /**
- * wagmi's `readContracts`, each call answered on its own: the calls nothing
+ * wagmi's `readContracts` without its config, each call answered on its own: the calls nothing
  * has answered go out in one batch, and the rest are answered by what is
  * held. A reader that allows no failure is thrown that of its first call
  * that failed.
  */
 export async function readContracts<
-	config extends Config,
 	const contracts extends readonly ContractFunctionParameters[],
 	allowFailure extends boolean = true
 >(
-	config: config,
-	parameters: ReadContractsParameters<contracts, allowFailure, config>
+	parameters: ReadContractsParameters<contracts, allowFailure, Config>
 ): Promise<ReadContractsReturnType<contracts, allowFailure>> {
+	const config = wagmiConfig();
 	const asked = onChain(
 		parameters as unknown as {
 			contracts: readonly ContractFunctionParameters[];
@@ -574,7 +562,7 @@ export async function readContracts<
 	);
 	const { contracts: all, allowFailure = true, ...scope } = asked;
 	// With no call to make, no head is asked for
-	const pin = all.length > 0 ? pinOf(config, scope) : null;
+	const pin = all.length > 0 ? pinOf(scope) : null;
 	const answers = shareCalls<unknown>(
 		all.map((call) => callKey(call, scope, pin)),
 		async (unanswered) => {
@@ -596,7 +584,7 @@ export async function readContracts<
 							} as ReadContractsParameters<
 								readonly ContractFunctionParameters[],
 								boolean,
-								config
+								Config
 							>) as Promise<CallOutcome<unknown>[]>),
 				(outcomes) => outcomes.flatMap((each) => (each.status === 'failure' ? [each.error] : []))
 			).catch((thrown: unknown) => {
@@ -621,13 +609,13 @@ export async function readContracts<
 	return results as ReadContractsReturnType<contracts, allowFailure>;
 }
 
-/** wagmi's `getBalance`, answered by the address */
-export function getBalance<config extends Config>(
-	config: config,
-	parameters: GetBalanceParameters<config>
+/** wagmi's `getBalance` without its config, answered by the address */
+export function getBalance(
+	parameters: GetBalanceParameters<Config>
 ): Promise<GetBalanceReturnType> {
+	const config = wagmiConfig();
 	const asked = onChain(parameters as GetBalanceParameters & CallScope);
-	const pin = pinOf(config, asked);
+	const pin = pinOf(asked);
 	const { address, blockNumber, blockTag, chainId } = asked;
 	const [answer] = shareCalls<GetBalanceReturnType>(
 		[['balance', address, { blockNumber, blockTag, chainId, pin: pin?.serial }]],
@@ -638,7 +626,7 @@ export function getBalance<config extends Config>(
 					config,
 					pin,
 					{ kind: 'balance', chainId, address },
-					() => sendGetBalance(config, asked as typeof parameters)
+					() => sendGetBalance(config, asked as GetBalanceParameters)
 				)
 			}
 		]
@@ -652,13 +640,16 @@ export function getBalance<config extends Config>(
  * goes by (waitingTransactions.ts), so that one is counted as mined once the
  * reads hold what it did, and not before.
  */
-export async function minedCount(
-	config: Config,
-	{ address, chainId }: { address: Address; chainId: number }
-): Promise<{ count: number; block: Block }> {
-	const block = await pinAt(config, chainId).block;
+export async function minedCount({
+	address,
+	chainId
+}: {
+	address: Address;
+	chainId: number;
+}): Promise<{ count: number; block: Block }> {
+	const block = await pinFor(chainId).block;
 	return {
-		count: await sendAtBlock<number>(config, block, { kind: 'nonce', chainId, address }),
+		count: await sendAtBlock<number>(wagmiConfig(), block, { kind: 'nonce', chainId, address }),
 		block
 	};
 }
@@ -666,26 +657,36 @@ export async function minedCount(
 /**
  * A read that has to be made as a simulation, since the function it calls is
  * not a view (one that writes as it answers, and is never sent):
- * wagmi's `simulateContract`, answered by the call and whoever it is made as.
- * Never the simulation before a send, which must see the chain as it is:
- * that one is wagmi's own.
+ * wagmi's `simulateContract` without its config, answered by the call and
+ * whoever it is made as. Never the simulation before a send, which must see
+ * the chain as it is: that one is wagmi's own.
  */
-export const simulateRead = ((
-	config: Config,
-	parameters: ContractFunctionParameters & CallScope
-) => {
-	const call = onChain(parameters);
-	const pin = pinOf(config, call);
-	const [answer] = shareCalls<unknown>([['simulate', ...callKey(call, call, pin)]], async () => [
+export function simulateRead<
+	const abi extends Abi | readonly unknown[],
+	functionName extends ContractFunctionName<abi, 'nonpayable' | 'payable'>,
+	const args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
+	chainId extends Config['chains'][number]['id'] | undefined = undefined
+>(
+	parameters: SimulateContractParameters<abi, functionName, args, Config, chainId>
+): Promise<SimulateContractReturnType<abi, functionName, args, Config, chainId>> {
+	type Answer = SimulateContractReturnType<abi, functionName, args, Config, chainId>;
+	const config = wagmiConfig();
+	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
+	const pin = pinOf(call);
+	const [answer] = shareCalls<Answer>([['simulate', ...callKey(call, call, pin)]], async () => [
 		{
 			status: 'success',
-			result: await sendAt<unknown>(
+			result: await sendAt<Answer>(
 				config,
 				pin,
 				{ kind: 'simulation', chainId: call.chainId, call },
-				() => sendSimulateContract(config, call as Parameters<typeof sendSimulateContract>[1])
+				() =>
+					sendSimulateContract(
+						config,
+						call as Parameters<typeof sendSimulateContract>[1]
+					) as unknown as Promise<Answer>
 			)
 		}
 	]);
 	return answer!;
-}) as typeof sendSimulateContract;
+}

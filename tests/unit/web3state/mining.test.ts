@@ -23,7 +23,9 @@ const wagmi = { id: 'config', getClient: () => CLIENT } as unknown as Config;
 let waitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let getBlockNumber: ReturnType<typeof vi.fn>;
 
+// The layer loaded anew, and told the config it reaches the chain through
 async function load() {
+	(await import('#lib/web3state/config.js')).configure({ wagmi });
 	return import('#lib/web3state/mining.js');
 }
 
@@ -43,11 +45,11 @@ afterEach(() => {
 });
 
 describe('awaitMined', () => {
-	it('waits for one confirmation of the hash, through the client of the config it is given, with no limit', async () => {
+	it('waits for one confirmation of the hash, through the client of the config the layer was told, with no limit', async () => {
 		waitForTransactionReceipt.mockResolvedValue({ status: 'success' });
 		const { awaitMined } = await load();
 
-		const mined = await awaitMined(wagmi, 1, HASH);
+		const mined = await awaitMined(1, HASH);
 
 		expect(waitForTransactionReceipt).toHaveBeenCalledWith(
 			CLIENT,
@@ -65,7 +67,7 @@ describe('awaitMined', () => {
 		const from = '0x1111111111111111111111111111111111111111' as const;
 		const to = '0x2222222222222222222222222222222222222222' as const;
 
-		await awaitMined(wagmi, 1, HASH, {
+		await awaitMined(1, HASH, {
 			hash: HASH,
 			from,
 			nonce: 7,
@@ -90,7 +92,7 @@ describe('awaitMined', () => {
 		});
 		const { awaitMined } = await load();
 
-		expect(await awaitMined(wagmi, 1, HASH)).toEqual({
+		expect(await awaitMined(1, HASH)).toEqual({
 			receipt: { status: 'success' },
 			replacement: { reason: 'cancelled', hash: REPLACEMENT }
 		});
@@ -103,7 +105,7 @@ describe('awaitMined', () => {
 		waitForTransactionReceipt.mockRejectedValue(refused);
 		const { awaitMined } = await load();
 
-		const thrown = await awaitMined(wagmi, 1, HASH).catch((error: unknown) => error);
+		const thrown = await awaitMined(1, HASH).catch((error: unknown) => error);
 
 		expect(thrown).toMatchObject({ name: 'Web3TransactionError', reason: 'unconfirmed' });
 		expect((thrown as Error).cause).toBe(refused);
@@ -273,7 +275,7 @@ describe('readsReachMinedBlock', () => {
 	it('does not ask for the head before a transaction has been mined', async () => {
 		const { readsReachMinedBlock } = await load();
 
-		await readsReachMinedBlock(wagmi);
+		await readsReachMinedBlock();
 
 		expect(getBlockNumber).not.toHaveBeenCalled();
 	});
@@ -293,7 +295,7 @@ describe('readsReachMinedBlock', () => {
 		getBlockNumber.mockResolvedValueOnce(98n).mockResolvedValueOnce(99n).mockResolvedValue(100n);
 		const reached = vi.fn();
 
-		const waiting = readsReachMinedBlock(wagmi).then(reached);
+		const waiting = readsReachMinedBlock().then(reached);
 		await vi.advanceTimersByTimeAsync(1_999);
 		expect(reached).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
@@ -317,7 +319,7 @@ describe('readsReachMinedBlock', () => {
 		getBlockNumber.mockResolvedValue(5n);
 
 		reading = 2;
-		await readsReachMinedBlock(wagmi);
+		await readsReachMinedBlock();
 
 		expect(getBlockNumber).not.toHaveBeenCalled();
 		configure({ chain: before });
@@ -337,7 +339,7 @@ describe('readsReachMinedBlock', () => {
 		getBlockNumber.mockResolvedValue(99n);
 		const failed = vi.fn();
 
-		const waiting = readsReachMinedBlock(wagmi).catch(failed);
+		const waiting = readsReachMinedBlock().catch(failed);
 		await vi.advanceTimersByTimeAsync(config.blockTimeMs - 1_000);
 		expect(failed).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1_000);

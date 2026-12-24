@@ -34,6 +34,8 @@ function held<T>() {
 }
 
 async function load() {
+	// The layer loaded anew, and told the config it reaches the chain through
+	(await import('#lib/web3state/config.js')).configure({ wagmi });
 	const { Web3Transaction } = await import('#lib/web3state/web3Transaction.svelte.js');
 	const { onInvalidate } = await import('#lib/web3state/invalidation.js');
 	// What a value that names `loans` registers, one that names another tag, and one that names none
@@ -50,7 +52,6 @@ async function load() {
 		}
 	) =>
 		new Web3Transaction({
-			wagmi,
 			invalidates: ['loans'],
 			...options,
 			send: options.send as () => Promise<WalletAnswer>
@@ -852,7 +853,7 @@ describe('the reads that follow a transaction', () => {
 		const loaded = await load();
 		const chain = await import('#lib/web3state/chain.js');
 		const { chainHeadSeen } = await import('#lib/web3state/blockClock.js');
-		loaded.any.mockImplementation(() => chain.readContract(wagmi, CALL));
+		loaded.any.mockImplementation(() => chain.readContract(CALL));
 		chainHeadSeen({ chainId: 1, number: 104n, hash: hashOf(104n) });
 		getBlockNumber.mockResolvedValue(104n);
 		// The number of the block each call named, by its hash
@@ -1283,7 +1284,6 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 		const { minedFloor } = await import('#lib/web3state/position.js');
 		const { noncesOf } = await import('#lib/web3state/nonces.js');
 		const app = { chain: 1 };
-		configure({ chain: { id: () => app.chain } });
 		const clients: (number | undefined)[] = [];
 		const wagmi = {
 			getClient: (of?: { chainId?: number }) => {
@@ -1291,20 +1291,21 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 				return CLIENT;
 			}
 		} as unknown as Config;
+		configure({ wagmi, chain: { id: () => app.chain } });
 		// What is known of each chain: the block noted, and the nonces to read
 		const known = () =>
 			[1, 10].map((chain) => ({
 				floor: minedFloor(chain)?.number ?? null,
 				nonces: noncesOf(SENDER, chain).unread
 			}));
-		return { ...loaded, app, wagmi, clients, known };
+		return { ...loaded, app, clients, known };
 	}
 
 	it('is waited for, and noted, on the chain it was sent on', async () => {
-		const { make, app, wagmi, clients, known } = await between();
+		const { make, app, clients, known } = await between();
 		const mining = held<typeof receipt>();
 		waitForTransactionReceipt.mockReturnValueOnce(mining.promise);
-		const transaction = make({ wagmi, send: async () => HASH });
+		const transaction = make({ send: async () => HASH });
 
 		const run = transaction.run();
 		await vi.waitFor(() => expect(waitForTransactionReceipt).toHaveBeenCalled());
@@ -1320,13 +1321,13 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 	});
 
 	it('is looked for there by a run after its wait failed, and sent anew on the chain the app reads', async () => {
-		const { make, app, wagmi, clients } = await between();
+		const { make, app, clients } = await between();
 		waitForTransactionReceipt
 			.mockRejectedValueOnce(new Error('rpc down'))
 			.mockResolvedValueOnce({ ...receipt, status: 'reverted', logs: [] })
 			.mockResolvedValueOnce(receipt);
 		const send = vi.fn().mockResolvedValueOnce(HASH).mockResolvedValueOnce(SECOND);
-		const transaction = make({ wagmi, send });
+		const transaction = make({ send });
 		await expect(transaction.run()).rejects.toMatchObject({ reason: 'unconfirmed' });
 
 		app.chain = 10;

@@ -324,7 +324,8 @@ describe('the block beat', () => {
 		await read();
 		beat();
 
-		expect(send).toHaveBeenCalledTimes(2);
+		// The beat asks for the head first, which nothing here answers
+		await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
 		stop();
 	});
 });

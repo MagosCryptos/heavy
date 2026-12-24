@@ -16,8 +16,9 @@ import {
 	type ContractFunctionName,
 	type Hash
 } from 'viem';
-import { flowSettings } from './config.js';
+import { flowSettings, wagmiConfig } from './config.js';
 import { isPlainAccount } from './plainAccount.js';
+import { chainId as chainNow } from './position.js';
 import { revertOf } from './revert.js';
 
 declare const answered: unique symbol;
@@ -64,18 +65,19 @@ async function gasWithHeadroom(
 	},
 	minimum: bigint
 ): Promise<bigint | undefined> {
-	const { wagmi, chain } = flowSettings();
+	const wagmi = wagmiConfig();
+	const chain = chainNow();
 	const { account } = parameters;
 	const sender = typeof account === 'string' ? account : account?.address;
 	if (!sender) return undefined;
 	try {
-		if (!(await isPlainAccount(wagmi, { address: sender, chainId: chain.id }))) return undefined;
+		if (!(await isPlainAccount({ address: sender, chainId: chain }))) return undefined;
 		const estimate = await estimateGas(wagmi, {
 			account: sender,
 			to: parameters.address,
 			data: encodeFunctionData(parameters),
 			value: parameters.value,
-			chainId: chain.id
+			chainId: chain
 		});
 		const relative = estimate / GAS_RELATIVE_HEADROOM_DIVISOR;
 		return estimate + (relative > minimum ? relative : minimum);
@@ -115,8 +117,8 @@ function withErrors(abi: Abi, errors: Abi): Abi {
  * added to the call's own ABI, since a revert bubbles up through a contract
  * that doesn't declare it.
  *
- * The write is pinned to the chain the layer was told, whatever the caller
- * named: wagmi has viem check that the wallet is on the write's chain only for
+ * The write is pinned to the chain the app reads (`configure({ chain })`),
+ * whatever the caller named: wagmi has viem check that the wallet is on the write's chain only for
  * a write that names one (`assertChainId: !!chainId`), so a call built from
  * one deployment's addresses would otherwise be sent on another network.
  * Simulation and write get the same parameters, so the wallet signs exactly
@@ -133,8 +135,9 @@ export async function writeContract<
 	named: WriteContractParameters<abi, functionName, args, Config, chainId>,
 	{ minGasHeadroom = GAS_MIN_HEADROOM }: { minGasHeadroom?: bigint } = {}
 ): Promise<WalletAnswer> {
-	const { wagmi, signer, chain, errors = [] } = flowSettings();
-	const parameters = { ...named, chainId: chain.id } as typeof named;
+	const { signer, errors = [] } = flowSettings();
+	const wagmi = wagmiConfig();
+	const parameters = { ...named, chainId: chainNow() } as typeof named;
 
 	try {
 		await simulateContract(wagmi, {

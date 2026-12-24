@@ -5,7 +5,7 @@
 // on 2026-11-27, when the vault held 2.16 rETH).
 
 import { readContract } from '#lib/web3state/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 
 // A private constant of the zappers' flash-loan provider, with no getter
@@ -26,7 +26,7 @@ export class FlashLoanTooLargeError extends Error {
 
 /** Throws FlashLoanTooLargeError when Balancer can't lend `amount` of the branch's collateral */
 export async function assertFlashLoanable(branchId: BranchId, amount: bigint): Promise<void> {
-	const available = await readContract(wagmiConfig, {
+	const available = await readContract({
 		...getBranchContract(branchId, 'CollToken'),
 		functionName: 'balanceOf',
 		args: [BALANCER_VAULT]

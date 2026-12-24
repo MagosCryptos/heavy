@@ -1,7 +1,7 @@
 // Quote system for leverage swaps using ExchangeHelpersV2
 
 import { readContract, revertOf, Web3TermsMovedError } from '#lib/web3state/index.js';
-import { wagmiConfig, getProtocolContract, getBranchContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract, getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import {
 	SLIPPAGE_TOLERANCE,
@@ -36,7 +36,7 @@ async function readQuote(
 	const exchangeHelpers = getProtocolContract('ExchangeHelpersV2');
 	const collToken = getBranchContract(branchId, 'CollToken');
 	try {
-		return await readContract(wagmiConfig, {
+		return await readContract({
 			...exchangeHelpers,
 			functionName,
 			args: [amount, collToBold, collToken.address]

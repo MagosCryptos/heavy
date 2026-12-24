@@ -10,7 +10,7 @@
 import { getTransaction, getTransactionCount } from '@wagmi/core';
 import type { Address, Hash } from 'viem';
 import { minedCount } from './chain.js';
-import { flowSettings } from './config.js';
+import { flowSettings, wagmiConfig } from './config.js';
 import { invalidate } from './invalidation.js';
 import { noncesOf } from './nonces.js';
 import { chainId, landedBy } from './position.js';
@@ -30,7 +30,7 @@ import { Web3Value } from './web3Value.svelte.js';
  * at, which holds them. Throws when either reading can't be had.
  */
 async function countWaiting(account: Address): Promise<number> {
-	const { wagmi } = flowSettings();
+	const wagmi = wagmiConfig();
 	const chain = chainId();
 	const nonces = noncesOf(account);
 	const { unread } = nonces;
@@ -44,7 +44,7 @@ async function countWaiting(account: Address): Promise<number> {
 	});
 	const read = new Map<Hash, number>();
 	const [{ count: mined, block }] = await Promise.all([
-		minedCount(wagmi, { address: account, chainId: chain }),
+		minedCount({ address: account, chainId: chain }),
 		...unread.map(async (hash) => {
 			try {
 				read.set(hash, (await getTransaction(wagmi, { hash, chainId: chain })).nonce);

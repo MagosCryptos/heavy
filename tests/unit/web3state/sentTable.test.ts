@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createConfig } from '@wagmi/core';
 import { custom, type Hash } from 'viem';
 import { mainnet } from 'viem/chains';
+import { configure } from '#lib/web3state/config.js';
 import { onInvalidate } from '#lib/web3state/invalidation.js';
 import { forgetNonces, noncesOf } from '#lib/web3state/nonces.js';
 import { Web3Transaction } from '#lib/web3state/web3Transaction.svelte.js';
@@ -104,6 +105,8 @@ async function walk(facts: Facts): Promise<{
 		transports: { [mainnet.id]: custom(node, { retryCount: 0 }) },
 		pollingInterval: 1_000
 	});
+	// The config the layer reaches this walk's node through
+	configure({ wagmi });
 	followed.node = node;
 	followed.of = [];
 	followed.named = 0;
@@ -155,7 +158,6 @@ async function walk(facts: Facts): Promise<{
 	const lookUpSent = sentThrough[facts.lookup];
 
 	const transaction = new Web3Transaction({
-		wagmi,
 		send: send as () => Promise<WalletAnswer>,
 		invalidates: ['loans'],
 		...(lookUpSent && { lookUpSent })

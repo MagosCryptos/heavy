@@ -7,11 +7,11 @@
 // Where heads are pushed (`chainHeadSeen`, which a subscription to new heads
 // calls) each is learnt as it lands, and no head is asked for. With none
 // pushed for a block's time (no socket, or one late or gone quiet) the timer
-// asks for the head, and beats if it is a new one. Two clocks, the socket and
-// a timer, once each beat on their own, and a block a moment late was read
-// twice. When the head can't be asked (the RPC down) the timer beats all the
-// same: what failed is tried again on the beat, and what checks the RPC
-// checks it.
+// asks for the head, through the config the layer was told, and beats if it
+// is a new one. Two clocks, the socket and a timer, once each beat on their
+// own, and a block a moment late was read twice. When the head can't be
+// asked (the RPC down) the timer beats all the same: what failed is tried
+// again on the beat, and what checks the RPC checks it.
 
 import { blockPassed, chainMoved } from './calls.js';
 import { config } from './config.js';
@@ -63,9 +63,7 @@ function onTimer() {
 	// asked for by a read, or the block a transaction was mined in
 	if (newBlock(chain)) return;
 	if (Date.now() - (pushedAt.get(chain) ?? -Infinity) < config.blockTimeMs) return;
-	const asked = askHeadNow(chain);
-	if (!asked) return blindBeat();
-	asked.then(
+	askHeadNow(chain).then(
 		() => void newBlock(chain),
 		() => blindBeat()
 	);

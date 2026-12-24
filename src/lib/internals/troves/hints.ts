@@ -4,7 +4,7 @@
 import { readContract } from '#lib/web3state/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { Address } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import { getBatchInterestRate } from './troveData.js';
 
 /**
@@ -16,7 +16,7 @@ export async function getTroveOperationHints(
 	interestRate: bigint
 ): Promise<{ upperHint: bigint; lowerHint: bigint }> {
 	// Get the number of troves in the sorted list
-	const numTroves = await readContract(wagmiConfig, {
+	const numTroves = await readContract({
 		...getBranchContract(branchId, 'SortedTroves'),
 		functionName: 'getSize'
 	});
@@ -31,7 +31,7 @@ export async function getTroveOperationHints(
 	// more gas in the two calls together: 10 stays.
 	const numTrials = 10n * BigInt(Math.ceil(Math.sqrt(Number(numTroves))));
 
-	const [approxHint] = await readContract(wagmiConfig, {
+	const [approxHint] = await readContract({
 		...getProtocolContract('HintHelpers'),
 		functionName: 'getApproxHint',
 		args: [
@@ -43,7 +43,7 @@ export async function getTroveOperationHints(
 	});
 
 	// Find exact insert position using approximate hint
-	const [upperHint, lowerHint] = await readContract(wagmiConfig, {
+	const [upperHint, lowerHint] = await readContract({
 		...getBranchContract(branchId, 'SortedTroves'),
 		functionName: 'findInsertPosition',
 		args: [interestRate, approxHint, approxHint]

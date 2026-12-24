@@ -5,9 +5,7 @@ import { configure, Web3FlowSubmit } from '#lib/web3state/index.js';
 // start is said is what the layer was told.
 
 const flows = {
-	wagmi: {} as never,
 	signer: { account: () => null, chainId: () => 1, onChange: () => () => {} },
-	chain: { id: 1 },
 	describe: (error: unknown) => `Failed: ${(error as Error).message}`,
 	messages: {
 		wrongNetwork: '',

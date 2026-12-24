@@ -24,7 +24,7 @@ import type {
 	KnownInitiative
 } from '#lib/types/index.js';
 import { KNOWN_INITIATIVES_URL, LIQUITY_GOVERNANCE_URL } from '#lib/internals/web3/env.js';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 import { expectArray, expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 import { httpsUrl } from '#lib/utils/safeUrl.js';
@@ -153,7 +153,7 @@ export async function checkBribeInitiatives(
 			functionName: 'bribeToken' as const
 		}));
 
-		const bribeTokenResults = await readContracts(wagmiConfig, {
+		const bribeTokenResults = await readContracts({
 			contracts,
 			allowFailure: true
 		});
@@ -202,7 +202,7 @@ export async function readGovernanceState(): Promise<GovernanceState> {
 	// A failed read throws here. Read as epoch 0 in the voting period with
 	// no counted votes, it would switch the cutoff guard off.
 	const [epoch, epochStart, globalState] = requireResults(
-		await readContracts(wagmiConfig, {
+		await readContracts({
 			contracts: [
 				{ ...Governance, functionName: 'epoch' },
 				{ ...Governance, functionName: 'epochStart' },
@@ -232,7 +232,7 @@ export async function readInitiativeStates(
 ): Promise<Record<Address, InitiativeState>> {
 	const Governance = getProtocolContract('Governance');
 	const results = requireResults(
-		await readContracts(wagmiConfig, {
+		await readContracts({
 			contracts: initiatives.map((address) => ({
 				...Governance,
 				functionName: 'getInitiativeState' as const,
@@ -261,7 +261,7 @@ export async function readInitiativeVoteTotals(
 ): Promise<Record<Address, InitiativeVoteTotals>> {
 	const Governance = getProtocolContract('Governance');
 	const results = requireResults(
-		await readContracts(wagmiConfig, {
+		await readContracts({
 			contracts: initiatives.map((address) => ({
 				...Governance,
 				functionName: 'initiativeStates' as const,
@@ -288,7 +288,7 @@ export async function readCurrentEpochBribes(
 	epoch: bigint
 ): Promise<Record<Address, InitiativeBribe>> {
 	const [results, tokens] = await Promise.all([
-		readContracts(wagmiConfig, {
+		readContracts({
 			contracts: bribeInitiatives.map(({ address }) => ({
 				abi: BribeInitiative,
 				address,

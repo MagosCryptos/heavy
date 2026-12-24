@@ -35,6 +35,7 @@
 
 import type { Hex } from 'viem';
 import { config } from './config.js';
+import { headOf } from './head.js';
 import { inThisTurn, thisTurn } from './turn.js';
 
 /** A block of a chain: its number, and the hash that says which block of that number */
@@ -108,13 +109,11 @@ interface Held extends Pin {
 	pushed: boolean;
 }
 
-// Each chain's pin, the highest block it was ever pinned to (the floor), the
-// hash of each block learnt lately, by number, and how its head is asked for
-// (as the last call made of it asked: through the config it was read through)
+// Each chain's pin, the highest block it was ever pinned to (the floor), and
+// the hash of each block learnt lately, by number
 const pins = new Map<number, Held>();
 const floors = new Map<number, Block>();
 const learnt = new Map<number, Map<bigint, Hex>>();
-const askers = new Map<number, () => Promise<Block>>();
 // The highest block known to hold a transaction whose reads have followed it, by chain (`minedFloor`)
 const mined = new Map<number, Block>();
 // How many blocks of a chain are remembered: a reorganisation deeper than
@@ -201,19 +200,18 @@ let noting: { pin: Pin | null } | null = null;
  * The pin a call of `chain` that names no block is made at: the one held,
  * while it is the head as far as the layer knows (learnt within the block
  * time, and nothing has asked for the chain anew since), or a new one, whose
- * block `askHead` is asked for. Never a block before one already pinned: a
+ * block is asked for (`headOf`, `head.ts`). Never a block before one already pinned: a
  * head reported lower (a node that lags) leaves the pin where it was, unless
  * it is another block at a number already learnt (the chain reorganised). A
  * head that can't be asked fails every call that waits on it, and the next
  * call asks again.
  */
-export function pinFor(chain: number, askHead: () => Promise<Block>): Pin {
-	askers.set(chain, askHead);
+export function pinFor(chain: number): Pin {
 	let pin = pins.get(chain);
 	if (!pin || Date.now() - pin.at >= config.blockTimeMs) {
 		const asked: Held = {
 			serial: ++serials,
-			block: (async () => askHead())().then((head) => {
+			block: (async () => headOf(chain))().then((head) => {
 				learn(chain, head, asked);
 				return asked.known!;
 			}),
@@ -245,17 +243,13 @@ export function askHeadAnew(): void {
 }
 
 /**
- * The head of `chain` asked for now, as the last call made of it asked for
- * it, which every call is made at from then on (one asked already and not
- * answered yet is waited for): what the block clock asks where no head is
- * pushed. Null while no call of the chain has been made, with nothing to ask
- * through.
+ * The head of `chain` asked for now, which every call is made at from then
+ * on (one asked already and not answered yet is waited for): what the block
+ * clock asks where no head is pushed.
  */
-export function askHeadNow(chain: number): Promise<Block> | null {
-	const askHead = askers.get(chain);
-	if (!askHead) return null;
+export function askHeadNow(chain: number): Promise<Block> {
 	if (pins.get(chain)?.known) pins.delete(chain);
-	return pinFor(chain, askHead).block;
+	return pinFor(chain).block;
 }
 
 /**
@@ -349,5 +343,4 @@ export function forgetPosition(): void {
 	floors.clear();
 	learnt.clear();
 	mined.clear();
-	askers.clear();
 }

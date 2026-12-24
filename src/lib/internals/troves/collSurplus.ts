@@ -1,5 +1,5 @@
 import { readContract } from '#lib/web3state/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 /**
@@ -9,7 +9,7 @@ import type { Address, BranchId } from '#lib/types/index.js';
 export async function readCollateralSurplus(branchId: BranchId, account: Address): Promise<bigint> {
 	const collSurplusPool = getBranchContract(branchId, 'CollSurplusPool');
 
-	return readContract(wagmiConfig, {
+	return readContract({
 		...collSurplusPool,
 		functionName: 'getCollateral',
 		args: [account]

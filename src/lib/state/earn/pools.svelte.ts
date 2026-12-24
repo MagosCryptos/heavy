@@ -1,6 +1,6 @@
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import type { CollateralSymbol, PoolStats } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { Web3Value, readContracts } from '#lib/web3state/index.js';
 import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
@@ -23,7 +23,7 @@ const NO_POOLS: PoolStats[] = [];
  */
 export async function readPoolStats(): Promise<PoolStats[]> {
 	const [results, figures] = await Promise.all([
-		readContracts(wagmiConfig, {
+		readContracts({
 			contracts: BRANCHES.map((branch) => ({
 				...getBranchContract(branch.id, 'StabilityPool'),
 				functionName: 'getTotalBoldDeposits' as const,

@@ -109,10 +109,9 @@ describe('Safe support', () => {
 		it('takes an account with no code for an ordinary wallet, without calling it', async () => {
 			chainMock.getBytecode.mockResolvedValue(undefined);
 			expect(await isSafeAccount()).toBe(false);
-			expect(chainMock.getBytecode).toHaveBeenCalledWith(
-				{ id: 'read-config' },
-				{ address: SAFE_ADDRESS }
-			);
+			expect(chainMock.getBytecode).toHaveBeenCalledWith(expect.anything(), {
+				address: SAFE_ADDRESS
+			});
 			expect(chainMock.call).not.toHaveBeenCalled();
 		});
 

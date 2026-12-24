@@ -60,7 +60,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 	// The real reader, on the mocked wagmi below
 	readEthBalance: async (address: `0x${string}`) => {
 		const { getBalance } = await import('#lib/web3state/index.js');
-		return (await getBalance({ _testId: 'read-config' } as never, { address })).value;
+		return (await getBalance({ address })).value;
 	},
 	// What the token balances are made from, which nothing here shows
 	// (tests/unit/state/account/walletBalances.test.ts)

@@ -156,8 +156,7 @@ describe('signPermit', () => {
 	it('reads the name and nonce from the token, for the owner', async () => {
 		await sign();
 
-		const [config, { contracts }] = wagmi.readContracts.mock.calls[0]!;
-		expect(config).toEqual({ id: 'read' });
+		const [, { contracts }] = wagmi.readContracts.mock.calls[0]!;
 		expect(
 			contracts.map((c: { functionName: string; args?: unknown[] }) => [c.functionName, c.args])
 		).toEqual([

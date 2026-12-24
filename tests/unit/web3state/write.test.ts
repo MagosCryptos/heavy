@@ -52,16 +52,18 @@ function params() {
 describe('writeContract', () => {
 	beforeEach(async () => {
 		walletConfig = null;
-		await tellSending({
-			wagmi: READS,
-			signer: {
-				wagmi: () => walletConfig,
-				account: () => ACCOUNT,
-				chainId: () => 1,
-				onChange: () => () => {}
+		await tellSending(
+			{
+				signer: {
+					wagmi: () => walletConfig,
+					account: () => ACCOUNT,
+					chainId: () => 1,
+					onChange: () => () => {}
+				},
+				errors: ERRORS
 			},
-			errors: ERRORS
-		});
+			READS
+		);
 		mockSimulateContract.mockReset().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
 		mockEstimateGas.mockReset().mockResolvedValue(200_000n);
@@ -98,6 +100,23 @@ describe('writeContract', () => {
 
 		expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
+	});
+
+	// The chain is told once, the one the app reads (`configure({ chain })`).
+	// Until 2026-12-24 the flow settings named the chain to send on a second
+	// time, and a write went by that one whatever chain the reads were on
+	it('pins a write, its simulation and its gas estimate to the chain the app reads', async () => {
+		configure({ chain: { id: () => 10 } });
+		try {
+			await writeContract(params());
+
+			expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
+			expect(mockEstimateGas.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
+			expect(mockGetBytecode.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
+			expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
+		} finally {
+			configure({ chain: { id: () => 1 } });
+		}
 	});
 
 	it('does not let a write name another chain', async () => {
@@ -143,11 +162,19 @@ describe('writeContract', () => {
 	});
 
 	it('simulates with the call’s own ABI when the layer was told no errors', async () => {
-		await tellSending({ wagmi: READS });
+		await tellSending({}, READS);
 
 		await writeContract(params());
 
 		expect(mockSimulateContract.mock.calls[0]![1].abi).toEqual(VAULT);
+	});
+
+	it('refuses to send before the layer is told how it reaches the chain', async () => {
+		configure({ wagmi: null });
+
+		await expect(writeContract(params())).rejects.toThrow('configure({ wagmi })');
+		expect(mockSimulateContract).not.toHaveBeenCalled();
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 
 	it('refuses to send before the layer is told who signs', async () => {

@@ -3,7 +3,7 @@
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '#lib/web3state/index.js';
 import type { Address, EarnPosition } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 
 /**
@@ -19,7 +19,7 @@ export async function readEarnPositions(account: Address): Promise<EarnPosition[
 			// A zero initialValue picked claimAllCollGains for a deposit that
 			// still has one
 			const [deposit, collGain, yieldGain, stashedColl, initialDeposit] = requireResults(
-				await readContracts(wagmiConfig, {
+				await readContracts({
 					contracts: [
 						{
 							...SP,

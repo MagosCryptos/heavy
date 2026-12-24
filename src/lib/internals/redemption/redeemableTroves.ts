@@ -2,7 +2,7 @@
 // from, read from the chain.
 
 import { readContract, readContracts } from '#lib/web3state/index.js';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import type { RedeemableTrove } from '#lib/internals/protocol/rules.js';
 
@@ -34,15 +34,13 @@ export async function fetchRedeemableTroves(
 
 	// Every trove the branch has is in this count, listed or not, so it bounds
 	// the paging, and says whether any trove is missing from the list
-	const total = Number(
-		await readContract(wagmiConfig, { ...troveManager, functionName: 'getTroveIdsCount' })
-	);
+	const total = Number(await readContract({ ...troveManager, functionName: 'getTroveIdsCount' }));
 
 	// From the tail, the lowest interest rate first. A negative start index
 	// counts from the tail: -1 is the tail itself, -(n + 1) the n-th trove from it
 	const listed = [];
 	for (let offset = 0; offset < total; offset += pageSize) {
-		const page = await readContract(wagmiConfig, {
+		const page = await readContract({
 			...multiTroveGetter,
 			functionName: 'getMultipleSortedTroves',
 			args: [BigInt(branchId), -BigInt(offset) - 1n, BigInt(pageSize)]
@@ -72,7 +70,7 @@ async function readUnlistedTroves(
 ): Promise<RedeemableTrove[]> {
 	const troveManager = getBranchContract(branchId, 'TroveManager');
 
-	const ids = await readContracts(wagmiConfig, {
+	const ids = await readContracts({
 		allowFailure: false,
 		contracts: Array.from({ length: total }, (_, index) => ({
 			...troveManager,
@@ -83,7 +81,7 @@ async function readUnlistedTroves(
 	const unlisted = ids.filter((id) => !listed.has(id));
 	if (unlisted.length === 0) return [];
 
-	const data = await readContracts(wagmiConfig, {
+	const data = await readContracts({
 		allowFailure: false,
 		contracts: unlisted.map((id) => ({
 			...troveManager,

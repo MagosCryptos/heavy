@@ -5,7 +5,7 @@
 
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '#lib/web3state/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { isLiveStatus, sameAddress } from './chainIndex.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
@@ -29,7 +29,7 @@ export async function findTroveById(idText: string, owner: Address): Promise<Tro
 	const troveId = parseTroveId(idText);
 	if (troveId === null) return { kind: 'invalid' };
 
-	const statuses = await readContracts(wagmiConfig, {
+	const statuses = await readContracts({
 		allowFailure: false,
 		contracts: BRANCHES.map((b) => ({
 			...getBranchContract(b.id, 'TroveManager'),
@@ -42,7 +42,7 @@ export async function findTroveById(idText: string, owner: Address): Promise<Tro
 		return statuses.some((s) => Number(s) !== 0) ? { kind: 'closed' } : { kind: 'notFound' };
 	}
 
-	const owners = await readContracts(wagmiConfig, {
+	const owners = await readContracts({
 		allowFailure: false,
 		contracts: live.map((branchId) => ({
 			...getBranchContract(branchId, 'TroveNFT'),

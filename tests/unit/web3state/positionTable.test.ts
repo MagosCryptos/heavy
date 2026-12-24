@@ -8,6 +8,14 @@ vi.mock('#lib/web3state/turn.js', () => ({
 	inThisTurn: (made: number) => made === turns.now
 }));
 
+// How the head is asked for is the test's own: the real one asks a node
+// (head.ts), through the config the layer was told
+const asked = vi.hoisted(() => ({
+	ask: (_chain: number): Promise<{ number: bigint; hash: `0x${string}` }> =>
+		Promise.reject(new Error('No head is asked for'))
+}));
+vi.mock('#lib/web3state/head.js', () => ({ headOf: (chain: number) => asked.ask(chain) }));
+
 import type { Block, Pin } from '#lib/web3state/position.js';
 import { blockAt } from '../../mocks/blocks.js';
 import {
@@ -74,14 +82,12 @@ function realPosition(chain = 1) {
 			if (event === 'a turn ends') {
 				// Nothing but the turn
 			} else if (event === 'call') {
-				const pin = pinFor(
-					chain,
-					() =>
-						new Promise<Block>((answer, fail) => {
-							asks++;
-							asking.push({ answer, fail: () => fail(new Error('The head could not be asked')) });
-						})
-				);
+				asked.ask = () =>
+					new Promise<Block>((answer, fail) => {
+						asks++;
+						asking.push({ answer, fail: () => fail(new Error('The head could not be asked')) });
+					});
+				const pin = pinFor(chain);
 				let index = handed.findIndex((each) => each.pin === pin);
 				if (index < 0) {
 					const entry: (typeof handed)[number] = { pin, ended: null };
@@ -395,7 +401,8 @@ describe('the table of the block position', () => {
 			minedAt(1, block('1a'));
 
 			headPushed(1, block('3a'));
-			await pinFor(1, async () => block('3b')).block;
+			asked.ask = async () => block('3b');
+			await pinFor(1).block;
 			blockLeft(1, block('1a'));
 
 			expect(minedFloor(1)).toEqual(block('1a'));
@@ -411,9 +418,8 @@ describe('the table of the block position', () => {
 
 			expect(minedFloor(1)).toEqual(block('2a'));
 			expect(floorOf(1)).toEqual(block('2b'));
-			expect(pinFor(1, () => Promise.reject(new Error('No head is asked for'))).known).toEqual(
-				block('2b')
-			);
+			asked.ask = () => Promise.reject(new Error('No head is asked for'));
+			expect(pinFor(1).known).toEqual(block('2b'));
 
 			landedBy(1, block('1a'));
 			expect(minedFloor(1)).toEqual(block('2a'));
@@ -423,7 +429,10 @@ describe('the table of the block position', () => {
 	// The worlds walked have three numbers at most, so nothing in them is
 	// ever forgotten: how many blocks are remembered is said here
 	describe('remembers the last 64 blocks learnt', () => {
-		const pinned = () => pinFor(1, () => Promise.reject(new Error('No head is asked for'))).known;
+		const pinned = () => {
+			asked.ask = () => Promise.reject(new Error('No head is asked for'));
+			return pinFor(1).known;
+		};
 
 		// Block 1, then the head at 100, then as many blocks below it as `more`
 		const learn = (more: number) => {

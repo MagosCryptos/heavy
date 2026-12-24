@@ -7,7 +7,7 @@ import {
 	type WalletAnswer,
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { approvalSteps } from './approvals.js';
 import {
 	formatSbold,
@@ -40,7 +40,7 @@ export async function getSboldDepositSteps(
 	if (isSboldEnabled() && SBOLD_ADDRESS) {
 		// Before the approval, which was asked for, and paid for, and left in
 		// place by a deposit the vault then refused
-		const most = await readContract(wagmiConfig, {
+		const most = await readContract({
 			...getSboldContract(),
 			functionName: 'maxDeposit',
 			args: [request.account]
@@ -82,7 +82,7 @@ export async function getSboldDepositSteps(
 async function executeSboldDeposit(request: SboldDepositRequest): Promise<WalletAnswer> {
 	const sboldContract = getSboldContract();
 
-	const shares = await readContract(wagmiConfig, {
+	const shares = await readContract({
 		...sboldContract,
 		functionName: 'previewDeposit',
 		args: [request.boldAmount]
@@ -123,7 +123,7 @@ export async function getSboldRedeemSteps(
 async function executeSboldRedeem(request: SboldRedeemRequest): Promise<WalletAnswer> {
 	const sboldContract = getSboldContract();
 
-	const assets = await readContract(wagmiConfig, {
+	const assets = await readContract({
 		...sboldContract,
 		functionName: 'previewRedeem',
 		args: [request.sboldAmount]

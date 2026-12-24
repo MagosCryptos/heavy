@@ -42,7 +42,7 @@ const balanceOf = (account: `0x${string}`) =>
 const alone = { every: Infinity, invalidatedBy: [] } as const;
 
 // Readers as an app writes them: async functions that ask through the layer
-const readBalance = (account: `0x${string}`) => readContract(config, balanceOf(account));
+const readBalance = (account: `0x${string}`) => readContract(balanceOf(account));
 const readStats = () => sharedRequest(['https://api.example/stats'], async () => 'stats');
 
 describe('the block a Web3Value was read at', () => {
@@ -112,7 +112,7 @@ describe('the block a Web3Value was read at', () => {
 
 	it('is none for a value whose read named its own block', async () => {
 		const readPending = (account: `0x${string}`) =>
-			readContract(config, { ...balanceOf(account), blockTag: 'pending' });
+			readContract({ ...balanceOf(account), blockTag: 'pending' });
 		const value = new Web3Value({ label: 'read pending', read: readPending, of: () => [ALICE] });
 
 		await value.freshValue();
@@ -181,7 +181,7 @@ describe('the block a Web3Value was read at', () => {
 		const both = new Web3Value({
 			label: 'read at two blocks',
 			read: async () => {
-				const first = readContract(config, balanceOf(TOKEN));
+				const first = readContract(balanceOf(TOKEN));
 				// A turn later, as whoever reads in order to act asks: the chain
 				// has another block by now
 				await Promise.resolve();
@@ -245,7 +245,7 @@ describe('the block a Web3Value was read at', () => {
 
 	it('is none for a value whose read began by asking another chain than the app reads', async () => {
 		const readElsewhere = (account: `0x${string}`) =>
-			readContract(config, { ...balanceOf(account), chainId: 11155111 } as never);
+			readContract({ ...balanceOf(account), chainId: 11155111 } as never);
 		const value = new Web3Value({
 			label: 'read elsewhere',
 			read: readElsewhere,

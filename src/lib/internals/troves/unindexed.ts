@@ -7,7 +7,7 @@
 
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContracts } from '#lib/web3state/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import type { Trove } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
 import type { Address } from '#lib/types/index.js';
@@ -27,7 +27,7 @@ const NONE: Unindexed = { rows: [], reads: [], missing: 0 };
 
 /** The TroveNFTs `owner` holds on each branch, in BRANCHES order: one multicall */
 async function readNftBalances(owner: Address): Promise<number[]> {
-	const balances = await readContracts(wagmiConfig, {
+	const balances = await readContracts({
 		allowFailure: false,
 		contracts: BRANCHES.map((branch) => ({
 			...getBranchContract(branch.id, 'TroveNFT'),

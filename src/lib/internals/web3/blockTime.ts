@@ -5,7 +5,7 @@
 
 import { multicall3Abi } from 'viem';
 import { readContract } from '#lib/web3state/index.js';
-import { MULTICALL3_ADDRESS, wagmiConfig } from './config.js';
+import { MULTICALL3_ADDRESS } from './config.js';
 
 /**
  * The time of the block the page reads at, in Unix seconds. Multicall3 says
@@ -13,7 +13,7 @@ import { MULTICALL3_ADDRESS, wagmiConfig } from './config.js';
  * state they show and takes no request of its own.
  */
 export function readBlockTime(): Promise<bigint> {
-	return readContract(wagmiConfig, {
+	return readContract({
 		address: MULTICALL3_ADDRESS,
 		abi: multicall3Abi,
 		functionName: 'getCurrentBlockTimestamp'

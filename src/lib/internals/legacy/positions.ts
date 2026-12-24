@@ -14,7 +14,6 @@ import {
 	TroveNFT
 } from '#lib/internals/abi/index.js';
 import { LEGACY, type LegacyBranchId } from '../../../config/legacy.js';
-import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 import { legacyCloseRoute, type LegacyTrove } from '#lib/internals/protocol/rules.js';
 import type { Address } from '#lib/types/index.js';
@@ -60,7 +59,7 @@ type Call = { address: Address; abi: Abi; functionName: string; args?: readonly 
 
 async function read(contracts: Call[], label: string): Promise<unknown[]> {
 	if (contracts.length === 0) return [];
-	return requireResults(await readContracts(wagmiConfig, { contracts, allowFailure: true }), label);
+	return requireResults(await readContracts({ contracts, allowFailure: true }), label);
 }
 
 /**

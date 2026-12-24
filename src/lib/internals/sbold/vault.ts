@@ -9,7 +9,6 @@ import { zeroAddress } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { SBoldAbi } from '#lib/internals/abi/index.js';
 import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '#lib/internals/web3/env.js';
-import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { readContract } from '#lib/web3state/index.js';
 
 // Re-export config functions
@@ -75,12 +74,12 @@ export async function getSboldPosition(account: Address): Promise<SboldPosition 
 
 	const contract = getSboldContract();
 	const [sboldBalance, redeemable] = await Promise.all([
-		readContract(wagmiConfig, {
+		readContract({
 			...contract,
 			functionName: 'balanceOf',
 			args: [account]
 		}),
-		readContract(wagmiConfig, {
+		readContract({
 			...contract,
 			functionName: 'maxRedeem',
 			args: [account]
@@ -91,7 +90,7 @@ export async function getSboldPosition(account: Address): Promise<SboldPosition 
 	const boldValue =
 		sboldBalance === 0n
 			? 0n
-			: await readContract(wagmiConfig, {
+			: await readContract({
 					...contract,
 					functionName: 'convertToAssets',
 					args: [sboldBalance]
@@ -123,14 +122,14 @@ export async function previewSboldDeposit(boldAmount: bigint): Promise<SboldDepo
 	const contract = getSboldContract();
 
 	// Get shares from deposit
-	const sboldAmount = await readContract(wagmiConfig, {
+	const sboldAmount = await readContract({
 		...contract,
 		functionName: 'previewDeposit',
 		args: [boldAmount]
 	});
 
 	// Calculate the BOLD value of those shares to find the fee
-	const boldMinusFee = await readContract(wagmiConfig, {
+	const boldMinusFee = await readContract({
 		...contract,
 		functionName: 'convertToAssets',
 		args: [sboldAmount]
@@ -161,7 +160,7 @@ export async function previewSboldRedeem(sboldAmount: bigint): Promise<SboldRede
 		return null;
 	}
 
-	const boldAmount = await readContract(wagmiConfig, {
+	const boldAmount = await readContract({
 		...getSboldContract(),
 		functionName: 'previewRedeem',
 		args: [sboldAmount]
@@ -184,16 +183,16 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 	const contract = getSboldContract();
 
 	const [totalSupply, fragments, maxDeposit] = await Promise.all([
-		readContract(wagmiConfig, {
+		readContract({
 			...contract,
 			functionName: 'totalSupply'
 		}),
-		readContract(wagmiConfig, {
+		readContract({
 			...contract,
 			functionName: 'calcFragments'
 		}),
 		// The same for every account
-		readContract(wagmiConfig, {
+		readContract({
 			...contract,
 			functionName: 'maxDeposit',
 			args: [zeroAddress]
@@ -206,7 +205,7 @@ export async function getSboldStats(): Promise<SboldStats | null> {
 	const branchCount = BRANCHES.length;
 	const spsResults = await Promise.all(
 		Array.from({ length: branchCount }, (_, i) =>
-			readContract(wagmiConfig, {
+			readContract({
 				...contract,
 				functionName: 'sps',
 				args: [BigInt(i)]

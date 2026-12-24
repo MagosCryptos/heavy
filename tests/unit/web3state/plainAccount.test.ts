@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getBytecode, type Config } from '@wagmi/core';
-import { isPlainAccount } from '#lib/web3state/index.js';
+import { configure, isPlainAccount } from '#lib/web3state/index.js';
 
 // Decides whether a write is sent with gas over its estimate, and, for the
 // app, whether a permit is asked for, which only a key's own signature passes
@@ -12,9 +12,10 @@ const CONTRACT_CODE = '0x608060405234801561001057600080fd5b50';
 // 0xef0100 and the address delegated to
 const DELEGATED_CODE = `0xef0100${'22'.repeat(20)}`;
 const READS = { id: 'read-config' } as unknown as Config;
+configure({ wagmi: READS });
 
 const code = vi.mocked(getBytecode);
-const ask = () => isPlainAccount(READS, { address: ADDRESS, chainId: 1 });
+const ask = () => isPlainAccount({ address: ADDRESS, chainId: 1 });
 
 describe('isPlainAccount', () => {
 	beforeEach(() => {

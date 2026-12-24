@@ -2,7 +2,7 @@
 // Uses HintHelpers contract to predict fees before transaction execution
 
 import { readContract } from '#lib/web3state/index.js';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 /**
@@ -16,7 +16,7 @@ export async function predictOpenTroveUpfrontFee(
 ): Promise<bigint> {
 	const hintHelpers = getProtocolContract('HintHelpers');
 
-	return readContract(wagmiConfig, {
+	return readContract({
 		...hintHelpers,
 		functionName: 'predictOpenTroveUpfrontFee',
 		args: [BigInt(branchId), borrowedAmount, interestRate]
@@ -34,7 +34,7 @@ export async function predictOpenTroveAndJoinBatchUpfrontFee(
 ): Promise<bigint> {
 	const hintHelpers = getProtocolContract('HintHelpers');
 
-	return readContract(wagmiConfig, {
+	return readContract({
 		...hintHelpers,
 		functionName: 'predictOpenTroveAndJoinBatchUpfrontFee',
 		args: [BigInt(branchId), borrowedAmount, batchAddress]
@@ -73,7 +73,7 @@ export async function predictAdjustTroveUpfrontFee(
 ): Promise<bigint> {
 	const hintHelpers = getProtocolContract('HintHelpers');
 
-	return readContract(wagmiConfig, {
+	return readContract({
 		...hintHelpers,
 		functionName: 'predictAdjustTroveUpfrontFee',
 		args: [BigInt(branchId), troveId, debtIncrease]
@@ -91,7 +91,7 @@ export async function predictAdjustInterestRateUpfrontFee(
 ): Promise<bigint> {
 	const hintHelpers = getProtocolContract('HintHelpers');
 
-	return readContract(wagmiConfig, {
+	return readContract({
 		...hintHelpers,
 		functionName: 'predictAdjustInterestRateUpfrontFee',
 		args: [BigInt(branchId), troveId, newInterestRate]
@@ -109,7 +109,7 @@ export async function predictJoinBatchUpfrontFee(
 ): Promise<bigint> {
 	const hintHelpers = getProtocolContract('HintHelpers');
 
-	return readContract(wagmiConfig, {
+	return readContract({
 		...hintHelpers,
 		functionName: 'predictJoinBatchInterestRateUpfrontFee',
 		args: [BigInt(branchId), troveId, batchAddress]
@@ -127,7 +127,7 @@ export async function predictRemoveFromBatchUpfrontFee(
 ): Promise<bigint> {
 	const hintHelpers = getProtocolContract('HintHelpers');
 
-	return readContract(wagmiConfig, {
+	return readContract({
 		...hintHelpers,
 		functionName: 'predictRemoveFromBatchUpfrontFee',
 		args: [BigInt(branchId), troveId, newInterestRate]

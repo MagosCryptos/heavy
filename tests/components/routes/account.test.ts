@@ -3,6 +3,7 @@ import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+import { headMovingOn } from '../../mocks/blocks.js';
 
 /**
  * The account page: balances and every position, for the connected wallet
@@ -172,6 +173,9 @@ beforeEach(async () => {
 		}
 	};
 
+	// Nothing here reads the chain but the block clock, which asks for the
+	// head once a block time and beats for a new block
+	vi.doMock('#lib/web3state/head.js', () => ({ headOf: headMovingOn() }));
 	vi.doMock(
 		'#lib/state/index.js',
 		() =>

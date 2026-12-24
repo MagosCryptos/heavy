@@ -1,6 +1,6 @@
 import { readContracts } from '#lib/web3state/index.js';
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 
 /**
  * The batch managers among `addresses` on a branch, with their figures and
@@ -26,7 +26,7 @@ export async function readBatchManagers(
 	const managers = addresses.map((address) => address.toLowerCase() as Address);
 
 	const [batches, bounds] = await Promise.all([
-		readContracts(wagmiConfig, {
+		readContracts({
 			allowFailure: false,
 			contracts: managers.map((manager) => ({
 				...troveManager,
@@ -34,7 +34,7 @@ export async function readBatchManagers(
 				args: [manager] as const
 			}))
 		}),
-		readContracts(wagmiConfig, {
+		readContracts({
 			allowFailure: false,
 			contracts: managers.map((manager) => ({
 				...borrowerOperations,

@@ -98,7 +98,9 @@ vi.mock('#lib/web3state/blockClock.js', () => ({
 		const stop = vi.fn();
 		blockTicks.push({ tick, stop });
 		return stop;
-	}
+	},
+	// What the test kit empties after each test: this clock keeps no beat
+	forgetBeats: () => {}
 }));
 
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {

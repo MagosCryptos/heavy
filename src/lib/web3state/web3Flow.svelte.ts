@@ -8,13 +8,14 @@
 // It is one run: made for one request, and done with once it has succeeded or
 // been stopped. Which one is on screen, what is shown around it (a summary,
 // where its buttons lead) and what replaces what are whoever holds it's. What
-// every flow of an app shares (who signs, on which chain, how a failure is
-// said) the app tells the layer once: `configure({ flows })`.
+// every flow of an app shares (who signs, how a failure is said) the app
+// tells the layer once: `configure({ flows })`.
 
 import type { Config } from '@wagmi/core';
 import type { Abi, Address, Hash } from 'viem';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
+import { chainId as chainNow } from './position.js';
 import { flowSettings } from './config.js';
 import { contain, worded } from './contain.js';
 import { drop, type Tag } from './invalidation.js';
@@ -28,13 +29,12 @@ import { isSimulationRevert } from './write.js';
 
 /** What every flow of the app shares, told once (`configure({ flows })`) */
 export interface Web3FlowSettings {
-	/** The read config: receipts and the chain head are read through it */
-	wagmi: Config;
 	/** The wallet, as the app holds it */
 	signer: {
 		/**
 		 * The config that holds the wallet's connection, which a call is signed
-		 * through; `wagmi` where it is left out, or null (not loaded yet)
+		 * through; the one the layer reads through (`configure({ wagmi })`)
+		 * where it is left out, or null (not loaded yet)
 		 */
 		wagmi?: () => Config | null;
 		/**
@@ -47,8 +47,6 @@ export interface Web3FlowSettings {
 		/** Has `changed` called whenever either changes, until the stop it returns */
 		onChange: (changed: () => void) => () => unknown;
 	};
-	/** The chain every step is sent on */
-	chain: { id: number };
 	/**
 	 * The errors a call can revert with beside those its own ABI declares,
 	 * since a revert bubbles up through a contract that declares none of it:
@@ -64,7 +62,7 @@ export interface Web3FlowSettings {
 	 * the layer holds no sentence of its own
 	 */
 	messages: {
-		/** A step is refused: the wallet is on another chain than `chain` */
+		/** A step is refused: the wallet is on another chain than the app reads */
 		wrongNetwork: string;
 		/** A step is refused: no account is connected */
 		disconnected: string;
@@ -231,7 +229,7 @@ export class Web3Flow {
 	 * Rejects with what building failed with (the flow is then spent).
 	 */
 	async build(): Promise<void> {
-		const { wagmi, deferralFor, describe, describeStart, lookUpSent } = flowSettings();
+		const { deferralFor, describe, describeStart, lookUpSent } = flowSettings();
 		const { steps, invalidates, review } = this.#options;
 
 		this.status = 'building';
@@ -264,7 +262,6 @@ export class Web3Flow {
 				new Web3FlowStep(
 					options,
 					new Web3Transaction({
-						wagmi,
 						send: async () => {
 							// Nothing has been sent for this step yet, so this is the
 							// last point at which refusing costs nothing
@@ -552,13 +549,13 @@ export class Web3Flow {
 
 	/**
 	 * Refuse to send unless the wallet is still the account the flow was made
-	 * for, on the chain the app is on: to fail with an explanation before the
-	 * wallet ever prompts.
+	 * for, on the chain the app reads, which is the one a step is sent on: to
+	 * fail with an explanation before the wallet ever prompts.
 	 */
 	#assertSigner() {
-		const { signer, chain, messages } = flowSettings();
+		const { signer, messages } = flowSettings();
 		const chainId = signer.chainId();
-		if (chainId !== undefined && chainId !== chain.id)
+		if (chainId !== undefined && chainId !== chainNow())
 			throw new SignerRefused(messages.wrongNetwork);
 
 		const connected = signer.account()?.toLowerCase();

@@ -1,10 +1,20 @@
 import { afterEach, expect, vi } from 'vitest';
-import { emptyCache } from '#lib/web3state/testing.svelte.js';
-import { configure } from '#lib/web3state/config.js';
-import { WEB3STATE_TIMINGS } from '#lib/utils/timing.js';
+import type { Config } from '@wagmi/core';
 
-// As the root layout does when the app starts
-configure(WEB3STATE_TIMINGS);
+// The layer is told as the root layout tells it when the app starts, each
+// time it is loaded: a test that resets the modules loads it anew, and that
+// one is told too. The config is one no chain answers through: a test
+// replaces wagmi's functions, which are handed it, or tells the layer a
+// config of its own (`configure({ wagmi })`)
+vi.mock('#lib/web3state/config.js', async (importOriginal) => {
+	const layer = await importOriginal<typeof import('#lib/web3state/config.js')>();
+	const { WEB3STATE_TIMINGS } = await import('#lib/utils/timing.js');
+	layer.configure({
+		...WEB3STATE_TIMINGS,
+		wagmi: { chains: [], getClient: () => undefined } as unknown as Config
+	});
+	return layer;
+});
 
 // No test reads over the network: a `fetch` nobody replaced is refused, and
 // fails the test that was running when it was called. A test that means to
@@ -18,8 +28,11 @@ globalThis.fetch = (input) => {
 };
 
 // What a test read is not cached for the next test.
-// Only that: the state objects live for the whole file, as for the life of a page
-afterEach(() => {
+// Only that: the state objects live for the whole file, as for the life of a page.
+// The layer is loaded here, not as this file is: loaded before a test file's
+// mocks are made, what of it reaches the chain would keep the real wagmi
+afterEach(async () => {
+	const { emptyCache } = await import('#lib/web3state/testing.svelte.js');
 	emptyCache();
 	const fetched = overTheNetwork.splice(0);
 	expect(fetched, 'read over the network').toEqual([]);

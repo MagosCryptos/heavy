@@ -1,7 +1,7 @@
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { parseAbi, zeroAddress } from 'viem';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import { Web3Value, readContract, simulateRead } from '#lib/web3state/index.js';
 import { untrack } from 'svelte';
 
@@ -42,7 +42,7 @@ export async function readPrice(
 	const symbol = BRANCHES[branchId]!.symbol;
 	const PriceFeed = getBranchContract(branchId, 'PriceFeed');
 	const knownFailed = previous?.oracleFailed ?? false;
-	const gaveUp = readContract(wagmiConfig, {
+	const gaveUp = readContract({
 		address: PriceFeed.address,
 		abi: PRICE_SOURCE,
 		functionName: 'priceSource'
@@ -52,7 +52,7 @@ export async function readPrice(
 	);
 
 	try {
-		const { result } = await simulateRead(wagmiConfig, {
+		const { result } = await simulateRead({
 			...PriceFeed,
 			functionName: 'fetchPrice',
 			account: zeroAddress
@@ -67,7 +67,7 @@ export async function readPrice(
 		const oracleFailed = (await gaveUp) || knownFailed;
 		// lastGoodPrice never reverts, but can be stale on shutdown branches
 		try {
-			const price = await readContract(wagmiConfig, {
+			const price = await readContract({
 				...PriceFeed,
 				functionName: 'lastGoodPrice'
 			});

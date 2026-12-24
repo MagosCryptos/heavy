@@ -153,7 +153,7 @@ describe('prices', () => {
 			await watch(prices);
 
 			expect(mockSimulateContract).toHaveBeenCalledWith(
-				{},
+				expect.anything(),
 				expect.objectContaining({
 					functionName: 'fetchPrice',
 					// zero address lets the simulation run without a connected wallet
@@ -162,7 +162,7 @@ describe('prices', () => {
 			);
 			expect(prices.prices.ETH).toBe(ETH_PRICE);
 			expect(mockReadContract).not.toHaveBeenCalledWith(
-				{},
+				expect.anything(),
 				expect.objectContaining({ functionName: 'lastGoodPrice' })
 			);
 		});
@@ -177,7 +177,7 @@ describe('prices', () => {
 
 			expect(callsAt(mockSimulateContract, 0)).toHaveLength(1);
 			expect(mockReadContract).toHaveBeenCalledWith(
-				{},
+				expect.anything(),
 				expect.objectContaining({
 					functionName: 'lastGoodPrice'
 				})

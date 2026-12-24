@@ -60,6 +60,7 @@ import {
  */
 
 const config = { chains: [] } as unknown as Config;
+configure({ wagmi: config });
 const TOKEN = '0x00000000000000000000000000000000000000aa';
 const ALICE = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
 const BOB = '0x00000000000000000000000000000000000000b0';
@@ -171,27 +172,27 @@ function answer() {
 function make(kind: Kind, block: Record<string, unknown> = {}): Promise<unknown> {
 	switch (kind) {
 		case 'a plain call':
-			return readContract(config, { ...balanceOf(ALICE), ...block } as never);
+			return readContract({ ...balanceOf(ALICE), ...block } as never);
 		case 'a call that names who makes it':
-			return readContract(config, { ...balanceOf(ALICE), account: BOB, ...block } as never);
+			return readContract({ ...balanceOf(ALICE), account: BOB, ...block } as never);
 		case 'a batch of two calls':
-			return readContracts(config, {
+			return readContracts({
 				contracts: [balanceOf(ALICE), balanceOf(BOB)],
 				...block
 			} as never);
 		case 'a batch of two calls that names who makes them':
-			return readContracts(config, {
+			return readContracts({
 				contracts: [balanceOf(ALICE), balanceOf(BOB)],
 				account: BOB,
 				...block
 			} as never);
 		case 'a balance':
-			return getBalance(config, { address: ALICE, ...block } as never);
+			return getBalance({ address: ALICE, ...block } as never);
 		case 'a count of an account’s mined transactions':
-			return minedCount(config, { address: ALICE, chainId: 1 });
+			return minedCount({ address: ALICE, chainId: 1 });
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
-			return simulateRead(config, {
+			return simulateRead({
 				...balanceOf(ALICE),
 				account: zeroAddress,
 				...block
@@ -319,11 +320,11 @@ describe('the table of how a read of the chain goes out', () => {
 		// The chain a read names is the one whose Multicall3 answers it
 		it('asks or not by the chain of the read, whichever chain the app reads', async () => {
 			configure({ chain: { id: () => 1, confirmsBlock: (chainId) => chainId !== 5 } });
-			await readContract(config, { ...balanceOf(ALICE), chainId: 5 } as never);
+			await readContract({ ...balanceOf(ALICE), chainId: 5 } as never);
 			expect(log.map((each) => each.confirmed)).toEqual([false]);
 
 			configure({ chain: { id: () => 5, confirmsBlock: (chainId) => chainId !== 5 } });
-			await readContract(config, { ...balanceOf(BOB), chainId: 1 } as never);
+			await readContract({ ...balanceOf(BOB), chainId: 1 } as never);
 			expect(log.map((each) => each.confirmed)).toEqual([false, true]);
 		});
 

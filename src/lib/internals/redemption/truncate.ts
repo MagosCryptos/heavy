@@ -2,7 +2,7 @@
 
 import { simulateRead } from '#lib/web3state/index.js';
 import { zeroAddress } from 'viem';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import type { RedemptionSimulation } from '#lib/internals/protocol/rules.js';
 
 /**
@@ -16,7 +16,7 @@ export async function simulateRedemption(
 ): Promise<RedemptionSimulation> {
 	const redemptionHelper = getProtocolContract('RedemptionHelper');
 
-	const { result } = await simulateRead(wagmiConfig, {
+	const { result } = await simulateRead({
 		...redemptionHelper,
 		functionName: 'truncateRedemption',
 		args: [boldAmount, BigInt(maxIterationsPerCollateral)],

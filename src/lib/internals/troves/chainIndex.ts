@@ -13,7 +13,7 @@
 
 import { BRANCHES } from '#lib/internals/web3/env.js';
 import { readContract, readContracts } from '#lib/web3state/index.js';
-import { wagmiConfig, getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';
 import { getDirectTroveId, getZapperTroveId } from '#lib/internals/troves/ownerIndex.js';
 import { TROVE_STATUS_ACTIVE, TROVE_STATUS_ZOMBIE } from '#lib/internals/troves/troveData.js';
 import type { Address, BranchId } from '#lib/types/index.js';
@@ -56,7 +56,7 @@ async function findOnBranch(
 	branchId: BranchId,
 	owner: Address
 ): Promise<{ troveIds: bigint[]; missing: number }> {
-	const balance = await readContract(wagmiConfig, {
+	const balance = await readContract({
 		...getBranchContract(branchId, 'TroveNFT'),
 		functionName: 'balanceOf',
 		args: [owner]
@@ -79,7 +79,7 @@ async function scanOwnerIndexes(branchId: BranchId, owner: Address): Promise<big
 	}
 
 	const troveManager = getBranchContract(branchId, 'TroveManager');
-	const statuses = await readContracts(wagmiConfig, {
+	const statuses = await readContracts({
 		allowFailure: false,
 		contracts: candidates.map((id) => ({
 			...troveManager,
@@ -94,7 +94,7 @@ async function scanOwnerIndexes(branchId: BranchId, owner: Address): Promise<big
 
 	// The NFT may have been passed on since
 	const nft = getBranchContract(branchId, 'TroveNFT');
-	const owners = await readContracts(wagmiConfig, {
+	const owners = await readContracts({
 		allowFailure: false,
 		contracts: live.map((id) => ({ ...nft, functionName: 'ownerOf' as const, args: [id] as const }))
 	});
@@ -106,7 +106,7 @@ async function scanOwnerIndexes(branchId: BranchId, owner: Address): Promise<big
 
 /** The troves in the branch's sorted list whose NFT the owner holds */
 async function scanSortedList(branchId: BranchId, owner: Address): Promise<bigint[]> {
-	const size = await readContract(wagmiConfig, {
+	const size = await readContract({
 		...getBranchContract(branchId, 'SortedTroves'),
 		functionName: 'getSize'
 	});
@@ -116,7 +116,7 @@ async function scanSortedList(branchId: BranchId, owner: Address): Promise<bigin
 	for (let start = 0n; start < size; start += SORTED_LIST_CHUNK) starts.push(start);
 	const chunks = await Promise.all(
 		starts.map((start) =>
-			readContract(wagmiConfig, {
+			readContract({
 				...getter,
 				functionName: 'getMultipleSortedTroves',
 				args: [BigInt(branchId), start, SORTED_LIST_CHUNK]
@@ -129,7 +129,7 @@ async function scanSortedList(branchId: BranchId, owner: Address): Promise<bigin
 	// A trove closed since the list was read has no NFT, and its ownerOf
 	// reverts; only a read where every call failed is an error
 	const nft = getBranchContract(branchId, 'TroveNFT');
-	const owners = await readContracts(wagmiConfig, {
+	const owners = await readContracts({
 		contracts: ids.map((id) => ({ ...nft, functionName: 'ownerOf' as const, args: [id] as const }))
 	});
 	if (owners.every((r) => r.status === 'failure')) {

@@ -8,6 +8,7 @@
 	import { untrack, type Component, type Snippet } from 'svelte';
 	import { setFlowContext, type FlowContext } from '../../src/lib/state/transactions/index.js';
 	import { FLOW_SETTINGS } from '../../src/lib/state/transactions/flowSettings.js';
+	import { READ_CONFIG } from '../../src/lib/state/sources/chainSettings.js';
 	import { configure } from '../../src/lib/web3state/index.js';
 
 	let {
@@ -23,7 +24,7 @@
 		flowContext: object;
 	} = $props();
 
-	configure({ flows: FLOW_SETTINGS });
+	configure({ wagmi: READ_CONFIG, flows: FLOW_SETTINGS });
 	setFlowContext(untrack(() => flowContext) as FlowContext);
 </script>
 

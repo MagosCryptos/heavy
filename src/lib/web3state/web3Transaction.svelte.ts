@@ -11,9 +11,10 @@
 // summary to confirm first, and what a failure is said as, are whoever runs
 // them's.
 
-import { getTransactionReceipt, type Config } from '@wagmi/core';
+import { getTransactionReceipt } from '@wagmi/core';
 import type { Hash, TransactionReceipt } from 'viem';
 import { chainMoved } from './calls.js';
+import { wagmiConfig } from './config.js';
 import { invalidate, type Tag } from './invalidation.js';
 import {
 	awaitMined,
@@ -33,8 +34,6 @@ import type { WalletAnswer } from './write.js';
 import { Web3TransactionError } from './web3TransactionError.js';
 
 interface Web3TransactionOptions {
-	/** The read config: receipts and the chain head are read through it */
-	wagmi: Config;
 	/**
 	 * Asks the wallet and returns what it hands back: the transaction's hash,
 	 * or with `deferral` the id of a request (`writeContract`'s answer). It
@@ -74,7 +73,6 @@ interface Landed {
 
 /**
  *     const approval = new Web3Transaction({
- *       wagmi: wagmiConfig,
  *       send: () => writeContract({ ...approve }),
  *       invalidates: []
  *     });
@@ -185,13 +183,13 @@ export class Web3Transaction {
 	}
 
 	async #see(stopped: () => boolean, signal: AbortSignal): Promise<'done' | 'stopped'> {
-		const { wagmi, deferral } = this.#options;
+		const { deferral } = this.#options;
 
 		// What an earlier run sent, if anything
 		let receipt: TransactionReceipt | null = null;
 		if (this.hash) {
 			const sent = { hash: this.hash, chainId: this.#chain };
-			receipt = await getTransactionReceipt(wagmi, sent).catch(() => null);
+			receipt = await getTransactionReceipt(wagmiConfig(), sent).catch(() => null);
 			if (stopped()) return 'stopped';
 			// Mined while nothing waited for it (its wait failed): the reads
 			// follow it now, unless a wait had them follow it already
@@ -223,7 +221,7 @@ export class Web3Transaction {
 			// there is to wait for. Were anything else waited for first, it could
 			// come meanwhile, and the wallet be asked a second time
 			if (!this.asking) {
-				await readsReachMinedBlock(wagmi);
+				await readsReachMinedBlock();
 				if (stopped()) return 'stopped';
 				// On the chain as it is now: the transaction before has been mined
 				// since the last read, or the wallet's prompt stood open a while
@@ -337,13 +335,13 @@ export class Web3Transaction {
 	// The wait for `hash` to be mined, with the transaction's own record
 	// where the node it was sent through hands one back
 	async #mined(hash: Hash) {
-		const { wagmi, lookUpSent, deferral } = this.#options;
+		const { lookUpSent, deferral } = this.#options;
 		// The record held is of this transaction, or there is none: asked for
 		// here, and for nothing else
 		if (lookUpSent && !deferral && this.#sent?.hash !== hash) {
 			this.#sent = await findSent(hash, lookUpSent);
 		}
-		return awaitMined(wagmi, this.#chain, hash, this.#sent);
+		return awaitMined(this.#chain, hash, this.#sent);
 	}
 
 	// The reads follow each receipt of its own once, whichever comes upon it

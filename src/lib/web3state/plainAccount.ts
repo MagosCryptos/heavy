@@ -1,7 +1,8 @@
 // Whether an account signs its own transactions, read from its code
 
-import { getBytecode, type Config } from '@wagmi/core';
+import { getBytecode } from '@wagmi/core';
 import type { Address } from 'viem';
+import { wagmiConfig } from './config.js';
 
 // An account delegating to a contract under EIP-7702 has code too: 0xef0100
 // and the contract's address. It still signs its own transactions.
@@ -14,11 +15,14 @@ const DELEGATION_LENGTH = 2 + 2 * 23;
  * gas its own service works out, and whose signature `ecrecover` doesn't
  * check. Throws when the code can't be read.
  */
-export async function isPlainAccount(
-	config: Config,
-	{ address, chainId }: { address: Address; chainId?: number }
-): Promise<boolean> {
-	const code = await getBytecode(config, { address, chainId });
+export async function isPlainAccount({
+	address,
+	chainId
+}: {
+	address: Address;
+	chainId?: number;
+}): Promise<boolean> {
+	const code = await getBytecode(wagmiConfig(), { address, chainId });
 	return (
 		!code ||
 		code === '0x' ||

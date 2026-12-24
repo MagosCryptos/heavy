@@ -19,6 +19,7 @@ import {
 	readContracts,
 	simulateRead
 } from '#lib/web3state/chain.js';
+import { configure } from '#lib/web3state/config.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import {
 	CLIENTS,
@@ -190,30 +191,32 @@ const OWN_BLOCK: Record<Exclude<Named, 'no block'>, { asked: object; sent: unkno
 	}
 };
 
+// The read, through `config`: the layer is told it, as an app tells its own
 function make(config: Config, kind: Kind, block: object): Promise<unknown> {
+	configure({ wagmi: config });
 	switch (kind) {
 		case 'a plain call':
-			return readContract(config, { ...balanceOf(ALICE), ...block } as never);
+			return readContract({ ...balanceOf(ALICE), ...block } as never);
 		case 'a call that names who makes it':
-			return readContract(config, { ...balanceOf(ALICE), account: BOB, ...block } as never);
+			return readContract({ ...balanceOf(ALICE), account: BOB, ...block } as never);
 		case 'a batch of two calls':
-			return readContracts(config, {
+			return readContracts({
 				contracts: [balanceOf(ALICE), balanceOf(BOB)],
 				...block
 			} as never);
 		case 'a batch of two calls that names who makes them':
-			return readContracts(config, {
+			return readContracts({
 				contracts: [balanceOf(ALICE), balanceOf(BOB)],
 				account: BOB,
 				...block
 			} as never);
 		case 'a balance':
-			return getBalance(config, { address: ALICE, ...block } as never);
+			return getBalance({ address: ALICE, ...block } as never);
 		case 'a count of an account’s mined transactions':
-			return minedCount(config, { address: ALICE, chainId: 1 });
+			return minedCount({ address: ALICE, chainId: 1 });
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
-			return simulateRead(config, {
+			return simulateRead({
 				...balanceOf(ALICE),
 				account: zeroAddress,
 				...block
@@ -263,6 +266,8 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 		emptyCache();
 		requests = [];
 		ignoresTheBlock = () => false;
+		// What a test reads with no config of its own goes out through this one
+		configure({ wagmi: CONFIG['batches through Multicall3'] });
 	});
 
 	afterEach(() => {
@@ -296,7 +301,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 	// viem merges a call that names a field as undefined: it counts only
 	// what is defined
 	it('merges a call that names who makes it as undefined, with the confirmation', async () => {
-		await readContract(CONFIG['batches through Multicall3'], {
+		await readContract({
 			...balanceOf(ALICE),
 			account: undefined
 		} as never);
@@ -328,7 +333,6 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 	// block. The confirmation rode in the first, and what the others said was
 	// believed whatever block they were answered at
 	describe('a tick of many calls', () => {
-		const config = CONFIG['batches through Multicall3'];
 		const holder = (index: number): Address =>
 			`0x${(0xa0000 + index).toString(16).padStart(40, '0')}`;
 		type Ended = { values: readonly bigint[] } | { thrown: Error };
@@ -338,7 +342,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 				(thrown: Error) => ({ thrown })
 			);
 		const batchOf = async (holders: readonly Address[]) => {
-			const outcomes = await readContracts(config, { contracts: holders.map(balanceOf) });
+			const outcomes = await readContracts({ contracts: holders.map(balanceOf) });
 			return outcomes.map((each) => {
 				if (each.status === 'failure') throw each.error;
 				return each.result;
@@ -349,7 +353,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 			'read one by one': (holders: readonly Address[]) =>
 				holders.map((each) => ({
 					reads: [each],
-					ends: ended(readContract(config, balanceOf(each)).then((value) => [value]))
+					ends: ended(readContract(balanceOf(each)).then((value) => [value]))
 				})),
 			'read as one batch': (holders: readonly Address[]) => [
 				{ reads: holders, ends: ended(batchOf(holders)) }
@@ -422,10 +426,10 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 			chainHeadSeen({ chainId: mainnet.id, ...PIN });
 			const later = async () => {
 				for (let promises = 0; promises < 20; promises++) await null;
-				return readContract(config, balanceOf(BOB));
+				return readContract(balanceOf(BOB));
 			};
 
-			await Promise.all([readContract(config, balanceOf(ALICE)), later()]);
+			await Promise.all([readContract(balanceOf(ALICE)), later()]);
 
 			const carrying = requests.filter((request) => request.carries.length > 0);
 			expect(carrying.map((each) => each.carries.toSorted())).toEqual([
@@ -435,15 +439,16 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 
 		it('is read at the block that was the head as each call was made', async () => {
 			chainHeadSeen({ chainId: mainnet.id, ...PIN });
-			const before = readContract(config, balanceOf(ALICE));
+			const before = readContract(balanceOf(ALICE));
 			chainHeadSeen({ chainId: mainnet.id, ...NEXT });
-			const after = readContract(config, balanceOf(ALICE));
+			const after = readContract(balanceOf(ALICE));
 
 			expect(await Promise.all([before, after])).toEqual([PIN.number, NEXT.number]);
 		});
 
-		// The app reads through one config; a library's user may have two
-		it('is judged by the node that answered it, where a tick reads through two configs', async () => {
+		// The layer reads through the one config it was told. Told another
+		// within a tick, the two reads go out through two clients
+		it('is judged by the node that answered it, where the layer is told another config within a tick', async () => {
 			vi.useFakeTimers();
 			const other = createConfig({
 				chains: [mainnet],
@@ -451,8 +456,9 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 			});
 			ignoresTheBlock = (carries) => carries.includes('balanceOf BOB');
 
-			const right = ended(readContract(config, balanceOf(ALICE)).then((value) => [value]));
-			const wrong = ended(readContract(other, balanceOf(BOB)).then((value) => [value]));
+			const right = ended(readContract(balanceOf(ALICE)).then((value) => [value]));
+			configure({ wagmi: other });
+			const wrong = ended(readContract(balanceOf(BOB)).then((value) => [value]));
 			await vi.advanceTimersByTimeAsync(10_000);
 
 			expect(await right).toEqual({ values: [PIN.number] });

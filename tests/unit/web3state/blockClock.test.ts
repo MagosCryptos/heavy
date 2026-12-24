@@ -5,6 +5,14 @@ import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import { blockAt, headAt } from '../../mocks/blocks.js';
 import { config, configure } from '#lib/web3state/config.js';
 
+// How the head is asked for is the test's own: the real one asks a node
+// (head.ts), through the config the layer was told
+const asked = vi.hoisted(() => ({
+	ask: (_chain: number): Promise<{ number: bigint; hash: `0x${string}` }> =>
+		Promise.reject(new Error('No head is asked for'))
+}));
+vi.mock('#lib/web3state/head.js', () => ({ headOf: (chain: number) => asked.ask(chain) }));
+
 // The timings the layer was told (tests/setup.ts)
 const { blockTimeMs: BLOCK_TIME_MS } = config;
 
@@ -23,7 +31,7 @@ describe('the block clock', () => {
 	});
 
 	// The chain's head as the test says it is, and how many times it was
-	// asked for: a call made of the chain says how its head is asked
+	// asked for: the layer is told how a head is asked, as chain.ts tells it
 	let head = 1_000n;
 	let asks = 0;
 	let failing = false;
@@ -32,14 +40,15 @@ describe('the block clock', () => {
 		if (failing) throw new Error('The head could not be asked');
 		return blockAt(head);
 	};
-	const aCall = () => pinFor(1, askHead);
+	const aCall = () => pinFor(1);
 	beforeEach(() => {
+		asked.ask = askHead;
+		head = 1_000n;
 		asks = 0;
 		failing = false;
 	});
 
-	// Before any call of the chain there is no head to ask for: the timer beats
-	it('ticks everything on one beat, once a block time, before any call has been made', async () => {
+	it('ticks everything on one beat, once a block time', async () => {
 		const first = vi.fn();
 		const second = vi.fn();
 		watch(first);
@@ -49,6 +58,7 @@ describe('the block clock', () => {
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS / 2);
 		expect(first).toHaveBeenCalledTimes(1);
 		expect(second).toHaveBeenCalledTimes(1);
+		head++;
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 		expect(second).toHaveBeenCalledTimes(2);
 	});
@@ -66,6 +76,25 @@ describe('the block clock', () => {
 	});
 
 	describe('where no head is pushed', () => {
+		// The clock asks through the config the layer was told, as a call does.
+		// Until 2026-12-24 it asked as the last call made had asked, so with no
+		// call made yet it asked for nothing and beat at each block's time: a
+		// page that shows only what is on the beat was read twice for one block
+		it('asks for the head before any call was made, and beats once for the block it is told', async () => {
+			const tick = vi.fn();
+			watch(tick);
+
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(asks).toBe(1);
+			expect(tick).toHaveBeenCalledTimes(1);
+			expect(aCall().known).toEqual(blockAt(head));
+
+			// The same block a block's time later: asked for, and no beat
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			expect(asks).toBe(2);
+			expect(tick).toHaveBeenCalledTimes(1);
+		});
+
 		it('asks for the head once a block time, and beats for each new block, with its calls made at it', async () => {
 			const handed: bigint[] = [];
 			watch(() => void aCall().block.then((block) => handed.push(block.number)));
@@ -156,7 +185,7 @@ describe('the block clock', () => {
 
 			reading = 10;
 
-			expect(pinFor(10, askHead).known).toEqual(blockAt(9_000n));
+			expect(pinFor(10).known).toEqual(blockAt(9_000n));
 			expect(asks).toBe(0);
 		});
 

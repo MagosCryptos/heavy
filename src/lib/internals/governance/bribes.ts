@@ -11,7 +11,6 @@ import { erc20Abi, parseAbi } from 'viem';
 import { readContracts } from '#lib/web3state/index.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import type { Address, BribeToken, Initiative } from '#lib/types/index.js';
-import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { AllocationHistory, TotalAllocationRow, UserAllocationRow } from './readers.js';
 import { EPOCH_DURATION, votingPower } from '#lib/internals/protocol/rules.js';
 
@@ -38,7 +37,7 @@ const TOTAL_AT_EPOCH = parseAbi([
 /** What a bribe token says it is; what it doesn't answer is left out */
 export async function readBribeToken(address: Address | undefined): Promise<BribeToken> {
 	if (!address) return { tokenDecimals: null };
-	const [symbol, decimals] = await readContracts(wagmiConfig, {
+	const [symbol, decimals] = await readContracts({
 		contracts: [
 			{ abi: erc20Abi, address, functionName: 'symbol' },
 			{ abi: erc20Abi, address, functionName: 'decimals' }
@@ -168,7 +167,7 @@ export async function readEpochBribes(
 			args: [e] as const
 		});
 	}
-	const results = await readContracts(wagmiConfig, { allowFailure: false, contracts });
+	const results = await readContracts({ allowFailure: false, contracts });
 
 	const bribes: EpochBribe[] = [];
 	for (let epoch = window.start; epoch <= window.end; epoch++) {
@@ -198,7 +197,7 @@ export async function readEpochBribes(
  * reverts (`total-lqty-allocation-zero`). A failed read throws.
  */
 async function epochsWithNoTotal(initiative: Address, epochs: number[]): Promise<Set<number>> {
-	const results = await readContracts(wagmiConfig, {
+	const results = await readContracts({
 		allowFailure: false,
 		contracts: epochs.map((epoch) => ({
 			abi: TOTAL_AT_EPOCH,

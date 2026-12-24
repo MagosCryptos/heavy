@@ -1,4 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+
+// How the head is asked for is the test's own: the real one asks a node
+// (head.ts), through the config the layer was told
+const asked = vi.hoisted(() => ({
+	ask: (_chain: number): Promise<{ number: bigint; hash: `0x${string}` }> =>
+		Promise.reject(new Error('No head is asked for'))
+}));
+vi.mock('#lib/web3state/head.js', () => ({ headOf: (chain: number) => asked.ask(chain) }));
+
 import { config, configure } from '#lib/web3state/config.js';
 import { chainHeadSeen, everyBlock, forgetBeats } from '#lib/web3state/blockClock.js';
 import {
@@ -61,6 +70,7 @@ async function walk(events: readonly ClockEvent[]) {
 		if (failing) throw new Error('The head could not be asked');
 		return real(head);
 	};
+	asked.ask = askHead;
 	const next = () => {
 		head = { number: head.number + 1, branch: 0 };
 		chain[head.number] = 0;
@@ -75,12 +85,12 @@ async function walk(events: readonly ClockEvent[]) {
 	const beats: { floor: Block | null; pin: Pin; event: number }[] = [];
 	let at = -1;
 	const stop = everyBlock(() =>
-		beats.push({ floor: named(floorOf(1)), pin: pinFor(1, askHead), event: at })
+		beats.push({ floor: named(floorOf(1)), pin: pinFor(1), event: at })
 	);
 	try {
 		// Block 1a, learnt by a read half a block before the timer's first beat
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME / 2);
-		await pinFor(1, askHead).block;
+		await pinFor(1).block;
 
 		const asksBy: { event: ClockEvent; asks: number }[] = [];
 		for (const [index, event] of events.entries()) {

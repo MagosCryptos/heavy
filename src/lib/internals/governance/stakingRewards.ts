@@ -14,7 +14,7 @@
 import { getBalance, readContract, readContracts } from '#lib/web3state/index.js';
 import { erc20Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { readUserProxyAddress } from '#lib/internals/governance/userProxy.js';
 
 export interface StakingRewards {
@@ -29,11 +29,11 @@ export async function readStakingRewards(account: Address): Promise<StakingRewar
 
 	const [proxy, lusdToken] = await Promise.all([
 		readUserProxyAddress(account),
-		readContract(wagmiConfig, { ...lqtyStaking, functionName: 'lusdToken' })
+		readContract({ ...lqtyStaking, functionName: 'lusdToken' })
 	]);
 
 	const [[pendingLusd, pendingEth, proxyLusd, stake], proxyEth] = await Promise.all([
-		readContracts(wagmiConfig, {
+		readContracts({
 			allowFailure: false,
 			contracts: [
 				{ ...lqtyStaking, functionName: 'getPendingLUSDGain', args: [proxy] },
@@ -42,7 +42,7 @@ export async function readStakingRewards(account: Address): Promise<StakingRewar
 				{ ...lqtyStaking, functionName: 'stakes', args: [proxy] }
 			]
 		}),
-		getBalance(wagmiConfig, { address: proxy })
+		getBalance({ address: proxy })
 	]);
 
 	return { lusd: pendingLusd + proxyLusd, eth: pendingEth + proxyEth.value, staked: stake > 0n };

@@ -94,7 +94,7 @@ describe('zapper receiver checks', () => {
 
 			await expect(isZapperTroveReceiver(0, 12345n, '0xLeverageWETHZapper0')).resolves.toBe(true);
 			expect(mockReadContract).toHaveBeenCalledWith(
-				{},
+				expect.anything(),
 				expect.objectContaining({
 					address: '0xBorrowerOperations0',
 					functionName: 'removeManagerReceiverOf',
@@ -154,7 +154,7 @@ describe('zapper receiver checks', () => {
 
 			await expect(mayZapperPayIn(0, 12345n, ZAPPER)).resolves.toBe(may);
 			expect(mockReadContract).toHaveBeenCalledWith(
-				{},
+				expect.anything(),
 				expect.objectContaining({
 					address: '0xBorrowerOperations0',
 					functionName: 'addManagerOf',

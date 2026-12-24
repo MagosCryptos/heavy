@@ -14,7 +14,6 @@ import {
 	StabilityPool
 } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../../config/legacy.js';
-import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 import { legacyCloseBlocker } from '#lib/internals/protocol/rules.js';
 import { readLegacyClose } from '#lib/internals/legacy/positions.js';
@@ -127,7 +126,7 @@ export async function getLegacyEarnWithdrawSteps(
 	request: LegacyEarnWithdrawRequest
 ): Promise<Web3FlowStepOptions[]> {
 	const reads = requireResults(
-		await readContracts(wagmiConfig, {
+		await readContracts({
 			allowFailure: true,
 			contracts: request.branchIds.flatMap((branchId) =>
 				POOL_READS.map((functionName) => ({
@@ -213,7 +212,7 @@ export async function getLegacyUnstakeSteps(
 	request: LegacyUnstakeRequest
 ): Promise<Web3FlowStepOptions[]> {
 	const [userState, ...allocations] = requireResults(
-		await readContracts(wagmiConfig, {
+		await readContracts({
 			allowFailure: true,
 			contracts: [
 				{

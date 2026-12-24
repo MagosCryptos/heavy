@@ -34,7 +34,8 @@ function testContext(FlowContext: FlowContextModule['FlowContext']) {
 export async function tellFlowSettings(): Promise<void> {
 	const { configure } = await import('#lib/web3state/index.js');
 	const { FLOW_SETTINGS } = await import('#lib/state/transactions/flowSettings.js');
-	configure({ flows: FLOW_SETTINGS });
+	const { READ_CONFIG } = await import('#lib/state/sources/chainSettings.js');
+	configure({ wagmi: READ_CONFIG, flows: FLOW_SETTINGS });
 }
 
 /** A flow context of the test's own, in an app told its flow settings */

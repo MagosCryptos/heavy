@@ -1,10 +1,13 @@
-// What the layer is told by the app that uses it: the chain's pace, how long
-// it waits, and where a failure is reported. It knows nothing else of the
+// What the layer is told by the app that uses it: how it reaches the chain
+// (the app's wagmi config), the chain's pace, how long it waits, and where a
+// failure is reported. This is the one way in: no function of the layer takes
+// a config, and no class an option for one. It knows nothing else of the
 // app, and imports nothing of it (tests/unit/architecture/web3stateBoundary.test.ts).
 // The defaults are Ethereum's; an app passes its own once, as it starts
 // (`configure`), and they are read as they are used, so the order of imports
 // doesn't matter.
 
+import type { Config } from '@wagmi/core';
 import type { Web3ChainSettings } from './position.js';
 import type { Web3FlowSettings } from './web3Flow.svelte.js';
 
@@ -30,11 +33,27 @@ export const config = {
 	retryDelay: (failures: number): number => RETRY_BACKOFF_MS[failures - 1] ?? RETRY_EVERY_MS,
 	/** Told of a failure nobody is handed: the first of a run of failed reads, a refresh that threw */
 	onError: (message: string, error: unknown): void => console.error(message, error),
-	/** The chain the app reads */
+	/**
+	 * The wagmi config the layer reaches the chain through: every read, the
+	 * head, a receipt, the simulation before a send. The one the app made, told
+	 * once: nothing else of the layer is handed one. None until the app says
+	 */
+	wagmi: null as Config | null,
+	/** The chain the app reads, and sends on */
 	chain: { id: () => ETHEREUM_CHAIN_ID } as Web3ChainSettings,
-	/** What every flow of the app shares: who signs, on which chain, how a failure is said. None until the app says */
+	/** What every flow of the app shares: who signs, how a failure is said. None until the app says */
 	flows: null as Web3FlowSettings | null
 };
+
+/** The wagmi config the layer was told, once it has been */
+export function wagmiConfig(): Config {
+	if (!config.wagmi) {
+		throw new Error(
+			'Nothing can be read, or sent, before the layer is told how it reaches the chain: configure({ wagmi })'
+		);
+	}
+	return config.wagmi;
+}
 
 /** What every flow of the app shares, once it has said */
 export function flowSettings(): Web3FlowSettings {

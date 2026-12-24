@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { headMovingOn } from '../../mocks/blocks.js';
 import type { BranchId, CollateralSymbol } from '#lib/types/index.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
@@ -95,6 +96,9 @@ describe('shutdown redemption page', () => {
 			isStale: () => false,
 			oracleFailed: () => false
 		};
+		// Nothing here reads the chain but the block clock, which asks for the
+		// head once a block time and beats for a new block
+		vi.doMock('#lib/web3state/head.js', () => ({ headOf: headMovingOn() }));
 		vi.doMock(
 			'#lib/state/index.js',
 			() =>

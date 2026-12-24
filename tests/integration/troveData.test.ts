@@ -22,7 +22,7 @@ vi.mock('@wagmi/core', () => ({
 
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: { _testId: 'test-config' },
+	wagmiConfig: expect.anything(),
 	getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 		address: `0x${contractName}Branch${branchId}` as `0x${string}`,
 		abi: [{ name: contractName }]
@@ -64,7 +64,7 @@ describe('Trove Data Utilities', () => {
 			expect(result).toEqual(mockTroveData);
 			expect(getBranchContract).toHaveBeenCalledWith(branchId, 'TroveManager');
 			expect(mockReadContract).toHaveBeenCalledWith(
-				{ _testId: 'test-config' },
+				expect.anything(),
 				expect.objectContaining({
 					functionName: 'getLatestTroveData',
 					args: [troveId]
@@ -144,7 +144,7 @@ describe('Trove Data Utilities', () => {
 
 			expect(getBranchContract).toHaveBeenCalledWith(2, 'BorrowerOperations');
 			expect(mockReadContract).toHaveBeenCalledWith(
-				{ _testId: 'test-config' },
+				expect.anything(),
 				expect.objectContaining({
 					functionName: 'interestBatchManagerOf',
 					args: [777n]

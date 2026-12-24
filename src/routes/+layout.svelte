@@ -7,14 +7,19 @@
 	import { configure } from '#lib/web3state/index.js';
 	import { WEB3STATE_TIMINGS } from '#lib/utils/timing.js';
 	import { FLOW_SETTINGS } from '#lib/state/transactions/flowSettings.js';
-	import { CHAIN_SETTINGS } from '#lib/state/sources/chainSettings.js';
+	import { CHAIN_SETTINGS, READ_CONFIG } from '#lib/state/sources/chainSettings.js';
 
 	let { children } = $props();
 
-	// The web3state layer reads at the app's pace, on the app's chain, and is
-	// told what every flow of the app shares (who signs, how a failure is
-	// said): before anything is shown, or sent
-	configure({ ...WEB3STATE_TIMINGS, chain: CHAIN_SETTINGS, flows: FLOW_SETTINGS });
+	// The web3state layer reads at the app's pace, through the app's config,
+	// on the app's chain, and is told what every flow of the app shares (who
+	// signs, how a failure is said): before anything is shown, or sent
+	configure({
+		...WEB3STATE_TIMINGS,
+		wagmi: READ_CONFIG,
+		chain: CHAIN_SETTINGS,
+		flows: FLOW_SETTINGS
+	});
 
 	// Inside another site's frame the app could be overlaid for clickjacking,
 	// so it shows only a link out, and starts nothing

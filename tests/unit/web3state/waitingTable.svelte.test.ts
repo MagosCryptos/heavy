@@ -44,7 +44,9 @@ vi.mock('#lib/web3state/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {
 		beats.add(tick);
 		return () => beats.delete(tick);
-	}
+	},
+	// What the test kit empties after each test: this clock keeps no beat
+	forgetBeats: () => {}
 }));
 
 const ACCOUNT = '0x00000000000000000000000000000000000a11ce' as const;

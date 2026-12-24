@@ -4,10 +4,10 @@
 // next one is sent. A Web3Transaction (web3Transaction.svelte.ts) is these in
 // order.
 
-import { getBlockNumber, type Config } from '@wagmi/core';
+import { getBlockNumber } from '@wagmi/core';
 import type { Address, Hash, Hex, TransactionReceipt } from 'viem';
 import { waitForTransactionReceipt } from 'viem/actions';
-import { config } from './config.js';
+import { config, wagmiConfig } from './config.js';
 import { chainId, minedAt, minedFloor } from './position.js';
 import { Web3TransactionError } from './web3TransactionError.js';
 
@@ -124,16 +124,11 @@ const WAIT_WITHOUT_LIMIT = 0;
  * Rejects when a request of the wait's fails, which says nothing of the
  * transaction: it is `unconfirmed`, and may be mined still.
  */
-export async function awaitMined(
-	wagmi: Config,
-	chain: number,
-	hash: Hash,
-	sent: SentTransaction | null = null
-) {
+export async function awaitMined(chain: number, hash: Hash, sent: SentTransaction | null = null) {
 	// Assigned from a callback: a plain variable would be narrowed to null
 	const seen: { replacement: Replacement | null } = { replacement: null };
 	try {
-		const receipt = await waitForTransactionReceipt(wagmi.getClient({ chainId: chain }), {
+		const receipt = await waitForTransactionReceipt(wagmiConfig().getClient({ chainId: chain }), {
 			hash,
 			confirmations: 1,
 			timeout: WAIT_WITHOUT_LIMIT,
@@ -266,13 +261,13 @@ export function noteMinedBlock(
  * reason the chain doesn't have. Behind a load balancer this check and the
  * simulation can still reach different nodes
  */
-export async function readsReachMinedBlock(wagmi: Config): Promise<void> {
+export async function readsReachMinedBlock(): Promise<void> {
 	const chain = chainId();
 	const mined = minedFloor(chain);
 	if (!mined) return;
 	const deadline = Date.now() + config.blockTimeMs;
 	for (;;) {
-		const head = await getBlockNumber(wagmi, { chainId: chain, cacheTime: 0 });
+		const head = await getBlockNumber(wagmiConfig(), { chainId: chain, cacheTime: 0 });
 		if (head >= mined.number) return;
 		if (Date.now() >= deadline) throw new Web3TransactionError('readsBehind');
 		await new Promise((resolve) => setTimeout(resolve, HEAD_POLL_MS));

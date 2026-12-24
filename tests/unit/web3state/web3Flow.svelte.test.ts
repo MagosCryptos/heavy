@@ -55,7 +55,9 @@ vi.mock('#lib/web3state/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {
 		beats.add(tick);
 		return () => beats.delete(tick);
-	}
+	},
+	// What the test kit empties after each test: this clock keeps no beat
+	forgetBeats: () => {}
 }));
 
 const ALICE = '0x00000000000000000000000000000000000a11ce' as const;
@@ -103,8 +105,8 @@ function uncounted() {
 
 function tell(more: Partial<Web3FlowSettings> = {}) {
 	configure({
+		wagmi: { getClient: () => ({}) } as never,
 		flows: {
-			wagmi: { getClient: () => ({}) } as never,
 			signer: {
 				account: () => signer.account,
 				chainId: () => signer.chainId,
@@ -113,7 +115,6 @@ function tell(more: Partial<Web3FlowSettings> = {}) {
 					return () => watching.delete(changed);
 				}
 			},
-			chain: { id: 1 },
 			describe: (error) => `Said: ${error instanceof Error ? error.message : String(error)}`,
 			describeStart: (error) => `Could not start: ${(error as Error).message}`,
 			// The layer has no sentence of its own: each is one it was told
@@ -454,6 +455,27 @@ describe('Web3Flow: the signer it was made for', () => {
 
 		expect(deposit.send).not.toHaveBeenCalled();
 		expect(flow.error).toBe('Told: wrong network');
+	});
+
+	// One chain, told once: the one the app reads. Until 2026-12-24 the flow
+	// settings named a chain of their own for the signer to be on
+	it('holds the signer to the chain the app reads, whichever that is', async () => {
+		configure({ chain: { id: () => 5 } });
+		try {
+			signer.chainId = 5;
+			const deposit = step('deposit');
+			expect(await flowOf([deposit]).run()).toBe(true);
+			expect(deposit.send).toHaveBeenCalledTimes(1);
+
+			signer.chainId = 1;
+			const second = step('deposit');
+			const refused = flowOf([second]);
+			await refused.run();
+			expect(second.send).not.toHaveBeenCalled();
+			expect(refused.error).toBe('Told: wrong network');
+		} finally {
+			configure({ chain: { id: () => 1 } });
+		}
 	});
 
 	it('refuses a step once the wallet is disconnected', async () => {

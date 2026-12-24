@@ -36,7 +36,9 @@ import { invalidate } from '#lib/web3state/invalidation.js';
 import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { headAt } from '../../mocks/blocks.js';
 
-const config = {} as Config;
+// The config the layer is told, which every request goes out through
+const config = { chains: [] } as unknown as Config;
+configure({ wagmi: config });
 const TOKEN = '0x00000000000000000000000000000000000000aa';
 const ALICE = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
 const BOB = '0x00000000000000000000000000000000000000b0';
@@ -53,8 +55,8 @@ describe('the reads of the chain, answered by the call', () => {
 	it('sends a call once, however many readers make it', async () => {
 		sent.readContract.mockResolvedValue(5n);
 
-		const first = await readContract(config, balanceOf(ALICE));
-		const second = await readContract(config, balanceOf(ALICE.toLowerCase() as `0x${string}`));
+		const first = await readContract(balanceOf(ALICE));
+		const second = await readContract(balanceOf(ALICE.toLowerCase() as `0x${string}`));
 
 		expect([first, second]).toEqual([5n, 5n]);
 		expect(sent.readContract).toHaveBeenCalledTimes(1);
@@ -68,13 +70,13 @@ describe('the reads of the chain, answered by the call', () => {
 
 	it('answers a call of a batch with what the single call read, and sends the rest', async () => {
 		sent.readContract.mockResolvedValue(5n);
-		await readContract(config, balanceOf(ALICE));
+		await readContract(balanceOf(ALICE));
 		sent.readContracts.mockResolvedValue([
 			{ status: 'success', result: 7n },
 			{ status: 'success', result: 100n }
 		]);
 
-		const results = await readContracts(config, {
+		const results = await readContracts({
 			contracts: [balanceOf(BOB), balanceOf(ALICE), totalSupply]
 		});
 
@@ -89,17 +91,17 @@ describe('the reads of the chain, answered by the call', () => {
 
 	it('answers a single call with what a batch read', async () => {
 		sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
-		await readContracts(config, { contracts: [balanceOf(BOB)] });
+		await readContracts({ contracts: [balanceOf(BOB)] });
 
-		expect(await readContract(config, balanceOf(BOB))).toBe(7n);
+		expect(await readContract(balanceOf(BOB))).toBe(7n);
 		expect(sent.readContract).not.toHaveBeenCalled();
 	});
 
 	it('sends nothing for a batch that is all answered', async () => {
 		sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
-		await readContracts(config, { contracts: [balanceOf(BOB)] });
+		await readContracts({ contracts: [balanceOf(BOB)] });
 
-		const again = await readContracts(config, { contracts: [balanceOf(BOB)] });
+		const again = await readContracts({ contracts: [balanceOf(BOB)] });
 
 		expect(again).toEqual([{ status: 'success', result: 7n }]);
 		expect(sent.readContracts).toHaveBeenCalledTimes(1);
@@ -107,7 +109,7 @@ describe('the reads of the chain, answered by the call', () => {
 
 	// A reader of a list reads nothing for an empty one, with no guard of its own
 	it('sends nothing for a batch of no calls', async () => {
-		expect(await readContracts(config, { contracts: [] })).toEqual([]);
+		expect(await readContracts({ contracts: [] })).toEqual([]);
 		expect(sent.readContracts).not.toHaveBeenCalled();
 	});
 
@@ -118,7 +120,7 @@ describe('the reads of the chain, answered by the call', () => {
 			{ status: 'success', result: 100n }
 		]);
 
-		const results = await readContracts(config, {
+		const results = await readContracts({
 			allowFailure: false,
 			contracts: [balanceOf(BOB), totalSupply]
 		});
@@ -134,14 +136,14 @@ describe('the reads of the chain, answered by the call', () => {
 			{ status: 'failure', error: reverted }
 		]);
 
-		const results = await readContracts(config, { contracts: [balanceOf(BOB), totalSupply] });
+		const results = await readContracts({ contracts: [balanceOf(BOB), totalSupply] });
 
 		expect(results).toEqual([
 			{ status: 'success', result: 7n },
 			{ status: 'failure', error: reverted }
 		]);
 		sent.readContracts.mockResolvedValueOnce([{ status: 'success', result: 100n }]);
-		expect(await readContracts(config, { contracts: [balanceOf(BOB), totalSupply] })).toEqual([
+		expect(await readContracts({ contracts: [balanceOf(BOB), totalSupply] })).toEqual([
 			{ status: 'success', result: 7n },
 			{ status: 'success', result: 100n }
 		]);
@@ -153,9 +155,7 @@ describe('the reads of the chain, answered by the call', () => {
 		const down = new Error('rpc down');
 		sent.readContracts.mockRejectedValueOnce(down);
 
-		await expect(readContracts(config, { contracts: [balanceOf(BOB), totalSupply] })).rejects.toBe(
-			down
-		);
+		await expect(readContracts({ contracts: [balanceOf(BOB), totalSupply] })).rejects.toBe(down);
 	});
 
 	it('throws the failure of the first call that failed, to a reader that allows none', async () => {
@@ -166,7 +166,7 @@ describe('the reads of the chain, answered by the call', () => {
 		]);
 
 		await expect(
-			readContracts(config, { allowFailure: false, contracts: [balanceOf(BOB), totalSupply] })
+			readContracts({ allowFailure: false, contracts: [balanceOf(BOB), totalSupply] })
 		).rejects.toBe(reverted);
 	});
 
@@ -174,9 +174,9 @@ describe('the reads of the chain, answered by the call', () => {
 		const down = new Error('rpc down');
 		sent.readContracts.mockRejectedValueOnce(down);
 
-		await expect(
-			readContracts(config, { allowFailure: false, contracts: [balanceOf(BOB)] })
-		).rejects.toBe(down);
+		await expect(readContracts({ allowFailure: false, contracts: [balanceOf(BOB)] })).rejects.toBe(
+			down
+		);
 	});
 
 	// One call's revert is that call's, and nobody else's who joined the batch
@@ -187,12 +187,12 @@ describe('the reads of the chain, answered by the call', () => {
 			{ status: 'failure', error: reverted }
 		]);
 
-		const strict = readContracts(config, {
+		const strict = readContracts({
 			allowFailure: false,
 			contracts: [balanceOf(BOB), totalSupply]
 		});
 		// Asked in the same block, it joins the batch's request
-		const alone = readContract(config, balanceOf(BOB));
+		const alone = readContract(balanceOf(BOB));
 
 		await expect(strict).rejects.toBe(reverted);
 		await expect(alone).resolves.toBe(7n);
@@ -202,9 +202,9 @@ describe('the reads of the chain, answered by the call', () => {
 	it('reads a call at another block, or as another sender, apart', async () => {
 		sent.readContract.mockResolvedValue(5n);
 
-		await readContract(config, balanceOf(ALICE));
-		await readContract(config, { ...balanceOf(ALICE), blockNumber: 100n });
-		await readContract(config, { ...balanceOf(ALICE), account: BOB });
+		await readContract(balanceOf(ALICE));
+		await readContract({ ...balanceOf(ALICE), blockNumber: 100n });
+		await readContract({ ...balanceOf(ALICE), account: BOB });
 
 		expect(sent.readContract).toHaveBeenCalledTimes(3);
 	});
@@ -228,9 +228,9 @@ describe('the reads of the chain, answered by the call', () => {
 			account: BOB
 		} as const;
 
-		const first = await simulateRead(config, fetchPrice);
-		const second = await simulateRead(config, fetchPrice);
-		await simulateRead(config, { ...fetchPrice, account: ALICE });
+		const first = await simulateRead(fetchPrice);
+		const second = await simulateRead(fetchPrice);
+		await simulateRead({ ...fetchPrice, account: ALICE });
 
 		expect([first, second]).toEqual([answer, answer]);
 		expect(sent.simulateContract).toHaveBeenCalledTimes(2);
@@ -245,7 +245,7 @@ describe('the reads of the chain, answered by the call', () => {
 	it('makes one that sends another value apart', async () => {
 		sent.simulateContract.mockImplementation(async (_config, { value }) => ({ result: value }));
 		const quote = (value: bigint) =>
-			simulateRead(config, {
+			simulateRead({
 				address: TOKEN,
 				abi: [
 					{ type: 'function', name: 'quote', stateMutability: 'payable', inputs: [], outputs: [] }
@@ -263,19 +263,56 @@ describe('the reads of the chain, answered by the call', () => {
 		sent.readContract.mockResolvedValue(5n);
 		sent.simulateContract.mockResolvedValue({ result: 6n, request: {} });
 
-		await readContract(config, asBob);
-		const simulated = await simulateRead(config, asBob as never);
+		await readContract(asBob);
+		const simulated = await simulateRead(asBob as never);
 
 		expect(simulated).toEqual({ result: 6n, request: {} });
 		expect(sent.simulateContract).toHaveBeenCalledTimes(1);
 	});
 
+	// No read takes a config: the layer reaches the chain through the one it
+	// was told (`configure({ wagmi })`), and says so where it was told none
+	it('hands every read the config the layer was told, and refuses each before it is told one', async () => {
+		sent.readContract.mockResolvedValue(5n);
+		sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
+		sent.getBalance.mockResolvedValue({ value: 9n });
+		sent.simulateContract.mockResolvedValue({ result: 6n, request: {} });
+		const reads = [
+			async () => readContract(balanceOf(ALICE)),
+			async () => readContracts({ contracts: [balanceOf(BOB)] }),
+			async () => getBalance({ address: ALICE }),
+			async () => simulateRead(balanceOf(ALICE) as never)
+		];
+		const through = [
+			sent.getBlock,
+			sent.readContract,
+			sent.readContracts,
+			sent.getBalance,
+			sent.simulateContract
+		];
+
+		configure({ wagmi: null });
+		try {
+			for (const read of reads) await expect(read()).rejects.toThrow('configure({ wagmi })');
+			for (const each of through) expect(each).not.toHaveBeenCalled();
+		} finally {
+			configure({ wagmi: config });
+		}
+
+		await Promise.all(reads.map((read) => read()));
+		for (const each of through) {
+			// That very object: a copy has no connection of the app's
+			expect(each).toHaveBeenCalledTimes(1);
+			expect((each.mock.calls as unknown[][])[0]![0]).toBe(config);
+		}
+	});
+
 	it('reads an account’s ETH once', async () => {
 		sent.getBalance.mockResolvedValue({ value: 3n, decimals: 18, symbol: 'ETH' });
 
-		const first = await getBalance(config, { address: ALICE });
-		const second = await getBalance(config, { address: ALICE.toLowerCase() as `0x${string}` });
-		await getBalance(config, { address: BOB });
+		const first = await getBalance({ address: ALICE });
+		const second = await getBalance({ address: ALICE.toLowerCase() as `0x${string}` });
+		await getBalance({ address: BOB });
 
 		expect([first.value, second.value]).toEqual([3n, 3n]);
 		expect(sent.getBalance).toHaveBeenCalledTimes(2);
@@ -296,10 +333,10 @@ describe('the reads of the chain, answered by the call', () => {
 			sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
 			sent.getBalance.mockResolvedValue({ value: 9n });
 
-			await readContract(config, balanceOf(ALICE));
-			await readContract(config, { ...balanceOf(BOB), chainId: 1 } as never);
-			await readContracts(config, { contracts: [totalSupply] });
-			await getBalance(config, { address: ALICE });
+			await readContract(balanceOf(ALICE));
+			await readContract({ ...balanceOf(BOB), chainId: 1 } as never);
+			await readContracts({ contracts: [totalSupply] });
+			await getBalance({ address: ALICE });
 
 			expect(sent.readContract.mock.calls.map(([, call]) => call.chainId)).toEqual([SEPOLIA, 1]);
 			expect(sent.readContracts.mock.calls[0]![1].chainId).toBe(SEPOLIA);
@@ -317,9 +354,9 @@ describe('the reads of the chain, answered by the call', () => {
 				value: asked.chainId === 1 ? 1n : 2n
 			}));
 			const read = async () => [
-				await readContract(config, balanceOf(ALICE)),
-				(await readContracts(config, { contracts: [totalSupply], allowFailure: false }))[0],
-				(await getBalance(config, { address: ALICE })).value
+				await readContract(balanceOf(ALICE)),
+				(await readContracts({ contracts: [totalSupply], allowFailure: false }))[0],
+				(await getBalance({ address: ALICE })).value
 			];
 
 			expect(await read()).toEqual([5n, 100n, 1n]);
@@ -343,8 +380,8 @@ describe('the reads of the chain, answered by the call', () => {
 			const read = async (chainId: number) => {
 				const at = { chainId, blockNumber: 100n } as never;
 				return [
-					await readContract(config, Object.assign({ ...balanceOf(ALICE) }, at)),
-					(await getBalance(config, Object.assign({ address: ALICE } as const, at))).value
+					await readContract(Object.assign({ ...balanceOf(ALICE) }, at)),
+					(await getBalance(Object.assign({ address: ALICE } as const, at))).value
 				];
 			};
 
@@ -355,8 +392,8 @@ describe('the reads of the chain, answered by the call', () => {
 		it('answers a call that names the chain the app reads with what the call that named none read', async () => {
 			sent.readContract.mockResolvedValue(5n);
 
-			await readContract(config, balanceOf(ALICE));
-			await readContract(config, { ...balanceOf(ALICE), chainId: 1 } as never);
+			await readContract(balanceOf(ALICE));
+			await readContract({ ...balanceOf(ALICE), chainId: 1 } as never);
 
 			expect(sent.readContract).toHaveBeenCalledTimes(1);
 		});
@@ -397,10 +434,10 @@ describe('the reads of the chain, answered by the call', () => {
 			sent.simulateContract.mockResolvedValue({ result: 1n });
 
 			await Promise.all([
-				readContract(config, balanceOf(ALICE)),
-				readContracts(config, { contracts: [totalSupply] }),
-				getBalance(config, { address: ALICE }),
-				simulateRead(config, { ...balanceOf(BOB), account: BOB } as never)
+				readContract(balanceOf(ALICE)),
+				readContracts({ contracts: [totalSupply] }),
+				getBalance({ address: ALICE }),
+				simulateRead({ ...balanceOf(BOB), account: BOB } as never)
 			]);
 
 			expect(sent.getBlock).toHaveBeenCalledTimes(1);
@@ -415,11 +452,11 @@ describe('the reads of the chain, answered by the call', () => {
 		});
 
 		it('sends a call that names its own block or tag as it is, and asks for no head', async () => {
-			await readContract(config, { ...balanceOf(ALICE), blockNumber: 7n });
-			await readContract(config, { ...balanceOf(ALICE), blockTag: 'pending' });
-			await readContract(config, { ...balanceOf(ALICE), blockHash: blockAt(7n).hash });
-			await getBalance(config, { address: ALICE, blockTag: 'pending' });
-			await readContracts(config, { contracts: [] });
+			await readContract({ ...balanceOf(ALICE), blockNumber: 7n });
+			await readContract({ ...balanceOf(ALICE), blockTag: 'pending' });
+			await readContract({ ...balanceOf(ALICE), blockHash: blockAt(7n).hash });
+			await getBalance({ address: ALICE, blockTag: 'pending' });
+			await readContracts({ contracts: [] });
 
 			expect(sent.getBlock).not.toHaveBeenCalled();
 			expect(
@@ -435,37 +472,37 @@ describe('the reads of the chain, answered by the call', () => {
 		});
 
 		it('asks for the head again once the chain is asked anew, and reads at it', async () => {
-			await readContract(config, balanceOf(ALICE));
+			await readContract(balanceOf(ALICE));
 			sent.getBlock.mockResolvedValue(blockAt(101n));
 			chainMoved();
 
-			await readContract(config, balanceOf(ALICE));
+			await readContract(balanceOf(ALICE));
 
 			expect(sent.getBlock).toHaveBeenCalledTimes(2);
 			expect(blocksOf(sent.readContract)).toEqual([100n, 101n]);
 		});
 
 		it('asks for the head again a block time after it last did, and not before', async () => {
-			await readContract(config, balanceOf(ALICE));
+			await readContract(balanceOf(ALICE));
 			sent.getBlock.mockResolvedValue(blockAt(101n));
 
 			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
-			await readContract(config, balanceOf(BOB));
+			await readContract(balanceOf(BOB));
 			expect(sent.getBlock).toHaveBeenCalledTimes(1);
 
 			await vi.advanceTimersByTimeAsync(1);
-			await readContract(config, totalSupply);
+			await readContract(totalSupply);
 			expect(sent.getBlock).toHaveBeenCalledTimes(2);
 			expect(blocksOf(sent.readContract)).toEqual([100n, 100n, 101n]);
 		});
 
 		it('never reads at a block before one it read at: a head reported lower leaves it there', async () => {
-			await readContract(config, balanceOf(ALICE));
+			await readContract(balanceOf(ALICE));
 			// A node that lags behind the one that answered before
 			sent.getBlock.mockResolvedValue(blockAt(99n));
 			chainMoved();
 
-			await readContract(config, balanceOf(ALICE));
+			await readContract(balanceOf(ALICE));
 
 			expect(blocksOf(sent.readContract)).toEqual([100n, 100n]);
 		});
@@ -473,56 +510,56 @@ describe('the reads of the chain, answered by the call', () => {
 		it('fails the calls that wait on a head that could not be asked for, and asks again for the next', async () => {
 			sent.getBlock.mockRejectedValueOnce(new Error('rpc down'));
 
-			await expect(readContract(config, balanceOf(ALICE))).rejects.toThrow('rpc down');
+			await expect(readContract(balanceOf(ALICE))).rejects.toThrow('rpc down');
 			expect(sent.readContract).not.toHaveBeenCalled();
 
-			expect(await readContract(config, balanceOf(ALICE))).toBe(5n);
+			expect(await readContract(balanceOf(ALICE))).toBe(5n);
 			expect(blocksOf(sent.readContract)).toEqual([100n]);
 		});
 
 		// A transaction sent from elsewhere landed: the layer was told of no block
 		it('asks for the head again for what is read after an invalidation', async () => {
-			await readContract(config, balanceOf(ALICE));
+			await readContract(balanceOf(ALICE));
 			sent.getBlock.mockResolvedValue(blockAt(101n));
 
 			void invalidate();
-			await readContract(config, balanceOf(ALICE));
+			await readContract(balanceOf(ALICE));
 
 			expect(blocksOf(sent.readContract)).toEqual([100n, 101n]);
 		});
 
 		describe('after a transaction of the app’s was mined', () => {
 			it('stays at the block it reads at when the transaction was mined in an earlier one', async () => {
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				noteMinedBlock(1, mined(99n));
-				await readContract(config, balanceOf(BOB));
+				await readContract(balanceOf(BOB));
 
 				expect(blocksOf(sent.readContract)).toEqual([100n, 100n]);
 			});
 
 			it('reads at the block it was mined in, though the head asked for is behind it', async () => {
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 				// The node asked for the head has not seen the block yet
 				sent.getBlock.mockResolvedValue(blockAt(104n));
 
 				noteMinedBlock(1, mined(105n));
 				void invalidate([]);
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(blocksOf(sent.readContract)).toEqual([100n, 105n]);
 			});
 
 			it('sends the same call again at that block, though it was answered a moment ago', async () => {
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				noteMinedBlock(1, mined(105n));
-				await readContract(config, balanceOf(ALICE));
-				await readContracts(config, { contracts: [balanceOf(ALICE)] }).catch(() => {});
+				await readContract(balanceOf(ALICE));
+				await readContracts({ contracts: [balanceOf(ALICE)] }).catch(() => {});
 				sent.getBalance.mockResolvedValue({ value: 9n });
-				await getBalance(config, { address: ALICE });
+				await getBalance({ address: ALICE });
 				noteMinedBlock(1, mined(106n));
-				await getBalance(config, { address: ALICE });
+				await getBalance({ address: ALICE });
 
 				expect(blocksOf(sent.readContract)).toEqual([100n, 105n]);
 				// Answered by the single call made at the same block
@@ -535,9 +572,9 @@ describe('the reads of the chain, answered by the call', () => {
 			it('reads at the head pushed and asks for none, also once the chain is asked anew', async () => {
 				chainHeadSeen(headAt(200n));
 
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 				chainMoved();
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(sent.getBlock).not.toHaveBeenCalled();
 				expect(blocksOf(sent.readContract)).toEqual([200n, 200n]);
@@ -548,11 +585,11 @@ describe('the reads of the chain, answered by the call', () => {
 				sent.getBlock.mockResolvedValue(blockAt(201n));
 
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 				expect(sent.getBlock).not.toHaveBeenCalled();
 
 				await vi.advanceTimersByTimeAsync(1);
-				await readContract(config, balanceOf(BOB));
+				await readContract(balanceOf(BOB));
 				expect(blocksOf(sent.readContract)).toEqual([200n, 201n]);
 			});
 
@@ -565,7 +602,7 @@ describe('the reads of the chain, answered by the call', () => {
 
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS - 1);
 				chainMoved();
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(sent.getBlock).not.toHaveBeenCalled();
 				expect(blocksOf(sent.readContract)).toEqual([201n]);
@@ -578,7 +615,7 @@ describe('the reads of the chain, answered by the call', () => {
 				chainMoved();
 				chainHeadSeen(headAt(250n));
 
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(sent.getBlock).not.toHaveBeenCalled();
 				expect(blocksOf(sent.readContract)).toEqual([250n]);
@@ -588,7 +625,7 @@ describe('the reads of the chain, answered by the call', () => {
 				noteMinedBlock(1, mined(300n));
 				chainHeadSeen(headAt(299n));
 
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(blocksOf(sent.readContract)).toEqual([300n]);
 			});
@@ -601,7 +638,7 @@ describe('the reads of the chain, answered by the call', () => {
 					.mockRejectedValueOnce(new Error('wrapped by viem', { cause: lacking() }))
 					.mockResolvedValue(5n);
 
-				const answer = readContract(config, balanceOf(ALICE));
+				const answer = readContract(balanceOf(ALICE));
 				await vi.advanceTimersByTimeAsync(0);
 				expect(sent.readContract).toHaveBeenCalledTimes(1);
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
@@ -624,9 +661,9 @@ describe('the reads of the chain, answered by the call', () => {
 				sent.simulateContract.mockRejectedValueOnce(lacking()).mockResolvedValue({ result: 1n });
 
 				const answers = Promise.all([
-					readContracts(config, { contracts: [balanceOf(BOB), totalSupply], allowFailure: false }),
-					getBalance(config, { address: ALICE }),
-					simulateRead(config, { ...balanceOf(BOB), account: BOB } as never)
+					readContracts({ contracts: [balanceOf(BOB), totalSupply], allowFailure: false }),
+					getBalance({ address: ALICE }),
+					simulateRead({ ...balanceOf(BOB), account: BOB } as never)
 				]);
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
@@ -639,8 +676,8 @@ describe('the reads of the chain, answered by the call', () => {
 				sent.readContract.mockRejectedValue(lacking());
 				sent.readContracts.mockResolvedValue([{ status: 'failure', error: lacking() }]);
 
-				const single = readContract(config, balanceOf(ALICE));
-				const batch = readContracts(config, { contracts: [totalSupply] });
+				const single = readContract(balanceOf(ALICE));
+				const batch = readContracts({ contracts: [totalSupply] });
 				single.catch(() => {});
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
@@ -656,8 +693,8 @@ describe('the reads of the chain, answered by the call', () => {
 					{ status: 'failure', error: new Error('execution reverted') }
 				]);
 
-				const single = readContract(config, balanceOf(ALICE));
-				const batch = readContracts(config, { contracts: [totalSupply] });
+				const single = readContract(balanceOf(ALICE));
+				const batch = readContracts({ contracts: [totalSupply] });
 				single.catch(() => {});
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
@@ -673,7 +710,7 @@ describe('the reads of the chain, answered by the call', () => {
 					.mockRejectedValueOnce(new Error('Details: header for hash not found'))
 					.mockResolvedValue(5n);
 
-				const answer = readContract(config, balanceOf(ALICE));
+				const answer = readContract(balanceOf(ALICE));
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 				expect(await answer).toBe(5n);
@@ -692,8 +729,8 @@ describe('the reads of the chain, answered by the call', () => {
 			it('names the hash of the head, and has the node refuse a block that left the chain', async () => {
 				sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
 
-				await readContract(config, balanceOf(ALICE));
-				await readContracts(config, { contracts: [totalSupply] });
+				await readContract(balanceOf(ALICE));
+				await readContracts({ contracts: [totalSupply] });
 
 				for (const send of [sent.readContract, sent.readContracts])
 					expect(send.mock.calls[0]![1]).toMatchObject({
@@ -704,28 +741,28 @@ describe('the reads of the chain, answered by the call', () => {
 			});
 
 			it('reads at another block of the same number once the head asked for is one', async () => {
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 				sent.getBlock.mockResolvedValue(blockAt(100n, 1));
 				chainMoved();
 
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(hashesOf(sent.readContract)).toEqual([blockAt(100n).hash, blockAt(100n, 1).hash]);
 			});
 
 			it('reads at a block below the one before when it is another block of a number already learnt', async () => {
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 				sent.getBlock.mockResolvedValue(blockAt(101n));
 				chainMoved();
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				// The branch it turned to is one block shorter, for now
 				sent.getBlock.mockResolvedValue(blockAt(100n, 1));
 				chainMoved();
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 				// And the same lower block again is no reorganisation: it stays there
 				chainMoved();
-				await readContract(config, balanceOf(BOB));
+				await readContract(balanceOf(BOB));
 
 				expect(hashesOf(sent.readContract)).toEqual([
 					blockAt(100n).hash,
@@ -739,10 +776,10 @@ describe('the reads of the chain, answered by the call', () => {
 				chainHeadSeen(headAt(200n));
 				chainHeadSeen(headAt(201n));
 				chainHeadSeen(headAt(200n, 1));
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				noteMinedBlock(1, mined(200n, 2));
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(hashesOf(sent.readContract)).toEqual([blockAt(200n, 1).hash, blockAt(200n, 2).hash]);
 				expect(sent.getBlock).not.toHaveBeenCalled();
@@ -753,7 +790,7 @@ describe('the reads of the chain, answered by the call', () => {
 			it('asks again a node that does not count the block part of the chain yet', async () => {
 				sent.readContract.mockRejectedValueOnce(left()).mockResolvedValue(6n);
 
-				const answer = readContract(config, balanceOf(ALICE));
+				const answer = readContract(balanceOf(ALICE));
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 
 				expect(await answer).toBe(6n);
@@ -762,12 +799,12 @@ describe('the reads of the chain, answered by the call', () => {
 			});
 
 			it('fails a call the node goes on saying is of a block that left the chain, and asks for the head anew', async () => {
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 				sent.readContract.mockRejectedValue(left());
 				// The branch the node turned to, a block shorter
 				sent.getBlock.mockResolvedValue(blockAt(99n, 1));
 
-				const gone = readContract(config, balanceOf(BOB));
+				const gone = readContract(balanceOf(BOB));
 				gone.catch(() => {});
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 				await expect(gone).rejects.toThrow('not currently canonical');
@@ -775,7 +812,7 @@ describe('the reads of the chain, answered by the call', () => {
 				expect(sent.readContract).toHaveBeenCalledTimes(8);
 
 				sent.readContract.mockResolvedValue(6n);
-				expect(await readContract(config, balanceOf(BOB))).toBe(6n);
+				expect(await readContract(balanceOf(BOB))).toBe(6n);
 				expect(sent.getBlock).toHaveBeenCalledTimes(2);
 				expect(hashesOf(sent.readContract).at(-1)).toBe(blockAt(99n, 1).hash);
 			});
@@ -784,10 +821,10 @@ describe('the reads of the chain, answered by the call', () => {
 				sent.readContracts.mockResolvedValue([{ status: 'failure', error: left() }]);
 				sent.getBlock.mockResolvedValueOnce(blockAt(100n)).mockResolvedValue(blockAt(100n, 1));
 
-				const batch = readContracts(config, { contracts: [totalSupply] });
+				const batch = readContracts({ contracts: [totalSupply] });
 				await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 				await batch;
-				await readContract(config, balanceOf(ALICE));
+				await readContract(balanceOf(ALICE));
 
 				expect(sent.readContracts).toHaveBeenCalledTimes(7);
 				expect(sent.getBlock).toHaveBeenCalledTimes(2);
@@ -813,7 +850,6 @@ describe('the reads of the chain, answered by the call', () => {
 				batch: { multicall: true },
 				chain: chain({ multicall3: { address: MULTICALL3 } })
 			};
-			const withChains = { chains: [] } as unknown as Config;
 			const at100 = { blockHash: blockAt(100n).hash, requireCanonical: true };
 			// What a request's calls are answered with: `outcome` for each of a
 			// read's own, and the block's number where it is asked
@@ -834,7 +870,7 @@ describe('the reads of the chain, answered by the call', () => {
 				sent.getClient.mockReturnValue(batching);
 				answering({ status: 'success', result: 5n });
 
-				expect(await readContract(config, balanceOf(ALICE))).toBe(5n);
+				expect(await readContract(balanceOf(ALICE))).toBe(5n);
 
 				expect(sent.getClient).toHaveBeenCalledWith(config, { chainId: 1 });
 				expect(sent.readContract).not.toHaveBeenCalled();
@@ -851,7 +887,7 @@ describe('the reads of the chain, answered by the call', () => {
 				const reverted = new Error('execution reverted');
 				answering({ status: 'failure', error: reverted });
 
-				await expect(readContract(config, balanceOf(ALICE))).rejects.toBe(reverted);
+				await expect(readContract(balanceOf(ALICE))).rejects.toBe(reverted);
 			});
 
 			// A reader takes one call's failure as the contract's answer (no such
@@ -861,8 +897,8 @@ describe('the reads of the chain, answered by the call', () => {
 				const reverted = new Error('execution reverted');
 				answering({ status: 'failure', error: reverted });
 				const [single, batch] = await Promise.allSettled([
-					readContract(config, balanceOf(ALICE)),
-					readContracts(config, { contracts: [balanceOf(ALICE)] })
+					readContract(balanceOf(ALICE)),
+					readContracts({ contracts: [balanceOf(ALICE)] })
 				]);
 				expect(single).toMatchObject({ reason: reverted });
 				expect(batch).toMatchObject({ value: [{ status: 'failure', error: reverted }] });
@@ -872,25 +908,25 @@ describe('the reads of the chain, answered by the call', () => {
 					(contracts as unknown[]).map(() => ({ status: 'failure', error: down }))
 				);
 				const failed = await Promise.allSettled([
-					readContract(config, balanceOf(BOB)),
-					readContracts(config, { contracts: [balanceOf(BOB)] })
+					readContract(balanceOf(BOB)),
+					readContracts({ contracts: [balanceOf(BOB)] })
 				]);
 				expect(failed).toMatchObject([{ reason: down }, { reason: down }]);
 
 				// Nor is one that viem could make nothing of
 				sent.multicall.mockRejectedValue(down);
 				const garbled = await Promise.allSettled([
-					readContract(config, totalSupply),
-					readContracts(config, { contracts: [totalSupply] })
+					readContract(totalSupply),
+					readContracts({ contracts: [totalSupply] })
 				]);
 				expect(garbled).toMatchObject([{ reason: down }, { reason: down }]);
 			});
 
 			it('sends a call that names more than the contract’s own as itself, and every call where the client batches none', async () => {
 				sent.getClient.mockReturnValue(batching);
-				await readContract(config, { ...balanceOf(ALICE), account: BOB });
+				await readContract({ ...balanceOf(ALICE), account: BOB });
 				sent.getClient.mockReturnValue({ chain: batching.chain });
-				await readContract(config, balanceOf(BOB));
+				await readContract(balanceOf(BOB));
 
 				expect(sent.multicall).not.toHaveBeenCalled();
 				expect(sent.readContracts).not.toHaveBeenCalled();
@@ -904,7 +940,7 @@ describe('the reads of the chain, answered by the call', () => {
 				sent.getClient.mockReturnValue(batching);
 				answering({ status: 'success', result: 9n });
 
-				expect(await getBalance(withChains, { address: ALICE })).toEqual({
+				expect(await getBalance({ address: ALICE })).toEqual({
 					value: 9n,
 					decimals: 18,
 					symbol: 'ETH'
@@ -920,16 +956,22 @@ describe('the reads of the chain, answered by the call', () => {
 				const client = { chain: chain() };
 				sent.getClient.mockReturnValue(client);
 				sent.balanceOf.mockResolvedValue(9n);
-				const named = {
-					chains: [{ id: 1, nativeCurrency: { decimals: 9, symbol: 'OWN' } }]
-				} as unknown as Config;
+				configure({
+					wagmi: {
+						chains: [{ id: 1, nativeCurrency: { decimals: 9, symbol: 'OWN' } }]
+					} as unknown as Config
+				});
 
 				// The chain as the config names it says the currency
-				expect(await getBalance(named, { address: ALICE })).toEqual({
-					value: 9n,
-					decimals: 9,
-					symbol: 'OWN'
-				});
+				try {
+					expect(await getBalance({ address: ALICE })).toEqual({
+						value: 9n,
+						decimals: 9,
+						symbol: 'OWN'
+					});
+				} finally {
+					configure({ wagmi: config });
+				}
 
 				expect(sent.getBalance).not.toHaveBeenCalled();
 				expect(sent.balanceOf).toHaveBeenCalledWith(client, { address: ALICE, ...at100 });
@@ -941,7 +983,7 @@ describe('the reads of the chain, answered by the call', () => {
 				const reverted = new Error('execution reverted');
 				sent.readContract.mockResolvedValueOnce(7n).mockRejectedValueOnce(reverted);
 
-				const results = await readContracts(config, { contracts: [totalSupply, balanceOf(BOB)] });
+				const results = await readContracts({ contracts: [totalSupply, balanceOf(BOB)] });
 
 				expect(results).toEqual([
 					{ status: 'success', result: 7n },

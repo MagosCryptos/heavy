@@ -3,7 +3,7 @@
 
 import { readContract, readContracts } from '#lib/web3state/index.js';
 import { zeroAddress } from 'viem';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 /**
@@ -31,7 +31,7 @@ export async function getBatchInterestRate(
 	branchId: BranchId,
 	batchManager: Address
 ): Promise<bigint> {
-	const batch = await readContract(wagmiConfig, {
+	const batch = await readContract({
 		...getBranchContract(branchId, 'TroveManager'),
 		functionName: 'getLatestBatchData',
 		args: [batchManager]
@@ -49,7 +49,7 @@ export async function getLatestTroveData(
 ): Promise<LatestTroveData> {
 	const troveManager = getBranchContract(branchId, 'TroveManager');
 
-	const result = await readContract(wagmiConfig, {
+	const result = await readContract({
 		...troveManager,
 		functionName: 'getLatestTroveData',
 		args: [troveId]
@@ -83,7 +83,7 @@ export const TROVE_STATUS_ZOMBIE = 4;
 export async function getTroveStatus(branchId: BranchId, troveId: bigint): Promise<number> {
 	const troveManager = getBranchContract(branchId, 'TroveManager');
 
-	const status = await readContract(wagmiConfig, {
+	const status = await readContract({
 		...troveManager,
 		functionName: 'getTroveStatus',
 		args: [troveId]
@@ -110,7 +110,7 @@ export async function getTroveIsZombie(branchId: BranchId, troveId: bigint): Pro
 async function getTroveOwner(branchId: BranchId, troveId: bigint): Promise<Address> {
 	const troveNFT = getBranchContract(branchId, 'TroveNFT');
 
-	return (await readContract(wagmiConfig, {
+	return (await readContract({
 		...troveNFT,
 		functionName: 'ownerOf',
 		args: [troveId]
@@ -135,7 +135,7 @@ export async function getTroveBatchManager(
 ): Promise<string | null> {
 	const borrowerOperations = getBranchContract(branchId, 'BorrowerOperations');
 
-	const manager = (await readContract(wagmiConfig, {
+	const manager = (await readContract({
 		...borrowerOperations,
 		functionName: 'interestBatchManagerOf',
 		args: [troveId]
@@ -194,7 +194,7 @@ export async function isZapperTroveReceiver(
 	zapper: Address
 ): Promise<boolean> {
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	const [manager, receiver] = (await readContract(wagmiConfig, {
+	const [manager, receiver] = (await readContract({
 		...borrowerOps,
 		functionName: 'removeManagerReceiverOf',
 		args: [troveId]
@@ -216,7 +216,7 @@ export async function mayZapperPayIn(
 	zapper: Address
 ): Promise<boolean> {
 	const borrowerOps = getBranchContract(branchId, 'BorrowerOperations');
-	const [addManager, [removeManager]] = await readContracts(wagmiConfig, {
+	const [addManager, [removeManager]] = await readContracts({
 		allowFailure: false,
 		contracts: [
 			{ ...borrowerOps, functionName: 'addManagerOf', args: [troveId] },

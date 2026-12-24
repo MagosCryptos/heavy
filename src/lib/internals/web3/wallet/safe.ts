@@ -55,7 +55,7 @@ function answerOf<T>(
  * reports an internal RPC error as a revert).
  */
 async function readSafe(address: Address): Promise<{ version: string | null } | null> {
-	if (await isPlainAccount(wagmiConfig, { address })) return null;
+	if (await isPlainAccount({ address })) return null;
 
 	const multicall3 = chain.contracts?.multicall3?.address;
 	if (!multicall3) throw new Error('No Multicall3 address for this chain');

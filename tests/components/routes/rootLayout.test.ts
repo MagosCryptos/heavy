@@ -65,6 +65,21 @@ describe('root layout', () => {
 		unmount(component);
 	});
 
+	// No reader hands the layer a config: every read, simulation and wait for
+	// a receipt goes through the one it is told here
+	it('tells the web3state layer the config the app reads through', async () => {
+		const { config, configure } = await import('#lib/web3state/config.js');
+		const { wagmiConfig } = await import('#lib/internals/web3/index.js');
+		const told = config.wagmi;
+		configure({ wagmi: null });
+
+		const { component } = await render();
+
+		expect(config.wagmi).toBe(wagmiConfig);
+		unmount(component);
+		configure({ wagmi: told });
+	});
+
 	// Every call and every value is kept under it, and sent to it
 	it('tells the web3state layer the chain the build is made for', async () => {
 		const { config, configure } = await import('#lib/web3state/config.js');

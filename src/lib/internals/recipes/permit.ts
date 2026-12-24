@@ -109,7 +109,7 @@ export async function signPermit({
 }): Promise<{ deadline: bigint; v: number; r: Hex; s: Hex }> {
 	const [block, [name, nonce]] = await Promise.all([
 		getBlock(wagmiConfig),
-		readContracts(wagmiConfig, {
+		readContracts({
 			allowFailure: false,
 			contracts: [
 				{ address: token, abi: Erc2612, functionName: 'name' },

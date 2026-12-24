@@ -2,7 +2,6 @@
 
 import { readContract, writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { erc20Abi } from 'viem';
-import { wagmiConfig } from '#lib/internals/web3/index.js';
 import type { Address } from '#lib/types/index.js';
 
 /**
@@ -34,7 +33,7 @@ export async function approvalSteps({
 	spender: Address;
 	amount: bigint;
 }): Promise<Web3FlowStepOptions[]> {
-	const allowance = await readContract(wagmiConfig, {
+	const allowance = await readContract({
 		address: token,
 		abi: erc20Abi,
 		functionName: 'allowance',

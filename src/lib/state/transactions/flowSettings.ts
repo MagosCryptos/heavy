@@ -1,10 +1,12 @@
 // What every flow of the app shares, which the root layout tells the
 // web3state layer once, as the app starts (`configure({ flows })`): who
-// signs, on which chain, how a Safe is followed, how a failure is said, and
-// every sentence a flow says where it stops itself.
+// signs, how a Safe is followed, how a failure is said, and every sentence a
+// flow says where it stops itself. The chain it sends on is the one the app
+// reads, and the config it reads through the one the layer was told
+// (`state/sources/chainSettings.ts`).
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
-import { wagmiConfig, isSafeAccount, readSentTransaction } from '#lib/internals/web3/index.js';
+import { isSafeAccount, readSentTransaction } from '#lib/internals/web3/index.js';
 import type { Web3FlowSettings } from '#lib/web3state/index.js';
 import { wallet } from '../account/wallet.svelte.js';
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
@@ -13,7 +15,6 @@ import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
 import { safeDeferral } from '#lib/internals/recipes/safeDeferral.js';
 
 export const FLOW_SETTINGS: Web3FlowSettings = {
-	wagmi: wagmiConfig,
 	signer: {
 		// The wallet stack's, which holds the connection and loads on demand.
 		// It has loaded by the time anything is sent, since the account came
@@ -23,7 +24,6 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 		chainId: () => wallet.chainId,
 		onChange: (changed) => wallet.onContextChange(changed)
 	},
-	chain: CHAIN_CONFIG,
 	errors: PROTOCOL_ERRORS,
 	describe: describeTxError,
 	describeStart: describeFlowStartError,

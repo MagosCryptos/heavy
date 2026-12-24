@@ -2,13 +2,12 @@
 
 import { getBalance, readContract, readContracts } from '#lib/web3state/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
-import { wagmiConfig } from './config.js';
 import { getBranchContract, getProtocolContract } from './contracts.js';
 import { isWethBranch } from './env.js';
 
 /** An account's BOLD balance. */
 export async function readBoldBalance(account: Address): Promise<bigint> {
-	return readContract(wagmiConfig, {
+	return readContract({
 		...getProtocolContract('BoldToken'),
 		functionName: 'balanceOf',
 		args: [account]
@@ -17,7 +16,7 @@ export async function readBoldBalance(account: Address): Promise<bigint> {
 
 /** An account's LQTY balance. */
 export async function readLqtyBalance(account: Address): Promise<bigint> {
-	return readContract(wagmiConfig, {
+	return readContract({
 		...getProtocolContract('LqtyToken'),
 		functionName: 'balanceOf',
 		args: [account]
@@ -26,7 +25,7 @@ export async function readLqtyBalance(account: Address): Promise<bigint> {
 
 /** An account's ETH */
 export async function readEthBalance(account: Address): Promise<bigint> {
-	return (await getBalance(wagmiConfig, { address: account })).value;
+	return (await getBalance({ address: account })).value;
 }
 
 /**
@@ -36,7 +35,7 @@ export async function readEthBalance(account: Address): Promise<bigint> {
  */
 export async function readCollateralBalance(branchId: BranchId, account: Address): Promise<bigint> {
 	if (isWethBranch(branchId)) return readEthBalance(account);
-	return readContract(wagmiConfig, {
+	return readContract({
 		...getBranchContract(branchId, 'CollToken'),
 		functionName: 'balanceOf',
 		args: [account]
@@ -57,8 +56,8 @@ export async function readTokenBalances(account: Address): Promise<
 	}[]
 > {
 	const [native, tokens] = await Promise.all([
-		getBalance(wagmiConfig, { address: account }),
-		readContracts(wagmiConfig, {
+		getBalance({ address: account }),
+		readContracts({
 			allowFailure: true,
 			contracts: [
 				{ ...getBranchContract(1, 'CollToken'), functionName: 'balanceOf', args: [account] },

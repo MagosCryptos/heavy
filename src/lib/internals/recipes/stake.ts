@@ -57,7 +57,7 @@ async function hasUserProxy(account: Address): Promise<boolean> {
  * passes, and its wallet hasn't already failed to sign one.
  */
 async function canStakeViaPermit(account: Address): Promise<boolean> {
-	return walletSignsPermits(account) && (await isPlainAccount(wagmiConfig, { address: account }));
+	return walletSignsPermits(account) && (await isPlainAccount({ address: account }));
 }
 
 /**

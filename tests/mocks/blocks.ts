@@ -21,3 +21,14 @@ export function headAt(number: bigint, branch = 0): { chainId: number; number: b
 export async function headByTheClock(): Promise<{ number: bigint; hash: Hex }> {
 	return blockAt(BigInt(Math.floor(Date.now() / BLOCK_TIME_MS)));
 }
+
+/**
+ * The head of a chain that has moved on a block each time it is asked for: a
+ * stand-in for how the layer asks for one (`headOf`, `#lib/web3state/head.js`)
+ * in a page test whose readers are replaced, so that nothing asks the chain
+ * but the block clock, once a block time, which beats only for a new block
+ */
+export function headMovingOn(): () => Promise<{ number: bigint; hash: Hex }> {
+	let number = 0n;
+	return async () => blockAt(++number);
+}

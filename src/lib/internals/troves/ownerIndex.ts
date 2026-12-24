@@ -2,7 +2,7 @@
 
 import { readContracts } from '#lib/web3state/index.js';
 import { encodeAbiParameters, keccak256 } from 'viem';
-import { wagmiConfig, getBranchContract } from '#lib/internals/web3/index.js';
+import { getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 
 // TroveManager.Status.nonExistent
@@ -65,7 +65,7 @@ export async function findFreeOwnerIndex(
 
 	for (let start = 0; start < MAX_INDEX; start += WINDOW) {
 		const indexes = Array.from({ length: WINDOW }, (_, i) => start + i);
-		const statuses = await readContracts(wagmiConfig, {
+		const statuses = await readContracts({
 			allowFailure: false,
 			contracts: indexes.map((i) => ({
 				...troveManager,

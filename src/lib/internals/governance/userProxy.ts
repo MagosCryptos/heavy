@@ -9,7 +9,7 @@ import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { readContract } from '#lib/web3state/index.js';
 import { concat, getContractAddress, isAddressEqual, keccak256, pad } from 'viem';
 import type { Address } from '#lib/types/index.js';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 
 /**
  * Governance.userProxyImplementation(), an immutable, per chain. Mainnet's was
@@ -53,8 +53,8 @@ export async function readUserProxyAddress(user: Address): Promise<Address> {
 	const governance = getProtocolContract('Governance');
 	const [implementation, reported] = await Promise.all([
 		USER_PROXY_IMPLEMENTATIONS[CHAIN_CONFIG.id] ??
-			readContract(wagmiConfig, { ...governance, functionName: 'userProxyImplementation' }),
-		readContract(wagmiConfig, {
+			readContract({ ...governance, functionName: 'userProxyImplementation' }),
+		readContract({
 			...governance,
 			functionName: 'deriveUserProxyAddress',
 			args: [user]

@@ -3,7 +3,7 @@
 import { readContract, readContracts } from '#lib/web3state/index.js';
 import type { Abi } from 'viem';
 import type { Address, GovernanceUserState, UserAllocation } from '#lib/types/index.js';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { requireResults } from '#lib/internals/web3/results.js';
 
 /** The account's staked LQTY, and how much of it is voted with */
@@ -12,7 +12,7 @@ export async function readUserStake(
 ): Promise<Omit<GovernanceUserState, 'allocations'>> {
 	const Governance = getProtocolContract('Governance');
 
-	const userStateResult = await readContract(wagmiConfig, {
+	const userStateResult = await readContract({
 		...Governance,
 		functionName: 'userStates',
 		args: [account]
@@ -49,7 +49,7 @@ export async function readUserAllocations(
 	const Governance = getProtocolContract('Governance');
 
 	const allocationResults = requireResults(
-		await readContracts(wagmiConfig, {
+		await readContracts({
 			// abi widened to break viem's excessively deep type instantiation
 			// over the mapped spread; results are cast explicitly below
 			contracts: initiatives.map((address) => ({
