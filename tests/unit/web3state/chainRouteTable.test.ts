@@ -39,6 +39,7 @@ import {
 } from '#lib/web3state/chain.js';
 import { config as settings, configure } from '#lib/web3state/config.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
+import { Web3ReadError } from '#lib/web3state/web3ReadError.js';
 import {
 	CLIENTS,
 	KINDS,
@@ -369,6 +370,15 @@ describe('the table of how a read of the chain goes out', () => {
 			)
 		);
 
+		// What a request answered at another block has failed with at last: the
+		// layer's own error, which says so by its reason; every other failure
+		// is what the node or the contract said
+		const ELSEWHERE = 'The node answered at block 8, where it was asked at block 7';
+		const thrownAs = (failed: string) =>
+			failed === ELSEWHERE
+				? new Web3ReadError('answeredAtAnotherBlock', failed)
+				: new Error(failed);
+
 		// How often it is asked, and what the read is handed at last: the
 		// request's own failure, or null for what the read was answered
 		function becomesOf(wrong: Answered, rightAt: number, asks: boolean) {
@@ -380,7 +390,7 @@ describe('the table of how a read of the chain goes out', () => {
 					if (!asks) return { askings: 1, failure: null };
 					return {
 						askings,
-						failure: right ? null : 'The node answered at block 8, where it was asked at block 7'
+						failure: right ? null : ELSEWHERE
 					};
 				case 'without its block':
 					// Nothing more to learn from asking again: it goes on not saying
@@ -422,9 +432,9 @@ describe('the table of how a read of the chain goes out', () => {
 				// so is the request's where nothing tells the two apart
 				if (failed && kind === 'a batch of two calls' && (becomes.failure === null || !asks))
 					expect(result).toEqual({
-						value: [failure(new Error(failed)), failure(new Error(failed))]
+						value: [failure(thrownAs(failed)), failure(thrownAs(failed))]
 					});
-				else if (failed) expect(result).toEqual({ thrown: new Error(failed) });
+				else if (failed) expect(result).toEqual({ thrown: thrownAs(failed) });
 				else expect('value' in result).toBe(true);
 			}
 		);

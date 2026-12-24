@@ -12,7 +12,7 @@
 // them's.
 
 import { getTransactionReceipt } from '@wagmi/core';
-import type { Hash, TransactionReceipt } from 'viem';
+import type { Hash, ReplacementReason, TransactionReceipt } from 'viem';
 import { chainMoved } from './calls.js';
 import { wagmiConfig } from './config.js';
 import { invalidate, type Tag } from './invalidation.js';
@@ -69,7 +69,7 @@ interface Web3TransactionOptions {
 // transaction took its place
 interface Landed {
 	receipt: TransactionReceipt;
-	abandoned: 'cancelled' | 'replaced' | null;
+	abandoned: Exclude<ReplacementReason, 'repriced'> | null;
 }
 
 /**

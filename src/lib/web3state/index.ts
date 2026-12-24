@@ -19,6 +19,7 @@ export type { Deferral, SentTransaction } from './mining.js';
 export { Web3Flow, type Web3FlowSettings } from './web3Flow.svelte.js';
 export { Web3FlowStep, type Web3FlowStepOptions } from './web3FlowStep.svelte.js';
 export { Web3TermsMovedError } from './web3TermsMovedError.js';
+export { Web3ReadError } from './web3ReadError.js';
 export { Web3TransactionError } from './web3TransactionError.js';
 export { Web3FlowSubmit } from './web3FlowSubmit.svelte.js';
 export { chainHeadSeen, everyBlock } from './blockClock.js';

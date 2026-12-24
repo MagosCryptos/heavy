@@ -70,6 +70,7 @@ import { shareCalls, type CallOutcome } from './calls.js';
 import { config as settings, wagmiConfig } from './config.js';
 import { blockLeft, chainId as chainNow, pinFor, type Block, type Pin } from './position.js';
 import { revertOf } from './revert.js';
+import { Web3ReadError } from './web3ReadError.js';
 
 // What a request failed with as a whole (the RPC down, another block than the
 // one it named), which is thrown to whoever asked for any of its calls: not
@@ -218,8 +219,6 @@ interface MergedRequest {
 
 // The request the calls of this tick are gathered in, by client and block
 const gathering = new Map<string, MergedRequest>();
-// What a request was failed with that was answered at another block
-const answeredElsewhere = new WeakSet<Error>();
 
 /**
  * How `call` ends, sent through Multicall3 at the block with the others of
@@ -255,7 +254,10 @@ async function mergedCall(
 	const place = request.calls.push(call) - 1;
 	const outcome = (await request.ends)[place];
 	return (
-		outcome ?? { status: 'failure', error: new Error('The request brought no answer for its call') }
+		outcome ?? {
+			status: 'failure',
+			error: new Web3ReadError('unanswered', 'The request brought no answer for its call')
+		}
 	);
 }
 
@@ -289,13 +291,13 @@ async function sendMerged(
 	} as Parameters<typeof multicall>[1])) as CallOutcome<unknown>[];
 	if (!confirms) return ended;
 	const [said, ...answers] = ended;
-	if (said?.status !== 'success') throw said?.error ?? new Error('The request brought no answer');
+	if (said?.status !== 'success')
+		throw said?.error ?? new Web3ReadError('unanswered', 'The request brought no answer');
 	if (said.result === block.number) return answers;
-	const elsewhere = new Error(
+	throw new Web3ReadError(
+		'answeredAtAnotherBlock',
 		`The node answered at block ${said.result}, where it was asked at block ${block.number}`
 	);
-	answeredElsewhere.add(elsewhere);
-	throw elsewhere;
 }
 
 // A read, as one of the layer's functions was asked for it
@@ -384,7 +386,7 @@ function batchAlone(
 // What a read of one call hands on: its call's answer, or its failure
 function onlyAnswer([outcome]: readonly CallOutcome<unknown>[]): unknown {
 	if (outcome?.status === 'success') return outcome.result;
-	throw outcome?.error ?? new Error('The read made no call');
+	throw outcome?.error ?? new Web3ReadError('unanswered', 'The read made no call');
 }
 
 /** The route `read` takes at the pin, and how it is sent there */
@@ -541,7 +543,9 @@ async function sendAtBlock<T>(
 			left ||
 			failed.some((each) => nodeSays(each, BLOCK_NOT_HELD)) ||
 			// The node is asked again like one that lacks the block
-			failed.some((each) => each instanceof Error && answeredElsewhere.has(each));
+			failed.some(
+				(each) => each instanceof Web3ReadError && each.reason === 'answeredAtAnotherBlock'
+			);
 		if (!again || waits === BLOCK_WAITS) {
 			if (left) blockLeft(read.chainId, block);
 			if ('thrown' in ended) throw ended.thrown;
@@ -701,7 +705,8 @@ export async function readContracts<
 						(each) => each.flatMap((one) => (one.status === 'failure' ? [one.error] : []))
 					).catch((thrown: unknown) => {
 						// The request failed, which is what each of its calls failed with
-						const error = (thrown ?? new Error('The batch could not be sent')) as Error;
+						const error = (thrown ??
+							new Web3ReadError('unanswered', 'The batch could not be sent')) as Error;
 						noteFailedRequest(error);
 						return contracts.map(() => ({ status: 'failure' as const, error }));
 					});

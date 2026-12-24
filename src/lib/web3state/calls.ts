@@ -15,6 +15,7 @@ import { config } from './config.js';
 import { changeCount } from './invalidation.js';
 import { askHeadAnew, chainId, minedFloor, type Block } from './position.js';
 import { inThisTurn, thisTurn } from './turn.js';
+import { Web3ReadError } from './web3ReadError.js';
 
 /** How one call of a batch ended, as wagmi's `readContracts` reports it */
 export type CallOutcome<T> = { status: 'success'; result: T } | { status: 'failure'; error: Error };
@@ -137,7 +138,8 @@ function share<T>(
 				for (const [position, each] of waiting.entries()) {
 					const end = ended[position];
 					if (end?.status === 'success') each.resolve(end.result);
-					else each.reject(end?.error ?? new Error('The call was not answered'));
+					else
+						each.reject(end?.error ?? new Web3ReadError('unanswered', 'The call was not answered'));
 				}
 			},
 			// As it was thrown: whoever asked says what a non-Error is

@@ -31,6 +31,7 @@ import { chainMoved } from './calls.js';
 import { config } from './config.js';
 import { poll } from './poll.js';
 import { chainId, readBeginning, type Block } from './position.js';
+import { Web3ReadError } from './web3ReadError.js';
 
 /**
  * What a value alone can hand the reader it is made from (`readWith`): the
@@ -395,7 +396,9 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		}
 		// With nothing to read because a source could not be, its failure says why
 		if (!untrack(() => this.#entry))
-			throw failure ?? new Error(`Failed to ${label}: nothing is asked for`);
+			throw (
+				failure ?? new Web3ReadError('nothingAsked', `Failed to ${label}: nothing is asked for`)
+			);
 		// Asked of the chain, not answered by what a call was answered with
 		// earlier in the block
 		if (anew) chainMoved();

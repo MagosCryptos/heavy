@@ -10,6 +10,7 @@
 import { getBlock } from '@wagmi/core';
 import { wagmiConfig } from './config.js';
 import type { Block } from './position.js';
+import { Web3ReadError } from './web3ReadError.js';
 
 /** The head of `chainId` as the RPC has it now. Rejects before the layer is told a config */
 export async function headOf(chainId: number): Promise<Block> {
@@ -17,6 +18,7 @@ export async function headOf(chainId: number): Promise<Block> {
 		typeof getBlock
 	>[1]);
 	// The latest block has both; one still being built has neither
-	if (head.number === null || head.hash === null) throw new Error('The head is not a block yet');
+	if (head.number === null || head.hash === null)
+		throw new Web3ReadError('headNotABlock', 'The head is not a block yet');
 	return { number: head.number, hash: head.hash };
 }

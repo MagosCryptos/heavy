@@ -135,7 +135,11 @@ describe('a Web3Value, on the chain the app reads', () => {
 		app.chain = SEPOLIA;
 		// What it asked after the turn was asked of the other chain
 		landMainnet('half of each chain');
-		await expect(waited).rejects.toThrow('forgotten meanwhile');
+		// A wait cut short, as the platform says one: an `AbortError`
+		await expect(waited).rejects.toMatchObject({
+			name: 'AbortError',
+			message: 'Failed to read across a turn: forgotten meanwhile'
+		});
 
 		// Not kept under the chain it began on either
 		app.chain = MAINNET;

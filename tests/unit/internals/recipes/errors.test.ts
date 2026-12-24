@@ -10,6 +10,7 @@ import {
 	ContractFunctionExecutionError,
 	ContractFunctionRevertedError,
 	HttpRequestError,
+	TimeoutError,
 	TransactionExecutionError,
 	decodeErrorResult,
 	encodeErrorResult,
@@ -17,7 +18,7 @@ import {
 	type Abi
 } from 'viem';
 import { mainnet } from 'viem/chains';
-import { Web3TransactionError } from '#lib/web3state/index.js';
+import { Web3ReadError, Web3TransactionError } from '#lib/web3state/index.js';
 import { describeTxError, PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.js';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { SBoldAbi } from '#lib/internals/abi/SBold.js';
@@ -191,6 +192,53 @@ describe('describeTxError', () => {
 		expect(describeTxError(new SwitchChainNotSupportedError({ connector }))).toBe(
 			'"MetaMask" does not support programmatic chain switching.'
 		);
+	});
+
+	// What a flow that waits for a value as it starts fails with, where the
+	// layer found the failure: until 2026-12-25 its own English sentence
+	describe('a read the layer failed itself', () => {
+		it.each([
+			['nothingAsked', /aren’t available right now/],
+			['answeredAtAnotherBlock', /another block/],
+			['headNotABlock', /still being built/],
+			['unanswered', /gave no answer/]
+		] as const)('says %s in the app’s words, not the layer’s', (reason, said) => {
+			const sentence = describeTxError(
+				new Web3ReadError(reason, 'the layer’s sentence, for a log')
+			);
+
+			expect(sentence).toMatch(said);
+			expect(sentence).not.toContain('the layer’s sentence');
+		});
+
+		it('says a read that ran out of time, and one cut short, which are the platform’s errors', () => {
+			expect(
+				describeTxError(
+					new DOMException('Failed to read the trove: no answer in 120 s', 'TimeoutError')
+				)
+			).toBe('The request took too long to answer. Try again.');
+			expect(
+				describeTxError(
+					new DOMException('Failed to read the trove: forgotten meanwhile', 'AbortError')
+				)
+			).toBe('This was interrupted before it finished. Try again.');
+			// What `AbortSignal.timeout()` itself fails a `fetch` with, made by
+			// the runtime and not by this page's `DOMException`
+			expect(describeTxError(AbortSignal.abort().reason)).toBe(
+				'This was interrupted before it finished. Try again.'
+			);
+		});
+
+		it('leaves viem’s error of the same name, and any other DOMException, as they were', () => {
+			expect(
+				describeTxError(
+					new TimeoutError({ body: { method: 'eth_call' }, url: 'https://rpc.example' })
+				)
+			).toBe('The request took too long to respond.');
+			expect(describeTxError(new DOMException('Not allowed here', 'SecurityError'))).toBe(
+				'Not allowed here'
+			);
+		});
 	});
 
 	// One event, three finders: a flow, as it refuses a step, and wagmi's write

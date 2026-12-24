@@ -163,6 +163,43 @@ describe('the reads of the chain, answered by the call', () => {
 		]);
 	});
 
+	// Where no node, contract or library says why a read brought nothing, the
+	// layer does, with an error of its own that is told by its reason
+	describe('a failure the layer finds itself', () => {
+		it('says a head that is no block yet', async () => {
+			chainMoved();
+			sent.getBlock.mockResolvedValueOnce({ number: null, hash: null } as never);
+
+			await expect(readContract(balanceOf(BOB))).rejects.toMatchObject({
+				name: 'Web3ReadError',
+				reason: 'headNotABlock'
+			});
+			expect(sent.readContract).not.toHaveBeenCalled();
+		});
+
+		it('says a call its batch handed back no answer for', async () => {
+			chainMoved();
+			sent.readContracts.mockResolvedValueOnce([{ status: 'success', result: 7n }]);
+
+			const [held, supply] = await readContracts({ contracts: [balanceOf(BOB), totalSupply] });
+
+			expect(held).toEqual({ status: 'success', result: 7n });
+			expect(supply).toMatchObject({
+				status: 'failure',
+				error: { name: 'Web3ReadError', reason: 'unanswered' }
+			});
+		});
+
+		it('says a batch that failed with nothing said', async () => {
+			chainMoved();
+			sent.readContracts.mockRejectedValueOnce(undefined);
+
+			await expect(
+				readContracts({ allowFailure: false, contracts: [balanceOf(BOB)] })
+			).rejects.toMatchObject({ name: 'Web3ReadError', reason: 'unanswered' });
+		});
+	});
+
 	// A batch that could not be sent is no call's own failure
 	it('throws what a batch that could not be sent threw, as wagmi does', async () => {
 		const down = new Error('rpc down');
@@ -1156,6 +1193,32 @@ describe('the reads of the chain, answered by the call', () => {
 				answering({ status: 'failure', error: reverted });
 
 				await expect(readContract(balanceOf(ALICE))).rejects.toBe(reverted);
+			});
+
+			// A request that hands back less than it was asked says nothing of
+			// why: the layer's own error says so, by its reason, and the node is
+			// not asked again as one that answered at another block is
+			it('fails a read whose request handed back nothing, once', async () => {
+				sent.getClient.mockReturnValue(batching);
+				sent.multicall.mockResolvedValue([]);
+
+				await expect(readContract(balanceOf(ALICE))).rejects.toMatchObject({
+					name: 'Web3ReadError',
+					reason: 'unanswered',
+					message: 'The request brought no answer'
+				});
+				expect(sent.multicall).toHaveBeenCalledTimes(1);
+			});
+
+			it('fails a call its request said its block and nothing else for', async () => {
+				sent.getClient.mockReturnValue(batching);
+				sent.multicall.mockResolvedValue([{ status: 'success', result: 100n }]);
+
+				await expect(readContract(balanceOf(ALICE))).rejects.toMatchObject({
+					name: 'Web3ReadError',
+					reason: 'unanswered',
+					message: 'The request brought no answer for its call'
+				});
 			});
 
 			// A reader takes one call's failure as the contract's answer (no such

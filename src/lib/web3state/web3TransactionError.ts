@@ -1,3 +1,5 @@
+import type { ReplacementReason } from 'viem';
+
 /**
  * A transaction that did not do its work for a reason the layer finds, not
  * one the wallet or the chain said. The layer holds no sentence for a user:
@@ -5,7 +7,9 @@
  *
  * - `reverted`: mined, and reverted
  * - `cancelled`: cancelled in the wallet
- * - `replaced`: another transaction took its nonce
+ * - `replaced`: another transaction took its nonce (both are viem's words
+ *   for what took a transaction's place, `ReplacementReason`, so one more of
+ *   viem's is one more reason here)
  * - `unanswered`: the wallet handed back no transaction
  * - `readsBehind`: not sent: the node read from doesn't hold the block the
  *   last transaction was mined in yet
@@ -14,7 +18,11 @@
  */
 export class Web3TransactionError extends Error {
 	readonly reason:
-		'reverted' | 'cancelled' | 'replaced' | 'unanswered' | 'readsBehind' | 'unconfirmed';
+		| 'reverted'
+		| Exclude<ReplacementReason, 'repriced'>
+		| 'unanswered'
+		| 'readsBehind'
+		| 'unconfirmed';
 
 	constructor(reason: Web3TransactionError['reason'], options?: ErrorOptions) {
 		super(`Transaction: ${reason}`, options);

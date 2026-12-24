@@ -989,9 +989,12 @@ describe('Web3Value', () => {
 		it('freshValue rejects while there is nothing to read', async () => {
 			const { value } = create(() => Promise.resolve(1), {}, null);
 
-			await expect(value.freshValue()).rejects.toThrow(
-				'Failed to read test value: nothing is asked for'
-			);
+			// The layer's own, told by its reason: its sentence is for a log
+			await expect(value.freshValue()).rejects.toMatchObject({
+				name: 'Web3ReadError',
+				reason: 'nothingAsked',
+				message: 'Failed to read test value: nothing is asked for'
+			});
 		});
 
 		it('loadedValue hands back the value held without reading, and reads when there is none', async () => {

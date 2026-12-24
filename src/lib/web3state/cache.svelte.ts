@@ -107,7 +107,8 @@ export function valueOf<T>(outcome: Outcome<T>, label: string): T {
 		case 'failed':
 			throw outcome.error;
 		case 'dropped':
-			throw new Error(`Failed to ${label}: forgotten meanwhile`);
+			// The wait was cut short, as the platform says one that is
+			throw new DOMException(`Failed to ${label}: forgotten meanwhile`, 'AbortError');
 	}
 }
 
@@ -157,7 +158,11 @@ interface Reading<T> {
 function withDeadline<T>(read: Promise<T>, label: string, stop: AbortController): Promise<T> {
 	return new Promise<T>((resolve, reject) => {
 		const timer = setTimeout(() => {
-			const reason = new Error(`Failed to ${label}: no answer in ${config.readTimeoutMs / 1000} s`);
+			// The platform's own for a time limit, as `AbortSignal.timeout()` makes it
+			const reason = new DOMException(
+				`Failed to ${label}: no answer in ${config.readTimeoutMs / 1000} s`,
+				'TimeoutError'
+			);
 			reject(reason);
 			stop.abort(reason);
 		}, config.readTimeoutMs);
@@ -206,7 +211,9 @@ export class Entry<T> {
 		const onThisChain = running.chainChanges === chainChanges();
 		if (asked && onThisChain && running.changes >= ask.since) return running.outcome;
 		const next = this.#start(ask);
-		running.stop.abort(new Error(`Failed to ${ask.label}: replaced by a newer read`));
+		running.stop.abort(
+			new DOMException(`Failed to ${ask.label}: replaced by a newer read`, 'AbortError')
+		);
 		// Whoever waits on the read replaced waits for its replacement
 		void next.outcome.then(running.settle);
 		return next.outcome;
@@ -340,7 +347,7 @@ export class Entry<T> {
 		if (!reading) return;
 		this.#inProgress = null;
 		this.reading = false;
-		reading.stop.abort(new Error(`Read stopped: ${why}`));
+		reading.stop.abort(new DOMException(`Read stopped: ${why}`, 'AbortError'));
 		reading.settle({ status: 'dropped' });
 	}
 

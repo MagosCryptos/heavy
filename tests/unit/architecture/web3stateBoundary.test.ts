@@ -49,6 +49,9 @@ const TAKEN: Record<string, { runs: string[]; types: string[] }> = {
 			'ContractFunctionParameters',
 			'Hash',
 			'Hex',
+			// viem's words for what took a transaction's place, which two of a
+			// transaction's reasons are
+			'ReplacementReason',
 			'TransactionReceipt'
 		]
 	},

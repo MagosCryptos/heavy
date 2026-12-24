@@ -164,6 +164,11 @@ describe('the rules of a key', () => {
 			await vi.waitFor(() => expect(signals).toHaveLength(2));
 
 			expect(signals[0]!.aborted).toBe(true);
+			// As the platform says a stop: what a `fetch` handed the signal rejects with
+			expect(signals[0]!.reason).toMatchObject({
+				name: 'AbortError',
+				message: 'Failed to read test value: replaced by a newer read'
+			});
 			expect(signals[1]!.aborted).toBe(false);
 		});
 
@@ -174,6 +179,7 @@ describe('the rules of a key', () => {
 			entryFor(query.key).reset();
 
 			expect(signals[0]!.aborted).toBe(true);
+			expect(signals[0]!.reason.name).toBe('AbortError');
 		});
 
 		it('is aborted when the read passes its deadline', async () => {
@@ -186,6 +192,7 @@ describe('the rules of a key', () => {
 
 				expect(signals[0]!.aborted).toBe(true);
 				expect(signals[0]!.reason).toBe(query.error);
+				expect(query.error?.name).toBe('TimeoutError');
 			} finally {
 				vi.useRealTimers();
 			}

@@ -16,7 +16,7 @@ import {
 	type Abi,
 	type ContractFunctionRevertedError
 } from 'viem';
-import { revertOf, Web3TransactionError } from '#lib/web3state/index.js';
+import { revertOf, Web3ReadError, Web3TransactionError } from '#lib/web3state/index.js';
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { BorrowerOperations } from '#lib/internals/abi/BorrowerOperations.js';
 import { TroveManager } from '#lib/internals/abi/TroveManager.js';
@@ -205,6 +205,37 @@ function describeRevert(revert: ContractFunctionRevertedError, error: BaseError)
 	return 'The transaction would fail on-chain.';
 }
 
+// What a read failed with where the web3state layer found it and no node or
+// contract said it, in the app's words: a flow that waits for a value as it
+// starts shows this (until 2026-12-25 the layer's own English sentence)
+const READ_MESSAGES: Record<Web3ReadError['reason'], string> = {
+	nothingAsked: 'The figures this needs aren’t available right now. Try again.',
+	answeredAtAnotherBlock:
+		'Your connection to the chain answered from another block than the one it was asked for. Try again in a moment.',
+	headNotABlock:
+		'Your connection to the chain reported a block that is still being built. Try again in a moment.',
+	unanswered: 'Your connection to the chain gave no answer. Try again in a moment.'
+};
+
+// The platform's own errors for a time limit and a stop, by name: what the
+// layer fails a read with that ran out of time or was cut short, and what a
+// `fetch` under `AbortSignal.timeout()` fails with
+const PLATFORM_MESSAGES: Record<string, string> = {
+	TimeoutError: 'The request took too long to answer. Try again.',
+	AbortError: 'This was interrupted before it finished. Try again.'
+};
+
+/**
+ * The sentence for a `DOMException` the app has one for, else null. Told by
+ * its tag and name, not `instanceof`: viem's `TimeoutError` has the same name
+ * and is another thing, and a `DOMException` made elsewhere (a test's jsdom
+ * beside Node's own) is no instance of this one
+ */
+function describePlatform(error: unknown): string | null {
+	if (Object.prototype.toString.call(error) !== '[object DOMException]') return null;
+	return PLATFORM_MESSAGES[(error as DOMException).name] ?? null;
+}
+
 /**
  * A wallet that can't sign what it is asked to, in the app's words: not
  * connected, on another chain, or another account. Each is one event with
@@ -235,8 +266,9 @@ function describeWallet(error: unknown): string | null {
  */
 export function describeTxError(error: unknown): string {
 	if (error instanceof Web3TransactionError) return TRANSACTION_MESSAGES[error.reason];
-	const wallet = describeWallet(error);
-	if (wallet) return wallet;
+	if (error instanceof Web3ReadError) return READ_MESSAGES[error.reason];
+	const known = describeWallet(error) ?? describePlatform(error);
+	if (known) return known;
 	if (error instanceof BaseError) {
 		// Only a node's answer comes with the request the app made of it
 		const node = error.walk((e) => e instanceof RpcRequestError);

@@ -5,7 +5,7 @@
 // order.
 
 import { getBlockNumber } from '@wagmi/core';
-import type { Address, Hash, Hex, TransactionReceipt } from 'viem';
+import type { Address, Hash, Hex, ReplacementReason, TransactionReceipt } from 'viem';
 import { waitForTransactionReceipt } from 'viem/actions';
 import { config, wagmiConfig } from './config.js';
 import { chainId, minedAt, minedFloor } from './position.js';
@@ -35,7 +35,8 @@ export interface Deferral {
 
 /** What viem reports through onReplaced when a pending transaction is replaced. */
 interface Replacement {
-	reason: string;
+	// viem's words for what took a transaction's place
+	reason: ReplacementReason;
 	hash: Hash;
 }
 
@@ -158,12 +159,11 @@ export async function awaitMined(chain: number, hash: Hash, sent: SentTransactio
  */
 export function judgeReplacement(
 	replacement: Replacement
-): { kind: 'follow'; hash: Hash } | { kind: 'abandon'; reason: 'cancelled' | 'replaced' } {
+):
+	| { kind: 'follow'; hash: Hash }
+	| { kind: 'abandon'; reason: Exclude<ReplacementReason, 'repriced'> } {
 	if (replacement.reason === 'repriced') return { kind: 'follow', hash: replacement.hash };
-	return {
-		kind: 'abandon',
-		reason: replacement.reason === 'cancelled' ? 'cancelled' : 'replaced'
-	};
+	return { kind: 'abandon', reason: replacement.reason };
 }
 
 /**

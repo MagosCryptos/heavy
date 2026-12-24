@@ -122,18 +122,15 @@ describe('judgeReplacement', () => {
 		});
 	});
 
-	it.each([
-		['cancelled', 'cancelled'],
-		['replaced', 'replaced'],
-		['anything else', 'replaced']
-	])('abandons a %s transaction, which did not do the work', async (reason, said) => {
-		const { judgeReplacement } = await load();
+	// The reason is viem's own word for it (`ReplacementReason`), handed on as it is
+	it.each(['cancelled', 'replaced'] as const)(
+		'abandons a %s transaction, which did not do the work',
+		async (reason) => {
+			const { judgeReplacement } = await load();
 
-		expect(judgeReplacement({ reason, hash: REPLACEMENT })).toEqual({
-			kind: 'abandon',
-			reason: said
-		});
-	});
+			expect(judgeReplacement({ reason, hash: REPLACEMENT })).toEqual({ kind: 'abandon', reason });
+		}
+	);
 });
 
 // What the node a transaction was sent through says of it: the one source of

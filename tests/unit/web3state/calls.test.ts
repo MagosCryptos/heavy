@@ -293,7 +293,11 @@ describe('what the chain answered a call with', () => {
 		const [stake, votes] = shareCalls<bigint>([STAKE, VOTES], async () => [landed(5n)]);
 
 		expect(await stake).toBe(5n);
-		await expect(votes).rejects.toThrow('not answered');
+		await expect(votes).rejects.toMatchObject({
+			name: 'Web3ReadError',
+			reason: 'unanswered',
+			message: 'The call was not answered'
+		});
 	});
 });
 

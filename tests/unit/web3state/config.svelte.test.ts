@@ -63,6 +63,8 @@ describe('what the app tells the web3state layer', () => {
 		expect(value.error).toBe(null);
 		await tick(1);
 		expect(value.error?.message).toBe('Failed to read test value: no answer in 7 s');
+		// The platform's own for a time limit, as `AbortSignal.timeout()` makes it
+		expect(value.error?.name).toBe('TimeoutError');
 	});
 
 	it('reads a failure again after the delay it is given, for each failure in a row', async () => {

@@ -22,6 +22,7 @@ import {
 } from '#lib/web3state/chain.js';
 import { config as settings, configure } from '#lib/web3state/config.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
+import { Web3ReadError } from '#lib/web3state/web3ReadError.js';
 import {
 	CLIENTS,
 	KINDS,
@@ -516,8 +517,11 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 						reads.some((each) => shared.at(-1)!.carries.includes(`balanceOf ${each}`));
 					// Never an answer of another block: the reader's own, or a failure
 					if (lost)
-						expect('thrown' in end && end.thrown.message).toBe(
-							'The node answered at block 8, where it was asked at block 7'
+						expect('thrown' in end && end.thrown).toEqual(
+							new Web3ReadError(
+								'answeredAtAnotherBlock',
+								'The node answered at block 8, where it was asked at block 7'
+							)
 						);
 					else expect(end).toEqual({ values: reads.map(() => PIN.number) });
 				}
@@ -580,7 +584,10 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 
 			expect(await right).toEqual({ values: [PIN.number] });
 			expect(await wrong).toEqual({
-				thrown: new Error('The node answered at block 8, where it was asked at block 7')
+				thrown: new Web3ReadError(
+					'answeredAtAnotherBlock',
+					'The node answered at block 8, where it was asked at block 7'
+				)
 			});
 		});
 	});
