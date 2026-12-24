@@ -275,8 +275,8 @@ type Nonces = { waiting?: Record<Hex, number>; mined?: Record<Hex, number>; fail
 /**
  * Every eth_call the page makes, the app's and the wallet's, gets these
  * state overrides (as eth_call's third parameter) and reads the block that
- * was latest when they were installed, and eth_getBalance answers an
- * overridden balance: the chain as it would be with them, holding still. The
+ * was latest when they were installed, as an eth_getCode does, and
+ * eth_getBalance answers an overridden balance: the chain as it would be with them, holding still. The
  * `change` it returns adds more from then on, as another account's
  * transaction landing while the page is open would; call overrideState
  * itself once per context, since only the newest route answers.
@@ -386,6 +386,12 @@ export async function overrideState(
 							{ ...((call.params[2] as object) ?? {}), ...overrides }
 						]
 					};
+				// The code at an address, which the app reads at the block it
+				// names by its hash (whether an account signs with its own key,
+				// whether a staking proxy is deployed): the head it was told has
+				// a hash no node knows, so asked as it is every flow failed as it
+				// was built (2026-12-24)
+				if (call.method === 'eth_getCode') return { ...call, params: [call.params[0], pinned] };
 				// What an account really has waiting is the mempool's to say
 				const counts =
 					call.method === 'eth_getTransactionCount' &&
