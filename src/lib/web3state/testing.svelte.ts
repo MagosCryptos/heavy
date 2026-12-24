@@ -11,14 +11,6 @@ import { forgetAnswers } from './calls.js';
 import { changeCount } from './invalidation.js';
 import { chainId, forgetPosition } from './position.js';
 import { forgetNonces } from './nonces.js';
-import { writeOn, type Write } from './write.js';
-
-/**
- * The write a transaction hands its `send`, for a test that calls a step's
- * `send` itself, with no transaction around it: on the chain the app reads as
- * it is called
- */
-export const write: Write = (call, options) => writeOn(chainId())(call, options);
 
 /**
  * Reads `read` in an effect, as a page that shows it would, until the stop

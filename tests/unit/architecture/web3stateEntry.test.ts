@@ -122,17 +122,21 @@ describe('src/lib/web3state', () => {
 		expect(behind).toEqual(BEHIND_THE_DOORS);
 	});
 
-	// A write is a transaction's own, handed to its `send` and bound to the
-	// chain the transaction is of. One the index handed out would be made
-	// outside any transaction, on whichever chain the app reads by then, as
-	// every step's was until 2026-12-24
-	it('hands out no write: of `write.js` the index exports types alone', () => {
-		const index = withoutComments(readFileSync(`${LAYER}/index.ts`, 'utf8'));
-		const fromWrite = [
-			...index.matchAll(/\bexport\s+(type\s+)?\{[^}]*\}\s*from\s*'\.\/write\.js'/g)
-		];
+	// `writeContract` is a transaction's own, handed to its `send` and bound to
+	// the chain the transaction is of. One that a door handed out would be
+	// called outside any transaction, on whichever chain the app reads by then:
+	// every step's was until 2026-12-24 (the index's), and for a day more a
+	// test's (the kit's), which passed on a rule no transaction has
+	it('hands out no `writeContract`, by either door: of `write.js` the index exports types alone, and the test kit takes nothing', () => {
+		const taken = (file: string) => {
+			const source = withoutComments(readFileSync(`${LAYER}/${file}`, 'utf8'));
+			expect(source).not.toMatch(/\bexport\s*\*/);
+			return [
+				...source.matchAll(/\b(?:import|export)\s+(type\s+)?\{[^}]*\}\s*from\s*'\.\/write\.js'/g)
+			].map(([, type]) => type?.trim() ?? 'not a type');
+		};
 
-		expect(fromWrite.map(([, type]) => type?.trim())).toEqual(['type']);
-		expect(index).not.toMatch(/\bexport\s*\*/);
+		expect(taken('index.ts')).toEqual(['type']);
+		expect(taken('testing.svelte.ts')).toEqual([]);
 	});
 });

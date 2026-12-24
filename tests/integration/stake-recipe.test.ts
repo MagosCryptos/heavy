@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import { decodeFunctionData } from 'viem';
 import { Governance as GovernanceAbi } from '../../src/lib/internals/abi/Governance.js';
 import type { UnstakeLqtyRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
-import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -21,6 +21,9 @@ const STATUS_DISABLED = 6;
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockReadContracts: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let mockGetBytecode: ReturnType<typeof vi.fn>;
 let mockGraphqlRequest: ReturnType<typeof vi.fn>;
 
@@ -91,6 +94,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		mockReadContract = vi.fn();
 		mockReadContracts = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 		// Default: the staking proxy already exists (a returning staker), and the
 		// account signs with its own key: it has no code
 		mockGetBytecode = vi.fn(async (_config: unknown, { address }: { address: Address }) =>
@@ -105,17 +109,13 @@ describe('Unstake LQTY Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
-			writeContract: encodingWrite(mockWriteContract),
-			// The layer simulates every write first; these pass it through
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
 			getClient: vi.fn(),
-			getBytecode: mockGetBytecode,
-			estimateGas: vi.fn().mockResolvedValue(200_000n)
+			getBytecode: mockGetBytecode
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
@@ -131,7 +131,6 @@ describe('Unstake LQTY Flow Integration', () => {
 		vi.doMock('#lib/internals/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -148,7 +147,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		const steps = await getUnstakeLqtySteps(request);
 		expect(steps).toHaveLength(1);
 		expect(steps[0]!.id).toBe('unstake');
-		return steps[0]!.send(write);
+		return steps[0]!.send(writeContract);
 	}
 
 	describe('direct withdrawal (no allocation handling)', () => {
@@ -161,10 +160,11 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			expect(hash).toBe(MOCK_TX_HASH);
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('withdrawLQTY');
 			expect(call.args).toEqual([300n]);
-			expect(call.gas).toBe(200_000n + 100_000n);
+			// A plain withdrawal asks for no more gas than any write gets
+			expect(mockWriteContract.mock.calls[0]).toHaveLength(1);
 		});
 
 		it('withdraws directly when unallocated LQTY covers the amount despite allocations', async () => {
@@ -174,7 +174,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(300n);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('withdrawLQTY');
 			expect(call.args).toEqual([300n]);
 		});
@@ -188,7 +188,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(600n);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('multiDelegateCall');
 			const [reset, withdraw] = decodeInputs(call.args[0]);
 			expect(reset!.functionName).toBe('resetAllocations');
@@ -196,7 +196,7 @@ describe('Unstake LQTY Flow Integration', () => {
 			expect(withdraw!.functionName).toBe('withdrawLQTY');
 			expect(withdraw!.args).toEqual([600n]);
 			// Resetting runs each initiative's hook, as a vote does
-			expect(call.gas).toBe(200_000n + 500_000n);
+			expect(mockWriteContract.mock.calls[0]![1]).toEqual({ minGasHeadroom: 500_000n });
 		});
 	});
 
@@ -210,7 +210,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(300n);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('multiDelegateCall');
 			const [reset, withdraw] = decodeInputs(call.args[0]);
 			expect(reset!.functionName).toBe('resetAllocations');
@@ -230,7 +230,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(500n); // remaining stake 500 < active total 1000 -> scale by 1/2
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('multiDelegateCall');
 			const [allocate, withdraw] = decodeInputs(call.args[0]);
 			expect(allocate!.functionName).toBe('allocateLQTY');
@@ -255,7 +255,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(400n); // remaining 600 >= active total 300 -> no scaling
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			const [allocate] = decodeInputs(call.args[0]);
 			expect(allocate!.functionName).toBe('allocateLQTY');
 			expect(allocate!.args).toEqual([
@@ -278,7 +278,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(999n); // remaining stake 1 -> both scale to 0
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('multiDelegateCall');
 			const [reset, withdraw] = decodeInputs(call.args[0]);
 			// allocateLQTY with zero amounts would revert ("voting nothing")
@@ -299,7 +299,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(500n); // B scales to (1*500)/1000 = 0 -> dropped
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			const [allocate] = decodeInputs(call.args[0]);
 			expect(allocate!.functionName).toBe('allocateLQTY');
 			expect(allocate!.args).toEqual([
@@ -347,7 +347,7 @@ describe('Unstake LQTY Flow Integration', () => {
 
 			await executeUnstake(300n);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('withdrawLQTY');
 			expect(call.args).toEqual([300n]);
 		});

@@ -24,7 +24,7 @@ export { Web3FlowSubmit } from './web3FlowSubmit.svelte.js';
 export { chainHeadSeen, everyBlock } from './blockClock.js';
 export { chainMoved, sharedRequest } from './calls.js';
 export { getBalance, getBytecode, readContract, readContracts, simulateRead } from './chain.js';
-export type { WalletAnswer, Write } from './write.js';
+export type { WalletAnswer, WriteContract } from './write.js';
 export { revertOf } from './revert.js';
 export { isPlainAccount } from './plainAccount.js';
 export { waitingTransactions } from './waitingTransactions.js';

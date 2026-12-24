@@ -1,6 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
-import type { Write } from '#lib/web3state/index.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { StakeLqtyRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import {
@@ -10,8 +9,7 @@ import {
 } from '#lib/internals/governance/userProxy.js';
 import {
 	contractAddress,
-	encodingLayerWrite,
-	encodingWrite,
+	standInWriteContract,
 	placeholderContracts,
 	realAbi
 } from '../mocks/realAbis.js';
@@ -43,9 +41,8 @@ let plainAccount: boolean;
 let signsPermits: boolean;
 let mockSignPermit: ReturnType<typeof vi.fn>;
 let mockWrite: ReturnType<typeof vi.fn>;
-let write: Write;
+let writeContract: WriteContract;
 let mockReadContract: ReturnType<typeof vi.fn>;
-let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockGetBytecode: ReturnType<typeof vi.fn>;
 
 async function buildSteps(amount = 100n * 10n ** 18n) {
@@ -75,7 +72,6 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 				if (params.functionName === 'allowance') return 2n ** 255n;
 				throw new Error(`unexpected read: ${params.functionName}`);
 			});
-		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 		mockGetBytecode = vi.fn();
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
@@ -91,7 +87,6 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			getClient: () => undefined,
 			readContract: mockReadContract,
 			readContracts: vi.fn(),
-			writeContract: encodingWrite(mockWriteContract),
 			getBytecode: mockGetBytecode
 		}));
 
@@ -110,10 +105,10 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			walletSignsPermits: () => signsPermits
 		}));
 		mockWrite = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		// The write a step is handed, in place of the layer's own, and the
+		// The `writeContract` a step is handed, in place of its transaction's, and the
 		// layer's answer to who signs, as the recipe imports it: the rest of
 		// the layer is its own
-		write = encodingLayerWrite(mockWrite) as unknown as Write;
+		writeContract = standInWriteContract(mockWrite);
 		vi.doMock('#lib/web3state/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/web3state/index.js')>()),
 			isPlainAccount: async () => plainAccount
@@ -124,7 +119,6 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			LIQUITY_GOVERNANCE_URL: ''
 		}));
 		vi.doMock('#lib/internals/graphql/client.js', () => ({ graphQuery: vi.fn() }));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -183,7 +177,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		mockGetBytecode.mockRejectedValue(new Error('RPC unavailable'));
 
 		await expect(buildSteps()).rejects.toThrow('RPC unavailable');
-		expect(mockWriteContract).not.toHaveBeenCalled();
+		expect(mockWrite).not.toHaveBeenCalled();
 	});
 
 	it('refuses a proxy address the RPC made up, before any approval', async () => {
@@ -195,7 +189,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 		await expect(buildSteps()).rejects.toThrow(USER_PROXY_MISMATCH_MESSAGE);
 		expect(mockReadContract.mock.calls.map((c) => c[1].functionName)).not.toContain('allowance');
-		expect(mockWriteContract).not.toHaveBeenCalled();
+		expect(mockWrite).not.toHaveBeenCalled();
 
 		const { describeFlowStartError } = await import('#lib/internals/recipes/startError.js');
 		expect(describeFlowStartError(new Error(USER_PROXY_MISMATCH_MESSAGE))).toMatch(
@@ -242,7 +236,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			expect(steps.map((s) => [s.id, s.label])).toEqual([['signAndStake', 'Sign & stake']]);
 			expect(mockSignPermit).not.toHaveBeenCalled();
 
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 			expect(mockSignPermit).toHaveBeenCalledWith({
 				account: MOCK_ACCOUNT,
 				token: contractAddress('LqtyToken'),
@@ -268,7 +262,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			mockSignPermit.mockRejectedValue(new Error('Rejected'));
 
 			const [step] = await buildSteps();
-			await expect(step!.send(write)).rejects.toThrow('Rejected');
+			await expect(step!.send(writeContract)).rejects.toThrow('Rejected');
 			expect(mockWrite).not.toHaveBeenCalled();
 		});
 
@@ -289,7 +283,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			noAllowance();
 
 			const steps = await buildSteps(250n * 10n ** 18n);
-			for (const step of steps) await step.send(write);
+			for (const step of steps) await step.send(writeContract);
 
 			expect(
 				mockWrite.mock.calls.map(([call]) => [call.address, call.functionName, call.args])

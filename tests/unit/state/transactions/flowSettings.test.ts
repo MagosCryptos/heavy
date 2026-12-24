@@ -9,7 +9,7 @@ import {
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
-import { write } from '#lib/web3state/testing.svelte.js';
+import { Web3Transaction } from '#lib/web3state/index.js';
 import { tellLayerSettings } from '../../../mocks/flowContext.js';
 
 // What the app tells the web3state layer, seen in what the layer then sends
@@ -35,14 +35,26 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', async (importOriginal) => (
 await tellLayerSettings();
 const { FLOW_SETTINGS } = await import('#lib/state/transactions/flowSettings.js');
 
-const send = () =>
-	write({
-		address: '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3',
-		abi: LeverageWETHZapper,
-		account: '0x1234567890123456789012345678901234567890',
-		functionName: 'closeTroveToRawETH',
-		args: [123n]
+// A transaction of the layer's sends this call, as a step's does, as far as
+// asking the wallet: what becomes of it afterwards is no part of these tests
+async function send() {
+	const transaction = new Web3Transaction({
+		invalidates: [],
+		send: (writeContract) =>
+			writeContract({
+				address: '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3',
+				abi: LeverageWETHZapper,
+				account: '0x1234567890123456789012345678901234567890',
+				functionName: 'closeTroveToRawETH',
+				args: [123n]
+			})
 	});
+	// The wallet is asked and does not answer: no wait for a receipt begins
+	wagmi.writeContract.mockReturnValue(new Promise(() => {}));
+	void transaction.run();
+	await vi.waitFor(() => expect(wagmi.writeContract).toHaveBeenCalled());
+	transaction.stop();
+}
 
 describe('FLOW_SETTINGS', () => {
 	beforeEach(() => {

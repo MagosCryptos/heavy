@@ -23,7 +23,11 @@ import type {
 	LeverDownRequest,
 	CloseLeverageRequest
 } from './types.js';
-import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	type WriteContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
@@ -72,7 +76,7 @@ export async function getOpenLeverageSteps(
 		id: 'openLeveragedTrove',
 		label: 'Open Leveraged Position',
 		drops: ['quotes'],
-		send: (write) => executeOpenLeveragedTrove(write, request)
+		send: (writeContract) => executeOpenLeveragedTrove(writeContract, request)
 	});
 
 	return steps;
@@ -82,7 +86,7 @@ export async function getOpenLeverageSteps(
  * Execute the open leveraged trove transaction
  */
 async function executeOpenLeveragedTrove(
-	write: Write,
+	writeContract: WriteContract,
 	request: OpenLeverageRequest
 ): Promise<WalletAnswer> {
 	const isEthBranch = isWethBranch(request.branchId);
@@ -134,7 +138,7 @@ async function executeOpenLeveragedTrove(
 			receiver: zeroAddress
 		};
 
-		return write({
+		return writeContract({
 			...zapper,
 			account: request.account,
 			functionName: 'openLeveragedTroveWithRawETH',
@@ -182,14 +186,14 @@ export async function getUpdateLeverageSteps(
 			id: 'leverUpTrove',
 			label: 'Increase Leverage',
 			drops: ['quotes'],
-			send: async (write) => executeLeverUp(write, request)
+			send: async (writeContract) => executeLeverUp(writeContract, request)
 		});
 	} else {
 		steps.push({
 			id: 'leverDownTrove',
 			label: 'Decrease Leverage',
 			drops: ['quotes'],
-			send: async (write) => executeLeverDown(write, request)
+			send: async (writeContract) => executeLeverDown(writeContract, request)
 		});
 	}
 
@@ -199,7 +203,10 @@ export async function getUpdateLeverageSteps(
 /**
  * Execute lever up (increase leverage)
  */
-async function executeLeverUp(write: Write, request: LeverUpRequest): Promise<WalletAnswer> {
+async function executeLeverUp(
+	writeContract: WriteContract,
+	request: LeverUpRequest
+): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
@@ -215,7 +222,7 @@ async function executeLeverUp(write: Write, request: LeverUpRequest): Promise<Wa
 		maxUpfrontFee: request.maxUpfrontFee
 	};
 
-	return write({
+	return writeContract({
 		...zapper,
 		account: request.account,
 		functionName: 'leverUpTrove',
@@ -226,7 +233,10 @@ async function executeLeverUp(write: Write, request: LeverUpRequest): Promise<Wa
 /**
  * Execute lever down (decrease leverage)
  */
-async function executeLeverDown(write: Write, request: LeverDownRequest): Promise<WalletAnswer> {
+async function executeLeverDown(
+	writeContract: WriteContract,
+	request: LeverDownRequest
+): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
@@ -241,7 +251,7 @@ async function executeLeverDown(write: Write, request: LeverDownRequest): Promis
 		minBoldAmount: request.minBoldAmount
 	};
 
-	return write({
+	return writeContract({
 		...zapper,
 		account: request.account,
 		functionName: 'leverDownTrove',
@@ -286,7 +296,7 @@ export async function getCloseLeverageSteps(
 			id: 'closeLeveragedTrove',
 			label: 'Close Leveraged Position',
 			drops: ['quotes'],
-			send: async (write) => executeCloseLeveragedTrove(write, request)
+			send: async (writeContract) => executeCloseLeveragedTrove(writeContract, request)
 		}
 	];
 }
@@ -295,7 +305,7 @@ export async function getCloseLeverageSteps(
  * Execute close leveraged trove (selling collateral to repay debt)
  */
 async function executeCloseLeveragedTrove(
-	write: Write,
+	writeContract: WriteContract,
 	request: CloseLeverageRequest
 ): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
@@ -306,7 +316,7 @@ async function executeCloseLeveragedTrove(
 		request.branchId
 	);
 
-	return write({
+	return writeContract({
 		...zapper,
 		account: request.account,
 		functionName: 'closeTroveFromCollateral',

@@ -15,7 +15,7 @@ import {
 	type Web3FlowSettings,
 	type Web3SignerSettings,
 	type Web3FlowStepOptions,
-	type Write
+	type WriteContract
 } from '#lib/web3state/index.js';
 import { config } from '#lib/web3state/config.js';
 import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
@@ -563,10 +563,10 @@ describe('Web3Flow: the signer it was made for', () => {
 			const began = vi.fn();
 			const lever = step(
 				'lever',
-				vi.fn(async (write: Write) => {
+				vi.fn(async (writeContract: WriteContract) => {
 					began();
 					await waited.promise;
-					return write({ address: BOB, abi: LEVER, functionName: 'lever' });
+					return writeContract({ address: BOB, abi: LEVER, functionName: 'lever' });
 				})
 			);
 			const flow = flowOf([lever]);
@@ -612,10 +612,10 @@ describe('Web3Flow: the signer it was made for', () => {
 			const began = vi.fn();
 			const lever = step(
 				'lever',
-				vi.fn(async (write: Write) => {
+				vi.fn(async (writeContract: WriteContract) => {
 					began();
 					await waited.promise;
-					return write({ address: BOB, abi: LEVER, functionName: 'lever' });
+					return writeContract({ address: BOB, abi: LEVER, functionName: 'lever' });
 				})
 			);
 			const flow = flowOf([lever]);
@@ -1505,7 +1505,9 @@ describe('Web3Flow: terms that no longer hold', () => {
 		});
 	// Sends as a step does, so the layer's own simulation is the one that reverts
 	const sends = () =>
-		vi.fn((write: Write) => write({ address: BOB, abi: LEVER, functionName: 'lever' }));
+		vi.fn((writeContract: WriteContract) =>
+			writeContract({ address: BOB, abi: LEVER, functionName: 'lever' })
+		);
 
 	beforeEach(() => {
 		vi.mocked(simulateContract).mockReset().mockRejectedValue(revert());

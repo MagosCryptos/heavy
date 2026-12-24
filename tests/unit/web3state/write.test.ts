@@ -9,7 +9,7 @@ import {
 	type Abi
 } from 'viem';
 import { configure } from '#lib/web3state/index.js';
-import { isSimulationRevert, writeOn, type Write } from '#lib/web3state/write.js';
+import { isSimulationRevert, writeContractOn, type WriteContract } from '#lib/web3state/write.js';
 import { nodeFailure } from '../../mocks/rpcFailures.js';
 import { tellSending } from '../../mocks/sending.js';
 
@@ -29,7 +29,7 @@ vi.mock('@wagmi/core', () => ({
 }));
 
 // The write of a transaction on chain 1, as it hands one to its `send`
-const writeContract: Write = (call, options) => writeOn(1)(call, options);
+const writeContract: WriteContract = (call, options) => writeContractOn(1)(call, options);
 
 const READS = { mock: 'config' } as unknown as Config;
 // The config that holds the wallet's connection, null until it loads
@@ -120,7 +120,7 @@ describe('writeContract', () => {
 			return { result: undefined, request: {} };
 		});
 		try {
-			await writeOn(10)(params());
+			await writeContractOn(10)(params());
 
 			expect(
 				[mockSimulateContract, mockGetBytecode, mockEstimateGas, mockWriteContract].map(

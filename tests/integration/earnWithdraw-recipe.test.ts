@@ -1,6 +1,5 @@
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
-import { writeContract } from '@wagmi/core';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { standInWriteContract } from '../mocks/realAbis.js';
 import type {
 	EarnWithdrawRequest,
 	EarnClaimRequest,
@@ -9,12 +8,13 @@ import type {
 } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+const mockWriteContract = vi.fn(async (..._asked: unknown[]) => '0xmockhash' as `0x${string}`);
+const writeContract = standInWriteContract(mockWriteContract);
+
 vi.mock('@wagmi/core', async () => {
-	const { encodingWrite } = await import('../mocks/realAbis.js');
 	return {
-		writeContract: vi.fn(encodingWrite(async () => '0xmockhash' as `0x${string}`)),
-		// The layer simulates every write first; these pass it through
-		simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 		getBlockNumber: vi.fn().mockResolvedValue(0n)
 	};
 });
@@ -30,11 +30,9 @@ vi.mock('#lib/internals/web3/index.js', async () => {
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 
-beforeAll(() => tellSending());
-
 describe('Earn withdraw / claim / recovery flows', () => {
 	beforeEach(() => {
-		vi.mocked(writeContract).mockClear();
+		mockWriteContract.mockClear();
 	});
 
 	describe('withdraw', () => {
@@ -48,10 +46,9 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				claimRewards: true
 			};
 			const steps = await getEarnWithdrawSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			expect(writeContract).toHaveBeenCalledWith(
-				expect.anything(),
+			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.objectContaining({ functionName: 'withdrawFromSP', args: [500n, true] })
 			);
 		});
@@ -66,10 +63,9 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				claimRewards: false
 			};
 			const steps = await getEarnWithdrawSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			expect(writeContract).toHaveBeenCalledWith(
-				expect.anything(),
+			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.objectContaining({ functionName: 'withdrawFromSP', args: [500n, false] })
 			);
 		});
@@ -98,10 +94,9 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				branchId: 2 as BranchId
 			};
 			const steps = await getEarnClaimSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			expect(writeContract).toHaveBeenCalledWith(
-				expect.anything(),
+			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.objectContaining({ functionName: 'withdrawFromSP', args: [0n, true] })
 			);
 		});
@@ -120,9 +115,8 @@ describe('Earn withdraw / claim / recovery flows', () => {
 			expect(steps).toHaveLength(1);
 			expect(steps[0]!.id).toBe('claimColl');
 
-			await steps[0]!.send(write);
-			expect(writeContract).toHaveBeenCalledWith(
-				expect.anything(),
+			await steps[0]!.send(writeContract);
+			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.objectContaining({ functionName: 'claimAllCollGains', args: [] })
 			);
 		});
@@ -137,10 +131,9 @@ describe('Earn withdraw / claim / recovery flows', () => {
 				branchId: 0 as BranchId
 			};
 			const steps = await getEarnCompoundSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			expect(writeContract).toHaveBeenCalledWith(
-				expect.anything(),
+			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.objectContaining({ functionName: 'withdrawFromSP', args: [0n, false] })
 			);
 		});

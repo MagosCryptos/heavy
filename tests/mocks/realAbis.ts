@@ -1,13 +1,15 @@
-// The flow tests stub the contract getters (placeholder addresses) and
-// `writeContract`. The stubs used to hand back `abi: []`, so a flow could name
-// a function the contract doesn't have, or pass the wrong arguments, and only
-// `bun run check` would notice. These two helpers close that: the getters
-// return the app's real ABIs, and the mocked write encodes every call against
-// the ABI it was given, as viem would before the wallet prompt.
+// A recipe's test stubs the contract getters (placeholder addresses) and hands
+// each step a `writeContract` of its own. The stubs used to hand back
+// `abi: []`, so a recipe could name a function the contract doesn't have, or
+// pass the wrong arguments, and only `bun run check` would notice. These two
+// helpers close that: the getters return the app's real ABIs, and the
+// `writeContract` a step is handed encodes every call against the ABI it was
+// given, as viem would before the wallet prompt.
 
 import { vi } from 'vitest';
 import { encodeFunctionData, type Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import {
 	branchAbis,
 	protocolAbis,
@@ -39,25 +41,20 @@ function encoded(parameters: WriteParameters): void {
 }
 
 /**
- * Wrap a stand-in for the write a step is handed so each call is first encoded against its own
- * ABI. A wrong function name, a wrong number of arguments or an argument of
- * the wrong type throws, as it would in the app, and `send` is not reached.
+ * A `writeContract` for a test to hand a step's `send` in place of the one a
+ * transaction would hand it (`step.send(standInWriteContract(record))`): each
+ * call is first encoded against its own ABI, so a wrong function name, a wrong
+ * number of arguments or an argument of the wrong type fails as it would in
+ * the app, and `record` is not reached; then `record` is called with what the
+ * step asked for, and what it answers is the wallet's answer.
  */
-export function encodingLayerWrite(send: Callable) {
-	return (parameters: WriteParameters, options?: { minGasHeadroom?: bigint }): unknown => {
+export function standInWriteContract(record: Callable): WriteContract {
+	return (async (parameters: WriteParameters, options?: { minGasHeadroom?: bigint }) => {
 		encoded(parameters);
-		// The options (the gas headroom) reach `send` only when given, so a
+		// The options (the gas headroom) reach `record` only when given, so a
 		// test that reads a call's arguments sees one per call
-		return options === undefined ? send(parameters) : send(parameters, options);
-	};
-}
-
-/** The same for a mocked wagmi `writeContract`, which the layer's hands the call to */
-export function encodingWrite(write: Callable) {
-	return (config: unknown, parameters: WriteParameters): unknown => {
-		encoded(parameters);
-		return write(config, parameters);
-	};
+		return options === undefined ? record(parameters) : record(parameters, options);
+	}) as WriteContract;
 }
 
 /**

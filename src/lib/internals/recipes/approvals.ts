@@ -48,8 +48,8 @@ export async function approvalSteps({
 			// An allowance is nothing a value names: the costly reads wait for
 			// the step that spends it
 			invalidates: [],
-			send: (write) =>
-				write({
+			send: (writeContract) =>
+				writeContract({
 					address: token,
 					abi: erc20Abi,
 					account,

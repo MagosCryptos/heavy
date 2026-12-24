@@ -1,6 +1,5 @@
-import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { tellSending, write } from '../../../mocks/sending.js';
-import { writeContract } from '@wagmi/core';
+import { describe, it, expect, vi } from 'vitest';
+import { standInWriteContract } from '../../../mocks/realAbis.js';
 import type {
 	OpenBorrowRequest,
 	AdjustTroveRequest,
@@ -20,13 +19,14 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
 	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 }));
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+const mockWriteContract = vi.fn(async (..._asked: unknown[]) => '0xmockhash' as `0x${string}`);
+const writeContract = standInWriteContract(mockWriteContract);
+
 vi.mock('@wagmi/core', async () => {
-	const { encodingWrite } = await import('../../../mocks/realAbis.js');
 	return {
 		readContract: vi.fn(),
-		writeContract: vi.fn(encodingWrite(async () => '0xmockhash' as `0x${string}`)),
-		// The layer simulates every write first; these pass it through
-		simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 		getBlockNumber: vi.fn().mockResolvedValue(0n)
 	};
 });
@@ -62,8 +62,6 @@ import {
 	claimBribesRecipe
 } from '#lib/internals/recipes/index.js';
 import { recipeTitle } from '#lib/internals/recipes/defineRecipe.js';
-
-beforeAll(() => tellSending());
 
 describe('Transaction Flow Definitions', () => {
 	describe('openBorrowRecipe', () => {
@@ -421,9 +419,9 @@ describe('Transaction Flow Steps', () => {
 			expect(steps.map((step) => step.id)).toEqual(['deposit']);
 			expect(steps[0]!.label).toBe('Deposit to Stability Pool');
 
-			vi.mocked(writeContract).mockClear();
-			await steps[0]!.send(write);
-			expect(vi.mocked(writeContract).mock.calls[0]![1]).toMatchObject({
+			mockWriteContract.mockClear();
+			await steps[0]!.send(writeContract);
+			expect(mockWriteContract.mock.calls[0]![0]).toMatchObject({
 				address: contractAddress('StabilityPool', 2),
 				functionName: 'provideToSP',
 				account: request.account,
@@ -505,7 +503,7 @@ describe('Transaction Flow Steps', () => {
 		});
 
 		it('claims via BorrowerOperations.claimCollateral(), not CollSurplusPool.claimColl', async () => {
-			vi.mocked(writeContract).mockClear();
+			mockWriteContract.mockClear();
 			const { getClaimCollateralSurplusSteps } =
 				await import('#lib/internals/recipes/claimCollateralSurplus.js');
 
@@ -516,12 +514,11 @@ describe('Transaction Flow Steps', () => {
 			};
 
 			const steps = await getClaimCollateralSurplusSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			// CollSurplusPool.claimColl is gated to BorrowerOperations, so the claim
 			// must go through BorrowerOperations.claimCollateral() with no args.
-			expect(writeContract).toHaveBeenCalledWith(
-				expect.anything(),
+			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.objectContaining({
 					address: contractAddress('BorrowerOperations', 0),
 					functionName: 'claimCollateral',
@@ -544,9 +541,9 @@ describe('Transaction Flow Steps', () => {
 				const steps = await getClaimCollateralSurplusSteps(request);
 				expect(steps.map((step) => step.id)).toEqual(['claimCollateralSurplus']);
 
-				vi.mocked(writeContract).mockClear();
-				await steps[0]!.send(write);
-				expect(vi.mocked(writeContract).mock.calls[0]![1]).toMatchObject({
+				mockWriteContract.mockClear();
+				await steps[0]!.send(writeContract);
+				expect(mockWriteContract.mock.calls[0]![0]).toMatchObject({
 					address: contractAddress('BorrowerOperations', branchId),
 					functionName: 'claimCollateral'
 				});
@@ -560,7 +557,7 @@ describe('Transaction Flow Steps', () => {
 		const account = '0x1234567890123456789012345678901234567890' as const;
 
 		it("batches one initiative's epochs into a single ascending claimBribes call", async () => {
-			vi.mocked(writeContract).mockClear();
+			mockWriteContract.mockClear();
 			const { getClaimBribesSteps } = await import('#lib/internals/recipes/governance.js');
 
 			// Deliberately out of order to prove the sort, and with the account's
@@ -586,9 +583,9 @@ describe('Transaction Flow Steps', () => {
 			});
 
 			expect(steps).toHaveLength(1);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = vi.mocked(writeContract).mock.calls[0]![1] as unknown as {
+			const call = mockWriteContract.mock.calls[0]![0] as unknown as {
 				functionName: string;
 				address: string;
 				args: [unknown[]];

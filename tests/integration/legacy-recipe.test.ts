@@ -5,8 +5,8 @@ import { Governance } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../src/config/legacy.ts';
 import type { LegacyCloseState } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
-import type { Write } from '#lib/web3state/index.js';
-import { encodingLayerWrite } from '../mocks/realAbis.js';
+import type { WriteContract } from '#lib/web3state/index.js';
+import { standInWriteContract } from '../mocks/realAbis.js';
 
 /**
  * V2-Legacy flows. Upstream closes every legacy trove through the branch's
@@ -25,7 +25,7 @@ const WAD = 10n ** 18n;
 let closeState: LegacyCloseState;
 let allowance: bigint;
 let reads: { status: 'success' | 'failure'; result?: unknown }[];
-const writeContract = vi.fn(
+const mockWriteContract = vi.fn(
 	async (_params: Record<string, unknown>, _options?: { minGasHeadroom?: bigint }) => HASH
 );
 
@@ -33,11 +33,9 @@ vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyClose: async () => closeState
 }));
-// The write a step is handed, in place of the layer's own
-const write = encodingLayerWrite(
-	(params: Record<string, unknown>, options?: { minGasHeadroom?: bigint }) =>
-		options === undefined ? writeContract(params) : writeContract(params, options)
-) as unknown as Write;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+const writeContract = standInWriteContract(mockWriteContract);
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
 	getBlockNumber: async () => 1n,
@@ -79,13 +77,13 @@ const closeRequest = (branchId: 0 | 1 | 2 = 0) => ({
 	troveId: '0xec52'
 });
 
-async function run(steps: { send: (write: Write) => Promise<unknown> }[]) {
-	for (const step of steps) await step.send(write);
-	return writeContract.mock.calls.map(([p]) => p);
+async function run(steps: { send: (writeContract: WriteContract) => Promise<unknown> }[]) {
+	for (const step of steps) await step.send(writeContract);
+	return mockWriteContract.mock.calls.map(([p]) => p);
 }
 
 beforeEach(() => {
-	writeContract.mockClear();
+	mockWriteContract.mockClear();
 	allowance = 0n;
 	closeState = closing(trove({}));
 });
@@ -201,7 +199,7 @@ describe('legacy close', () => {
 
 		const error = await flows.getLegacyCloseTroveSteps(closeRequest()).catch((e) => e);
 		expect(describeFlowStartError(error)).toBe(message);
-		expect(writeContract).not.toHaveBeenCalled();
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });
 
@@ -327,7 +325,7 @@ describe('legacy unstake', () => {
 			{ functionName: 'withdrawLQTY', args: [150n * WAD] }
 		]);
 		// The reset runs the initiatives' hooks: the votes' gas headroom
-		expect(writeContract.mock.calls[0]![1]).toEqual({ minGasHeadroom: VOTE_GAS_HEADROOM });
+		expect(mockWriteContract.mock.calls[0]![1]).toEqual({ minGasHeadroom: VOTE_GAS_HEADROOM });
 	});
 
 	it('only withdraws a stake without votes', async () => {
@@ -345,7 +343,7 @@ describe('legacy unstake', () => {
 		expect(
 			inputs.map((data) => decodeFunctionData({ abi: Governance, data }).functionName)
 		).toEqual(['withdrawLQTY']);
-		expect(writeContract.mock.calls[0]![1]).toEqual({});
+		expect(mockWriteContract.mock.calls[0]![1]).toEqual({});
 	});
 
 	it('refuses when votes sit on an initiative it doesn’t know, or nothing is staked', async () => {
@@ -370,6 +368,6 @@ describe('legacy unstake', () => {
 		];
 		error = await flows.getLegacyUnstakeSteps(unstakeRequest).catch((e) => e);
 		expect(describeFlowStartError(error)).toBe('There is no legacy LQTY left to unstake.');
-		expect(writeContract).not.toHaveBeenCalled();
+		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });

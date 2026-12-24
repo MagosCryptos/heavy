@@ -14,7 +14,11 @@ import type {
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest
 } from './types.js';
-import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	type WriteContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 import { rateChangeFeeCap } from './rateChangeFee.js';
 
@@ -32,7 +36,7 @@ export async function getSetBatchManagerSteps(
 		{
 			id: 'setBatchManager',
 			label: 'Set Interest Rate Delegate',
-			send: async (write) => executeSetBatchManager(write, request)
+			send: async (writeContract) => executeSetBatchManager(writeContract, request)
 		}
 	];
 }
@@ -41,7 +45,7 @@ export async function getSetBatchManagerSteps(
  * Execute set batch manager transaction
  */
 async function executeSetBatchManager(
-	write: Write,
+	writeContract: WriteContract,
 	request: SetBatchManagerRequest
 ): Promise<WalletAnswer> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
@@ -62,7 +66,7 @@ async function executeSetBatchManager(
 		request.batchManager
 	);
 
-	return write({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'setInterestBatchManager',
@@ -106,7 +110,7 @@ export async function getSwitchBatchManagerSteps(
 		{
 			id: 'switchBatchManager',
 			label: 'Switch Interest Rate Delegate',
-			send: async (write) => executeSwitchBatchManager(write, request)
+			send: async (writeContract) => executeSwitchBatchManager(writeContract, request)
 		}
 	];
 }
@@ -115,7 +119,7 @@ export async function getSwitchBatchManagerSteps(
  * Execute switch batch manager transaction
  */
 async function executeSwitchBatchManager(
-	write: Write,
+	writeContract: WriteContract,
 	request: SwitchBatchManagerRequest
 ): Promise<WalletAnswer> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
@@ -131,7 +135,7 @@ async function executeSwitchBatchManager(
 		predictJoinBatchUpfrontFee(request.branchId, troveId, request.newBatchManager)
 	]);
 
-	return write({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'switchBatchManager',
@@ -175,7 +179,7 @@ export async function getRemoveFromBatchSteps(
 		{
 			id: 'removeFromBatch',
 			label: 'Remove Interest Rate Delegate',
-			send: async (write) => executeRemoveFromBatch(write, request)
+			send: async (writeContract) => executeRemoveFromBatch(writeContract, request)
 		}
 	];
 }
@@ -184,7 +188,7 @@ export async function getRemoveFromBatchSteps(
  * Execute remove from batch transaction
  */
 async function executeRemoveFromBatch(
-	write: Write,
+	writeContract: WriteContract,
 	request: RemoveFromBatchRequest
 ): Promise<WalletAnswer> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
@@ -204,7 +208,7 @@ async function executeRemoveFromBatch(
 		request.newInterestRate
 	);
 
-	return write({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'removeFromBatch',

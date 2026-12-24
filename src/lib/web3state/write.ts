@@ -1,7 +1,7 @@
 // Sending a contract call: simulated first, then handed to the wallet. The
 // one way a transaction of the app's is sent (`WalletAnswer`), and one a
-// transaction alone hands out (`Write`): nothing outside the layer has a write
-// that is no transaction's
+// transaction alone hands out (`WriteContract`): nothing outside the layer has
+// one that is no transaction's
 
 import {
 	estimateGas,
@@ -25,7 +25,7 @@ import { revertOf } from './revert.js';
 declare const answered: unique symbol;
 
 /**
- * What the wallet handed back for a call sent through a `Write`: the
+ * What the wallet handed back for a call sent through a `WriteContract`: the
  * transaction's hash, or the id of a request it will carry out later
  * (`Deferral`). Nothing else makes one, so a transaction sent past the
  * simulation, the pinned chain and the gas below is no step's: it fails the
@@ -34,8 +34,9 @@ declare const answered: unique symbol;
 export type WalletAnswer = Hash & { readonly [answered]: true };
 
 /**
- * The write a transaction hands its `send`, in the shape of wagmi's
- * `writeContract` without its config: `send: (write) => write(call)`, with
+ * The function a transaction hands its `send` to ask the wallet with, in the
+ * shape of wagmi's `writeContract` without its config and by its name:
+ * `send: (writeContract) => writeContract(call)`, with
  * `{ minGasHeadroom }` for a call whose gas can grow by more than the usual
  * headroom. It is the transaction's own: bound to the chain the transaction
  * is of, which its receipt is asked of too, so a `send` that waits for
@@ -45,7 +46,7 @@ export type WalletAnswer = Hash & { readonly [answered]: true };
  * a step, with the app and the wallet turned in its wait, was sent on a
  * network its call was not built for, and its receipt asked of the other.
  */
-export type Write = <
+export type WriteContract = <
 	const abi extends Abi | readonly unknown[],
 	functionName extends ContractFunctionName<abi, 'nonpayable' | 'payable'>,
 	args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
@@ -151,7 +152,7 @@ function withErrors(abi: Abi, errors: Abi): Abi {
  * (`gasWithHeadroom`) unless the caller set it. A call whose gas can grow by
  * more than the usual headroom passes a larger `minGasHeadroom`.
  */
-export function writeOn(chain: number): Write {
+export function writeContractOn(chain: number): WriteContract {
 	return (async (
 		named: WriteContractParameters,
 		{ minGasHeadroom = GAS_MIN_HEADROOM }: { minGasHeadroom?: bigint } = {}
@@ -179,5 +180,5 @@ export function writeOn(chain: number): Write {
 			signer.wagmi?.() ?? wagmi,
 			(gas === undefined ? parameters : { ...parameters, gas }) as never
 		)) as WalletAnswer;
-	}) as Write;
+	}) as WriteContract;
 }

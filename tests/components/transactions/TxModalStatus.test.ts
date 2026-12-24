@@ -388,8 +388,8 @@ describe('TxModal after a step built from a quote reverts', () => {
 					id: 's1',
 					label: 'Increase Leverage',
 					drops: ['quotes'],
-					send: (write) =>
-						write({
+					send: (writeContract) =>
+						writeContract({
 							address: '0x0000000000000000000000000000000000000001',
 							abi: [],
 							chainId: 1,

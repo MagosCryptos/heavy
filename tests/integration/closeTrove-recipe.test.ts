@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -36,6 +36,9 @@ function approvalNeeded(debt: bigint): bigint {
 // Mock wagmi functions
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let mockIsZapperTroveReceiver: ReturnType<typeof vi.fn>;
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 
@@ -47,6 +50,7 @@ describe('CloseTrove Flow Integration', () => {
 		// Reset mock functions
 		mockReadContract = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 		mockIsZapperTroveReceiver = vi.fn().mockResolvedValue(true);
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
@@ -63,9 +67,6 @@ describe('CloseTrove Flow Integration', () => {
 		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: encodingWrite(mockWriteContract),
-			// The layer simulates every write first; these pass it through
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -80,7 +81,6 @@ describe('CloseTrove Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -268,8 +268,8 @@ describe('CloseTrove Flow Integration', () => {
 						args: [MOCK_ACCOUNT, contractAddress('LeverageWETHZapper', 0)]
 					})
 				);
-				await steps[0]!.send(write);
-				expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({
+				await steps[0]!.send(writeContract);
+				expect(mockWriteContract.mock.calls[0]![0]).toMatchObject({
 					functionName: 'approve',
 					args: [contractAddress('LeverageWETHZapper', 0), approvalNeeded(mockDebt)]
 				});
@@ -377,10 +377,9 @@ describe('CloseTrove Flow Integration', () => {
 				const { getCloseTroveSteps } = await import('#lib/internals/recipes/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'closeTroveToRawETH'
 					})
@@ -398,14 +397,14 @@ describe('CloseTrove Flow Integration', () => {
 				const steps = await getCloseTroveSteps(ethRequest);
 				expect(steps.map((s) => s.id)).toEqual(['closeTrove']);
 				expect(steps[0]!.label).toBe('Close Position (collateral as WETH)');
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
 					0,
 					BigInt(MOCK_TROVE_ID),
 					contractAddress('LeverageWETHZapper', 0)
 				);
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
 				expect(call.functionName).toBe('closeTrove');
 			});
@@ -419,9 +418,9 @@ describe('CloseTrove Flow Integration', () => {
 				const { getCloseTroveSteps } = await import('#lib/internals/recipes/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.args[0]).toBe(BigInt(MOCK_TROVE_ID));
 			});
 
@@ -434,7 +433,7 @@ describe('CloseTrove Flow Integration', () => {
 				const { getCloseTroveSteps } = await import('#lib/internals/recipes/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
-				const result = await steps[0]!.send(write);
+				const result = await steps[0]!.send(writeContract);
 
 				expect(result).toBe(MOCK_TX_HASH);
 			});
@@ -457,10 +456,9 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'closeTrove'
 					})
@@ -483,10 +481,9 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'closeTrove'
 					})
@@ -509,9 +506,9 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.args[0]).toBe(BigInt('987654321'));
 			});
 		});
@@ -535,10 +532,9 @@ describe('CloseTrove Flow Integration', () => {
 				const steps = await getCloseTroveSteps(request);
 				expect(steps[0]!.id).toBe('approveBold');
 
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'approve'
 					})
@@ -561,7 +557,7 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				// A step only submits and returns — receipt handling belongs to the
 				// transaction context, which resolves a Safe proposal hash first and
@@ -673,7 +669,7 @@ describe('CloseTrove Flow Integration', () => {
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
-			await expect(steps[0]!.send(write)).rejects.toThrow('User rejected');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('User rejected');
 		});
 
 		it('throws when close transaction fails', async () => {
@@ -687,7 +683,7 @@ describe('CloseTrove Flow Integration', () => {
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
-			await expect(steps[0]!.send(write)).rejects.toThrow('Transaction reverted');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('Transaction reverted');
 		});
 
 		it('throws when close fails after successful approval', async () => {
@@ -704,10 +700,10 @@ describe('CloseTrove Flow Integration', () => {
 			const steps = await getCloseTroveSteps(baseRequest);
 
 			// Approval succeeds
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			// Close fails
-			await expect(steps[1]!.send(write)).rejects.toThrow('Close failed');
+			await expect(steps[1]!.send(writeContract)).rejects.toThrow('Close failed');
 		});
 
 		// A reverted or timed-out approval is no longer the step's concern —
@@ -764,9 +760,9 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[0]).toBe(BigInt(request.troveId));
 		});
 
@@ -786,10 +782,9 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			expect(mockWriteContract).toHaveBeenCalledWith(
-				expect.anything(),
 				expect.objectContaining({
 					functionName: 'closeTroveToRawETH'
 				})
@@ -812,10 +807,9 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			expect(mockWriteContract).toHaveBeenCalledWith(
-				expect.anything(),
 				expect.objectContaining({
 					functionName: 'closeTrove'
 				})
@@ -838,10 +832,9 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			expect(mockWriteContract).toHaveBeenCalledWith(
-				expect.anything(),
 				expect.objectContaining({
 					functionName: 'closeTrove'
 				})
@@ -896,10 +889,10 @@ describe('CloseTrove Flow Integration', () => {
 			const steps = await getCloseTroveSteps(baseRequest);
 			expect(steps[0]!.id).toBe('approveBold');
 
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			// approveBold -> writeContract(approve, [spender, amount])
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.functionName).toBe('approve');
 			expect(call.args[0]).toBe(contractAddress('LeverageWETHZapper', 0));
 			expect(call.args[1]).toBe(approvalNeeded(specificDebt));

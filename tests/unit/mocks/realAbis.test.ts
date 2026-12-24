@@ -2,8 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { isAddress } from 'viem';
 import {
 	contractAddress,
-	encodingLayerWrite,
-	encodingWrite,
+	standInWriteContract,
 	placeholderContracts,
 	realAbi
 } from '../../mocks/realAbis.js';
@@ -14,25 +13,24 @@ import {
  * case here is one of those, so the helper can't quietly stop checking.
  */
 
-const OWNER = contractAddress('Owner');
 const SPENDER = contractAddress('Spender');
 
-function write() {
-	const inner = vi.fn(async () => '0xhash');
-	return { inner, send: encodingWrite(inner) };
+function standIn() {
+	const record = vi.fn(async (..._asked: unknown[]) => '0xhash');
+	return { record, writeContract: standInWriteContract(record) };
 }
 
-describe('encodingWrite', () => {
-	it('passes a call that matches the ABI through to the mock', async () => {
-		const { inner, send } = write();
-		const parameters = {
-			abi: realAbi('BoldToken'),
-			functionName: 'approve',
-			args: [SPENDER, 5n]
-		};
+const approve = (functionName: string, args: readonly unknown[], abi = realAbi('BoldToken')) =>
+	({ abi, functionName, args }) as never;
 
-		expect(await send({}, parameters)).toBe('0xhash');
-		expect(inner).toHaveBeenCalledWith({}, parameters);
+describe('standInWriteContract', () => {
+	it('passes a call that matches the ABI through to the mock, with its options only when given', async () => {
+		const { record, writeContract } = standIn();
+		const call = approve('approve', [SPENDER, 5n]);
+
+		expect(await writeContract(call)).toBe('0xhash');
+		await writeContract(call, { minGasHeadroom: 7n });
+		expect(record.mock.calls).toEqual([[call], [call, { minGasHeadroom: 7n }]]);
 	});
 
 	it.each([
@@ -41,31 +39,17 @@ describe('encodingWrite', () => {
 		['too many arguments', 'approve', [SPENDER, 5n, 6n]],
 		['an address that is not one', 'approve', ['0xSpender', 5n]],
 		['an amount that is not a number', 'approve', [SPENDER, 'five']]
-	])('rejects %s, without reaching the mock', (_, functionName, args) => {
-		const { inner, send } = write();
+	])('rejects %s, without reaching the mock', async (_, functionName, args) => {
+		const { record, writeContract } = standIn();
 
-		expect(() => send({}, { abi: realAbi('BoldToken'), functionName, args })).toThrow();
-		expect(inner).not.toHaveBeenCalled();
+		await expect(writeContract(approve(functionName, args))).rejects.toThrow();
+		expect(record).not.toHaveBeenCalled();
 	});
 
-	it('rejects a call whose ABI is empty', () => {
-		const { send } = write();
+	it('rejects a call whose ABI is empty', async () => {
+		const { writeContract } = standIn();
 
-		expect(() => send({}, { abi: [], functionName: 'approve', args: [SPENDER, 5n] })).toThrow();
-	});
-});
-
-describe('encodingLayerWrite', () => {
-	it('checks the call the same way', () => {
-		const inner = vi.fn();
-		const send = encodingLayerWrite(inner);
-
-		send({ abi: realAbi('BoldToken'), functionName: 'transfer', args: [OWNER, 1n] });
-		expect(inner).toHaveBeenCalledTimes(1);
-		expect(() =>
-			send({ abi: realAbi('BoldToken'), functionName: 'transfers', args: [OWNER, 1n] })
-		).toThrow();
-		expect(inner).toHaveBeenCalledTimes(1);
+		await expect(writeContract(approve('approve', [SPENDER, 5n], []))).rejects.toThrow();
 	});
 });
 

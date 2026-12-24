@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
+import type { WriteContract } from '#lib/web3state/index.js';
 import { zeroAddress } from 'viem';
-import { tellSending, write } from '../mocks/sending.js';
 import type { OpenLeverageRequest } from '#lib/internals/recipes/types.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const TX_HASH = `0x${'ab'.repeat(32)}` as const;
@@ -13,6 +13,9 @@ const BATCH_RATE = 70000000000000000n;
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let mockFindFreeOwnerIndex: ReturnType<typeof vi.fn>;
 // The BOLD that buys the flash-loaned collateral now
 let boldNow: bigint;
@@ -43,12 +46,11 @@ describe('Open Leverage Flow', () => {
 		});
 		boldNow = 4998n * 10n ** 18n;
 		mockWriteContract = vi.fn().mockResolvedValue(TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 		mockFindFreeOwnerIndex = vi.fn().mockResolvedValue(0);
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: encodingWrite(mockWriteContract),
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -67,7 +69,6 @@ describe('Open Leverage Flow', () => {
 		vi.doMock('#lib/internals/troves/ownerIndex.js', () => ({
 			findFreeOwnerIndex: mockFindFreeOwnerIndex
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -77,8 +78,8 @@ describe('Open Leverage Flow', () => {
 	async function open(request: OpenLeverageRequest) {
 		const { getOpenLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 		const steps = await getOpenLeverageSteps(request);
-		await steps[steps.length - 1]!.send(write);
-		return mockWriteContract.mock.calls[0]![1];
+		await steps[steps.length - 1]!.send(writeContract);
+		return mockWriteContract.mock.calls[0]![0];
 	}
 
 	// The flash loan and the BOLD are the DEX quote's: the open step can't be
@@ -108,14 +109,14 @@ describe('Open Leverage Flow', () => {
 		const { getOpenLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 
 		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
-		await steps[0]!.send(write);
+		await steps[0]!.send(writeContract);
 
 		expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
 			address: contractAddress('CollToken', 2),
 			functionName: 'allowance',
 			args: [ACCOUNT, contractAddress('LeverageLSTZapper', 2)]
 		});
-		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({
+		expect(mockWriteContract.mock.calls[0]![0]).toMatchObject({
 			address: contractAddress('CollToken', 2),
 			functionName: 'approve',
 			args: [contractAddress('LeverageLSTZapper', 2), baseRequest.collateralAmount]

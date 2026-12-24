@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { AllocateVotingPowerRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
-import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -15,10 +15,11 @@ const INIT_C = '0xcccccccccccccccccccccccccccccccccccccccc' as Address;
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockReadContracts: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
-let mockEstimateGas: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let mockGraphqlRequest: ReturnType<typeof vi.fn>;
 
-const MOCK_GAS_ESTIMATE = 200000n;
 const GAS_MIN_HEADROOM = 500000n;
 
 // lqtyAllocatedByUserToInitiative return: [voteLQTY, voteOffset, vetoLQTY, vetoOffset]
@@ -64,7 +65,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		mockReadContract = vi.fn();
 		mockReadContracts = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		mockEstimateGas = vi.fn().mockResolvedValue(MOCK_GAS_ESTIMATE);
+		writeContract = standInWriteContract(mockWriteContract);
 		mockGraphqlRequest = vi.fn();
 
 		// userStates for getAllocateVotingPowerSteps' staked-LQTY read
@@ -77,9 +78,6 @@ describe('Allocate Voting Power Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
-			writeContract: encodingWrite(mockWriteContract),
-			// The layer simulates every write first; these pass it through
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -87,8 +85,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			}),
 			getClient: vi.fn(),
 			// No code: the account signs with its own key, so gas is estimated for it
-			getBytecode: async () => undefined,
-			estimateGas: mockEstimateGas
+			getBytecode: async () => undefined
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
@@ -104,7 +101,6 @@ describe('Allocate Voting Power Flow Integration', () => {
 		vi.doMock('#lib/internals/graphql/client.js', () => ({
 			graphQuery: mockGraphqlRequest
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -124,9 +120,9 @@ describe('Allocate Voting Power Flow Integration', () => {
 		const steps = await getAllocateVotingPowerSteps(request);
 		expect(steps).toHaveLength(1);
 		expect(steps[0]!.id).toBe('allocateVotingPower');
-		const hash = await steps[0]!.send(write);
+		const hash = await steps[0]!.send(writeContract);
 		expect(hash).toBe(MOCK_TX_HASH);
-		return mockWriteContract.mock.calls[0]![1];
+		return mockWriteContract.mock.calls[0]![0];
 	}
 
 	it('resets an allocation on an unregistered initiative found via allocation history', async () => {
@@ -140,8 +136,8 @@ describe('Allocate Voting Power Flow Integration', () => {
 
 		expect(call.functionName).toBe('allocateLQTY');
 		expect(call.args).toEqual([[INIT_B], [INIT_A], [100n], [0n]]);
-		// gas = estimate + max(min headroom, estimate / 4)
-		expect(call.gas).toBe(MOCK_GAS_ESTIMATE + GAS_MIN_HEADROOM);
+		// A vote runs each initiative's hook: it asks for more gas over the estimate
+		expect(mockWriteContract.mock.calls[0]![1]).toEqual({ minGasHeadroom: GAS_MIN_HEADROOM });
 
 		// on-chain check covered both candidates
 		const contracts = mockReadContracts.mock.calls[0]![1].contracts;
@@ -203,29 +199,10 @@ describe('Allocate Voting Power Flow Integration', () => {
 			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
 		});
 
-		await expect(steps[0]!.send(write)).rejects.toThrow(/voting allocations could not be fetched/i);
+		await expect(steps[0]!.send(writeContract)).rejects.toThrow(
+			/voting allocations could not be fetched/i
+		);
 		expect(mockWriteContract).not.toHaveBeenCalled();
-	});
-
-	it('uses relative headroom when 25% of the estimate exceeds the minimum', async () => {
-		mockSubgraph({ globalInitiatives: [INIT_A] });
-		mockReadContracts.mockResolvedValueOnce([allocation(0n, 0n)]);
-		mockEstimateGas.mockResolvedValueOnce(4000000n);
-
-		const call = await executeAllocate();
-
-		expect(call.gas).toBe(4000000n + 1000000n);
-	});
-
-	// The simulation is what catches a revert, before the wallet is asked
-	it('leaves gas to the wallet when only the estimate fails', async () => {
-		mockSubgraph({ globalInitiatives: [INIT_A] });
-		mockReadContracts.mockResolvedValueOnce([allocation(0n, 0n)]);
-		mockEstimateGas.mockRejectedValueOnce(new Error('RPC down'));
-
-		const call = await executeAllocate();
-
-		expect(call).not.toHaveProperty('gas');
 	});
 
 	it('dedupes candidates across sources case-insensitively', async () => {
@@ -301,7 +278,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 			allocations: [{ initiative: INIT_A, vote: 'for', amount: 100n }]
 		});
 
-		await expect(steps[0]!.send(write)).rejects.toThrow('rpc down');
+		await expect(steps[0]!.send(writeContract)).rejects.toThrow('rpc down');
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });

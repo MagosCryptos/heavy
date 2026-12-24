@@ -1,18 +1,11 @@
-// What the web3state layer is told before a recipe's test sends anything, and
-// the write a test hands a step's `send`: the layer's own runs for real over
-// the test's mocked wagmi, on mainnet, with no wallet config of its own
+// What the web3state layer is told before a test sends anything through a real
+// flow, or builds a recipe's steps: who signs, the errors and the flow
+// settings, over the test's mocked wagmi, on mainnet, with no wallet config of
+// its own
 
 import type { Config } from '@wagmi/core';
 import type { Abi } from 'viem';
-import type { Web3FlowSettings, Web3SignerSettings, Write } from '#lib/web3state/index.js';
-
-/**
- * The write a transaction hands a step's `send`, for a test that calls one
- * itself (`step.send(write)`): the layer's own, of the layer as it is loaded
- * when the step writes, since a test may load it anew
- */
-export const write = (async (call: never, options?: never) =>
-	(await import('#lib/web3state/testing.svelte.js')).write(call, options)) as Write;
+import type { Web3FlowSettings, Web3SignerSettings } from '#lib/web3state/index.js';
 
 /**
  * Tell the layer what it needs to send, with `more` in place of the parts a

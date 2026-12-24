@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { WriteContract } from '#lib/web3state/index.js';
 import { maxUint256 } from 'viem';
 import type { Address } from '#lib/types/index.js';
-import { encodingWrite } from '../../../mocks/realAbis.js';
-import { tellSending, write } from '../../../mocks/sending.js';
+import { standInWriteContract } from '../../../mocks/realAbis.js';
 
 /**
  * The sBOLD vault flows: deposit (approve BOLD to the vault if needed, then
@@ -32,8 +32,10 @@ function vaultAnswers(given: {
 		return answer;
 	});
 }
-let mockSimulate: ReturnType<typeof vi.fn>;
 let mockWrite: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 
 function mockModules(sboldAddress: string) {
 	vi.doMock('$app/env/public', async (importOriginal) => ({
@@ -43,32 +45,26 @@ function mockModules(sboldAddress: string) {
 	vi.doMock('@wagmi/core', async (importOriginal) => ({
 		...(await importOriginal<typeof import('@wagmi/core')>()),
 		readContract: mockReadContract,
-		simulateContract: mockSimulate,
-		writeContract: encodingWrite(mockWrite),
 		getBlockNumber: vi.fn().mockResolvedValue(0n),
 		getBlock: vi.fn().mockResolvedValue({
 			number: 0n,
 			hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 		}),
-		getClient: vi.fn(),
-		// The layer asks whether the sender is a plain account, and for an estimate
-		getBytecode: vi.fn().mockResolvedValue(undefined),
-		estimateGas: vi.fn().mockResolvedValue(200_000n)
+		getClient: vi.fn()
 	}));
 }
 
 function written(call: number) {
-	return mockWrite.mock.calls[call]![1];
+	return mockWrite.mock.calls[call]![0];
 }
 
 describe('sBOLD flows', () => {
 	beforeEach(async () => {
 		vi.resetModules();
 		mockReadContract = vi.fn();
-		mockSimulate = vi.fn().mockResolvedValue({ result: undefined, request: {} });
 		mockWrite = vi.fn().mockResolvedValue(TX_HASH);
+		writeContract = standInWriteContract(mockWrite);
 		mockModules(SBOLD);
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -145,22 +141,20 @@ describe('sBOLD flows', () => {
 			const steps = await getSboldDepositSteps(request);
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'deposit']);
 
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 			expect(written(0)).toMatchObject({
 				address: getProtocolContract('BoldToken').address,
 				functionName: 'approve',
 				args: [SBOLD, AMOUNT],
-				account: ACCOUNT,
-				chainId: 1
+				account: ACCOUNT
 			});
 
-			await steps[1]!.send(write);
+			await steps[1]!.send(writeContract);
 			expect(written(1)).toMatchObject({
 				address: SBOLD,
 				functionName: 'deposit',
 				args: [AMOUNT, ACCOUNT],
-				account: ACCOUNT,
-				chainId: 1
+				account: ACCOUNT
 			});
 		});
 
@@ -170,16 +164,6 @@ describe('sBOLD flows', () => {
 
 			const steps = await getSboldDepositSteps(request);
 			expect(steps.map((s) => s.id)).toEqual(['deposit']);
-		});
-
-		it('doesn’t send a deposit the simulation rejects', async () => {
-			vaultAnswers({ allowance: AMOUNT, previewDeposit: SHARES });
-			mockSimulate.mockRejectedValue(new Error('ERC4626ExceededMaxDeposit'));
-			const { getSboldDepositSteps } = await import('#lib/internals/recipes/sbold.js');
-
-			const [step] = await getSboldDepositSteps(request);
-			await expect(step!.send(write)).rejects.toThrow('ERC4626ExceededMaxDeposit');
-			expect(mockWrite).not.toHaveBeenCalled();
 		});
 	});
 
@@ -198,19 +182,19 @@ describe('sBOLD flows', () => {
 			vaultAnswers({ allowance: AMOUNT, previewDeposit });
 			const { getSboldDepositSteps } = await import('#lib/internals/recipes/sbold.js');
 			const [step] = await getSboldDepositSteps(request);
-			return step!.send(write);
+			return step!.send(writeContract);
 		}
 
 		it('sends it at exactly 0.5% under what was shown', async () => {
 			await expect(deposit(floor)).resolves.toBe(TX_HASH);
 		});
 
-		it('refuses one wei below that, before the simulation and the wallet', async () => {
+		it('refuses one wei below that, before it asks for anything to be written', async () => {
 			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
 			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(Web3TermsMovedError);
 			await expect(deposit(floor - 1n)).rejects.toThrow('would now mint');
-			expect(mockSimulate).not.toHaveBeenCalled();
+			expect(mockWrite).not.toHaveBeenCalled();
 			expect(mockWrite).not.toHaveBeenCalled();
 		});
 
@@ -233,19 +217,19 @@ describe('sBOLD flows', () => {
 			vaultAnswers({ previewRedeem });
 			const { getSboldRedeemSteps } = await import('#lib/internals/recipes/sbold.js');
 			const [step] = await getSboldRedeemSteps(request);
-			return step!.send(write);
+			return step!.send(writeContract);
 		}
 
 		it('sends it at exactly 0.5% under what was shown', async () => {
 			await expect(redeem(floor)).resolves.toBe(TX_HASH);
 		});
 
-		it('refuses one wei below that, before the simulation and the wallet', async () => {
+		it('refuses one wei below that, before it asks for anything to be written', async () => {
 			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
 			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(Web3TermsMovedError);
 			await expect(redeem(floor - 1n)).rejects.toThrow('would now pay');
-			expect(mockSimulate).not.toHaveBeenCalled();
+			expect(mockWrite).not.toHaveBeenCalled();
 			expect(mockWrite).not.toHaveBeenCalled();
 		});
 	});
@@ -263,15 +247,13 @@ describe('sBOLD flows', () => {
 			});
 			expect(steps.map((s) => s.id)).toEqual(['redeem']);
 
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 			expect(written(0)).toMatchObject({
 				address: SBOLD,
 				functionName: 'redeem',
 				args: [AMOUNT, ACCOUNT, ACCOUNT],
-				account: ACCOUNT,
-				chainId: 1
+				account: ACCOUNT
 			});
-			expect(mockSimulate).toHaveBeenCalledBefore(mockWrite);
 		});
 	});
 });

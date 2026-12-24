@@ -14,7 +14,11 @@ import {
 import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { AdjustTroveRequest } from './types.js';
-import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	type WriteContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
@@ -108,7 +112,7 @@ export async function getAdjustTroveSteps(
 	steps.push({
 		id: 'adjustTrove',
 		label: paysWeth ? `${getAdjustLabel(request)} (as WETH)` : getAdjustLabel(request),
-		send: (write) => executeAdjustTrove(write, request, viaZapper)
+		send: (writeContract) => executeAdjustTrove(writeContract, request, viaZapper)
 	});
 
 	return steps;
@@ -144,7 +148,7 @@ function getAdjustLabel(request: AdjustTroveRequest): string {
  * on a live one.
  */
 async function executeAdjustTrove(
-	write: Write,
+	writeContract: WriteContract,
 	request: AdjustTroveRequest,
 	viaZapper: boolean
 ): Promise<WalletAnswer> {
@@ -176,7 +180,7 @@ async function executeAdjustTrove(
 		const value = isCollIncrease ? collChange : 0n;
 
 		if (isZombie) {
-			return write({
+			return writeContract({
 				...zapper,
 				account: request.account,
 				functionName: 'adjustZombieTroveWithRawETH',
@@ -194,7 +198,7 @@ async function executeAdjustTrove(
 			});
 		}
 
-		return write({
+		return writeContract({
 			...zapper,
 			account: request.account,
 			functionName: 'adjustTroveWithRawETH',
@@ -216,7 +220,7 @@ async function executeAdjustTrove(
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 
 	if (isZombie) {
-		return write({
+		return writeContract({
 			...borrowerOps,
 			account: request.account,
 			functionName: 'adjustZombieTrove',
@@ -233,7 +237,7 @@ async function executeAdjustTrove(
 		});
 	}
 
-	return write({
+	return writeContract({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'adjustTrove',

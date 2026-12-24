@@ -4,14 +4,14 @@
 
 import type { Tag } from './invalidation.js';
 import type { Web3Transaction } from './web3Transaction.svelte.js';
-import type { WalletAnswer, Write } from './write.js';
+import type { WalletAnswer, WriteContract } from './write.js';
 
 /** What a step is made from */
 export interface Web3FlowStepOptions {
 	id: string;
 	label: string;
-	/** Asks the wallet through the write it is handed and returns what that handed back; it sends and does not wait */
-	send: (write: Write) => Promise<WalletAnswer>;
+	/** Asks the wallet through the `writeContract` it is handed and returns what that handed back; it sends and does not wait */
+	send: (writeContract: WriteContract) => Promise<WalletAnswer>;
 	/** The kinds of data this step changes, where that is not what its flow names */
 	invalidates?: readonly Tag[];
 	/**

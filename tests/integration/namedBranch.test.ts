@@ -6,7 +6,7 @@
 // close or a rate change that went to the ETH branch whatever its request said
 // passed them all (found by review, 2026-12-20).
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { zeroAddress } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DefinedRecipe } from '#lib/internals/recipes/defineRecipe.js';
@@ -18,8 +18,7 @@ import {
 	type BranchContractName,
 	type ProtocolContractName
 } from '#lib/internals/web3/abis.js';
-import { contractAddress } from '../mocks/realAbis.js';
-import { tellSending, write } from '../mocks/sending.js';
+import { contractAddress, standInWriteContract } from '../mocks/realAbis.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const DELEGATE = '0x2222222222222222222222222222222222222222' as const;
@@ -79,18 +78,19 @@ function answer(call: Call): unknown {
 	}
 }
 
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, is kept
+const writeContract = standInWriteContract(async (call: Call) => {
+	calls.sent.push(call);
+	return `0x${'ab'.repeat(32)}`;
+});
+
 vi.mock('@wagmi/core', async () => {
-	const { encodingWrite } = await import('../mocks/realAbis.js');
 	const { succeeded } = await import('../mocks/wagmiAnswers.js');
 	return {
 		readContract: async (_config: unknown, call: Call) => answer(call),
 		readContracts: async (_config: unknown, { contracts }: { contracts: Call[] }) =>
 			succeeded(contracts.map(answer)),
-		writeContract: encodingWrite(async (_config: unknown, call: Call) => {
-			calls.sent.push(call);
-			return `0x${'ab'.repeat(32)}`;
-		}),
-		simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 		getBlockNumber: vi.fn().mockResolvedValue(0n),
 		getBlock: vi.fn().mockResolvedValue({ number: 0n, hash: `0x${'01'.repeat(32)}` }),
 		getClient: vi.fn()
@@ -140,8 +140,6 @@ function branchesNamed(call: Call): BranchId[] {
 const allBranchesNamed = () => [
 	...new Set([...calls.asked, ...calls.sent].flatMap((call) => branchesNamed(call)))
 ];
-
-beforeAll(() => tellSending());
 
 beforeEach(() => {
 	emptyCache();
@@ -340,7 +338,7 @@ describe.each(BRANCH_IDS)('on branch %i', (branchId) => {
 		const recipe = recipes[`${recipeId}Recipe`] as unknown as DefinedRecipe<BranchRequest>;
 
 		const steps = await recipe.getSteps({ ...row.request, branchId } as BranchRequest);
-		for (const step of steps) await step.send(write);
+		for (const step of steps) await step.send(writeContract);
 
 		expect(calls.sent.map(said)).toEqual(branchId === 0 ? row.eth : (row.lst ?? row.eth));
 		expect(allBranchesNamed()).toEqual([branchId]);

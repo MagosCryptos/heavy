@@ -38,8 +38,8 @@ export async function getUrgentRedemptionSteps(
 		label: 'Redeem from shutdown branch',
 		// The floor is the preview's
 		drops: ['quotes'],
-		send: (write) =>
-			write({
+		send: (writeContract) =>
+			writeContract({
 				...troveManager,
 				account: request.account,
 				functionName: 'urgentRedemption',

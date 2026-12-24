@@ -36,7 +36,7 @@ export async function getAllocateVotingPowerSteps(
 	steps.push({
 		id: 'allocateVotingPower',
 		label: votesCast(request) > 0 ? 'Cast votes' : 'Withdraw all votes',
-		send: async (write) => {
+		send: async (writeContract) => {
 			const Governance = getProtocolContract('Governance');
 
 			// The reset list must cover every initiative the user has LQTY
@@ -58,7 +58,7 @@ export async function getAllocateVotingPowerSteps(
 				await readUserAllocations(request.account, candidates.addresses)
 			).map(({ initiative }) => initiative);
 
-			return write(
+			return writeContract(
 				{
 					...Governance,
 					account: request.account,
@@ -123,8 +123,8 @@ export async function getClaimBribesSteps(
 			// The epochs named are the scan's, and a claim that names a wrong one
 			// reverts however often it is sent
 			drops: ['quotes'],
-			send: (write) =>
-				write({
+			send: (writeContract) =>
+				writeContract({
 					account: request.account,
 					abi: BribeInitiative,
 					address: initiative,

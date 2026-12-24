@@ -1344,10 +1344,10 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 		const began = vi.fn();
 		const transaction = new Web3Transaction({
 			invalidates: [],
-			send: async (write) => {
+			send: async (writeContract) => {
 				began();
 				await waited.promise;
-				return write({
+				return writeContract({
 					address: SENDER,
 					abi: [
 						{

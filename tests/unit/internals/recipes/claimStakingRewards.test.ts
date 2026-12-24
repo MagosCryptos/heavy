@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { Address } from '#lib/types/index.js';
-import { encodingWrite } from '../../../mocks/realAbis.js';
-import { tellSending, write } from '../../../mocks/sending.js';
+import { standInWriteContract } from '../../../mocks/realAbis.js';
 
 /**
  * Claiming V1 staking rewards: one Governance.claimFromStakingV1 call, which
@@ -11,31 +11,26 @@ import { tellSending, write } from '../../../mocks/sending.js';
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const TX_HASH = `0x${'ab'.repeat(32)}` as const;
 
-let mockSimulate: ReturnType<typeof vi.fn>;
 let mockWrite: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 
 describe('getClaimStakingRewardsSteps', () => {
-	beforeEach(async () => {
+	beforeEach(() => {
 		vi.resetModules();
-		mockSimulate = vi.fn().mockResolvedValue({ result: undefined, request: {} });
 		mockWrite = vi.fn().mockResolvedValue(TX_HASH);
-		vi.doMock('@wagmi/core', async (importOriginal) => ({
-			...(await importOriginal<typeof import('@wagmi/core')>()),
-			simulateContract: mockSimulate,
-			writeContract: encodingWrite(mockWrite),
-			getBlockNumber: vi.fn().mockResolvedValue(0n),
-			// The layer asks whether the sender is a plain account, and for an estimate
-			getBytecode: vi.fn().mockResolvedValue(undefined),
-			estimateGas: vi.fn().mockResolvedValue(200_000n)
-		}));
-		await tellSending();
+		writeContract = standInWriteContract(mockWrite);
 	});
 
 	afterEach(() => {
 		vi.resetModules();
 	});
 
-	it('claims to the account from Governance, simulating first', async () => {
+	// That the call is simulated before the wallet is asked, and not sent when
+	// the simulation reverts, is the `writeContract` a transaction hands a step
+	// (tests/unit/web3state/write.test.ts)
+	it('claims to the account from Governance, in one step', async () => {
 		const { getClaimStakingRewardsSteps } = await import('#lib/internals/recipes/stake.js');
 		const { getProtocolContract } = await import('#lib/internals/web3/index.js');
 		const governance = getProtocolContract('Governance');
@@ -46,32 +41,16 @@ describe('getClaimStakingRewardsSteps', () => {
 		});
 		expect(steps.map((s) => s.id)).toEqual(['claim']);
 
-		expect(await steps[0]!.send(write)).toBe(TX_HASH);
-		const [, written] = mockWrite.mock.calls[0]!;
-		expect(written).toMatchObject({
-			address: governance.address,
-			functionName: 'claimFromStakingV1',
-			args: [ACCOUNT],
-			account: ACCOUNT,
-			chainId: 1
-		});
-		expect(mockSimulate).toHaveBeenCalledBefore(mockWrite);
-		expect(mockSimulate.mock.calls[0]![1]).toMatchObject({
-			functionName: 'claimFromStakingV1',
-			args: [ACCOUNT]
-		});
-	});
-
-	it('doesn’t send when the simulation reverts', async () => {
-		mockSimulate.mockRejectedValue(new Error('execution reverted'));
-		const { getClaimStakingRewardsSteps } = await import('#lib/internals/recipes/stake.js');
-
-		const [step] = await getClaimStakingRewardsSteps({
-			recipeId: 'claimStakingRewards',
-			account: ACCOUNT
-		});
-
-		await expect(step!.send(write)).rejects.toThrow('execution reverted');
-		expect(mockWrite).not.toHaveBeenCalled();
+		expect(await steps[0]!.send(writeContract)).toBe(TX_HASH);
+		expect(mockWrite.mock.calls).toEqual([
+			[
+				expect.objectContaining({
+					address: governance.address,
+					functionName: 'claimFromStakingV1',
+					args: [ACCOUNT],
+					account: ACCOUNT
+				})
+			]
+		]);
 	});
 });

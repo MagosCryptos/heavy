@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import type { WriteContract } from '#lib/web3state/index.js';
 import { zeroAddress } from 'viem';
-import { tellSending, write } from '../mocks/sending.js';
 import type { AdjustTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 import { succeeded } from '../mocks/wagmiAnswers.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -21,6 +21,9 @@ const TROVE_RATE = 55n * 10n ** 15n; // 5.5%
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let troveStatus: number;
 
 function request(overrides: Partial<AdjustTroveRequest> = {}): AdjustTroveRequest {
@@ -39,8 +42,8 @@ function request(overrides: Partial<AdjustTroveRequest> = {}): AdjustTroveReques
 async function send(req: AdjustTroveRequest) {
 	const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 	const steps = await getAdjustTroveSteps(req);
-	await steps[steps.length - 1]!.send(write);
-	return mockWriteContract.mock.calls.at(-1)![1];
+	await steps[steps.length - 1]!.send(writeContract);
+	return mockWriteContract.mock.calls.at(-1)![0];
 }
 
 describe('AdjustTrove flow — zombie troves', () => {
@@ -50,6 +53,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		troveStatus = STATUS_ACTIVE;
 
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 		mockReadContract = vi
 			.fn()
 			.mockImplementation(async (_config: unknown, params: { functionName: string }) => {
@@ -74,9 +78,6 @@ describe('AdjustTrove flow — zombie troves', () => {
 			// The add manager and the remove manager, who say whether the zapper
 			// may pay in: the trove names neither
 			readContracts: async () => succeeded([zeroAddress, [zeroAddress, zeroAddress]]),
-			writeContract: encodingWrite(mockWriteContract),
-			// The layer simulates every write first; these pass it through
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -97,7 +98,6 @@ describe('AdjustTrove flow — zombie troves', () => {
 				lowerHint: LOWER_HINT
 			})
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -166,9 +166,9 @@ describe('AdjustTrove flow — zombie troves', () => {
 		const steps = await getAdjustTroveSteps(request());
 
 		troveStatus = STATUS_ZOMBIE; // redemption lands while the modal is open
-		await steps[steps.length - 1]!.send(write);
+		await steps[steps.length - 1]!.send(writeContract);
 
-		expect(mockWriteContract.mock.calls.at(-1)![1].functionName).toBe(
+		expect(mockWriteContract.mock.calls.at(-1)![0].functionName).toBe(
 			'adjustZombieTroveWithRawETH'
 		);
 	});

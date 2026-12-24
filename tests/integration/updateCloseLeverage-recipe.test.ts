@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/internals/recipes/types.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 /**
  * Lever up, lever down and close-from-collateral: the zapper, entrypoint and
@@ -17,6 +17,9 @@ const WAD = 10n ** 18n;
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 // What the exchange says now of a swap quoted before: the BOLD that buys the
 // collateral, and the BOLD that selling it returns
 let boldNow: bigint;
@@ -70,11 +73,10 @@ describe('Update and close leverage flows', () => {
 		});
 		boldNow = 5000n * WAD;
 		mockWriteContract = vi.fn().mockResolvedValue(TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: encodingWrite(mockWriteContract),
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -89,7 +91,6 @@ describe('Update and close leverage flows', () => {
 			getBranch: (branchId: number) => ({ symbol: SYMBOLS[branchId] }),
 			...placeholderContracts()
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -102,8 +103,8 @@ describe('Update and close leverage flows', () => {
 			request.recipeId === 'closeLeverage'
 				? await flows.getCloseLeverageSteps(request)
 				: await flows.getUpdateLeverageSteps(request);
-		for (const step of steps) await step.send(write);
-		return { steps: steps.map((step) => step.id), call: mockWriteContract.mock.calls[0]![1] };
+		for (const step of steps) await step.send(writeContract);
+		return { steps: steps.map((step) => step.id), call: mockWriteContract.mock.calls[0]![0] };
 	}
 
 	// The flash loan funds the swap, so no step needs an approval
@@ -113,7 +114,6 @@ describe('Update and close leverage flows', () => {
 		expect(steps).toEqual(['leverUpTrove']);
 		expect(call).toMatchObject({
 			address: contractAddress('LeverageWETHZapper', 0),
-			chainId: 1,
 			account: ACCOUNT,
 			functionName: 'leverUpTrove'
 		});

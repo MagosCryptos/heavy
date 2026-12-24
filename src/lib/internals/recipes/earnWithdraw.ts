@@ -10,7 +10,11 @@ import type {
 	EarnClaimCollRequest,
 	EarnCompoundRequest
 } from './types.js';
-import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	type WriteContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 
 /**
  * Build steps for withdrawing from stability pool
@@ -24,7 +28,7 @@ export async function getEarnWithdrawSteps(
 	steps.push({
 		id: 'withdraw',
 		label: request.claimRewards ? 'Withdraw & Claim Rewards' : 'Withdraw from Stability Pool',
-		send: (write) => executeWithdraw(write, request)
+		send: (writeContract) => executeWithdraw(writeContract, request)
 	});
 
 	return steps;
@@ -33,10 +37,13 @@ export async function getEarnWithdrawSteps(
 /**
  * Execute the stability pool withdrawal
  */
-async function executeWithdraw(write: Write, request: EarnWithdrawRequest): Promise<WalletAnswer> {
+async function executeWithdraw(
+	writeContract: WriteContract,
+	request: EarnWithdrawRequest
+): Promise<WalletAnswer> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
-	return write({
+	return writeContract({
 		...stabilityPool,
 		account: request.account,
 		functionName: 'withdrawFromSP',
@@ -67,7 +74,7 @@ export async function getEarnClaimSteps(request: EarnClaimRequest): Promise<Web3
 		{
 			id: 'claim',
 			label: 'Claim Rewards',
-			send: (write) => executeClaim(write, request)
+			send: (writeContract) => executeClaim(writeContract, request)
 		}
 	];
 }
@@ -75,11 +82,14 @@ export async function getEarnClaimSteps(request: EarnClaimRequest): Promise<Web3
 /**
  * Execute the claim rewards transaction
  */
-async function executeClaim(write: Write, request: EarnClaimRequest): Promise<WalletAnswer> {
+async function executeClaim(
+	writeContract: WriteContract,
+	request: EarnClaimRequest
+): Promise<WalletAnswer> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
 	// Withdraw 0 BOLD with claim = true to just claim rewards
-	return write({
+	return writeContract({
 		...stabilityPool,
 		account: request.account,
 		functionName: 'withdrawFromSP',
@@ -112,18 +122,18 @@ export async function getEarnClaimCollSteps(
 		{
 			id: 'claimColl',
 			label: 'Claim Collateral',
-			send: (write) => executeClaimColl(write, request)
+			send: (writeContract) => executeClaimColl(writeContract, request)
 		}
 	];
 }
 
 async function executeClaimColl(
-	write: Write,
+	writeContract: WriteContract,
 	request: EarnClaimCollRequest
 ): Promise<WalletAnswer> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
-	return write({
+	return writeContract({
 		...stabilityPool,
 		account: request.account,
 		functionName: 'claimAllCollGains',
@@ -153,7 +163,7 @@ export async function getEarnCompoundSteps(
 		{
 			id: 'compound',
 			label: 'Compound BOLD Rewards',
-			send: (write) => executeCompound(write, request)
+			send: (writeContract) => executeCompound(writeContract, request)
 		}
 	];
 }
@@ -162,11 +172,14 @@ export async function getEarnCompoundSteps(
  * Execute the compound transaction
  * Calls withdrawFromSP(0, false) to realize BOLD yield into deposit without claiming collateral
  */
-async function executeCompound(write: Write, request: EarnCompoundRequest): Promise<WalletAnswer> {
+async function executeCompound(
+	writeContract: WriteContract,
+	request: EarnCompoundRequest
+): Promise<WalletAnswer> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
 	// Withdraw 0 BOLD with claim = false to compound BOLD yield without claiming collateral
-	return write({
+	return writeContract({
 		...stabilityPool,
 		account: request.account,
 		functionName: 'withdrawFromSP',

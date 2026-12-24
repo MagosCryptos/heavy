@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { RedeemBoldRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -14,6 +14,9 @@ const FEE_PCT = 5n * 10n ** 15n; // 0.5%
 
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let mockSimulateContract: ReturnType<typeof vi.fn>;
 
 describe('Redeem BOLD Flow Integration', () => {
@@ -23,6 +26,7 @@ describe('Redeem BOLD Flow Integration', () => {
 
 		mockReadContract = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 		mockSimulateContract = vi.fn();
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
@@ -37,7 +41,6 @@ describe('Redeem BOLD Flow Integration', () => {
 			}),
 			getClient: () => undefined,
 			readContract: mockReadContract,
-			writeContract: encodingWrite(mockWriteContract),
 			simulateContract: mockSimulateContract
 		}));
 
@@ -46,7 +49,6 @@ describe('Redeem BOLD Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -75,8 +77,8 @@ describe('Redeem BOLD Flow Integration', () => {
 
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'redeem']);
 
-			await steps[0]!.send(write);
-			const approveCall = mockWriteContract.mock.calls[0]![1];
+			await steps[0]!.send(writeContract);
+			const approveCall = mockWriteContract.mock.calls[0]![0];
 			expect(approveCall.functionName).toBe('approve');
 			// spender is the RedemptionHelper, not the CollateralRegistry
 			expect(approveCall.args[0]).toBe(contractAddress('RedemptionHelper'));
@@ -112,9 +114,9 @@ describe('Redeem BOLD Flow Integration', () => {
 			const { getRedeemBoldSteps } = await import('#lib/internals/recipes/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest(overrides));
 			const redeemStep = steps.find((s) => s.id === 'redeem')!;
-			const hash = await redeemStep.send(write);
+			const hash = await redeemStep.send(writeContract);
 			expect(hash).toBe(MOCK_TX_HASH);
-			return mockWriteContract.mock.calls.at(-1)![1];
+			return mockWriteContract.mock.calls.at(-1)![0];
 		}
 
 		it('calls RedemptionHelper.redeemCollateral with slippage-protected args', async () => {

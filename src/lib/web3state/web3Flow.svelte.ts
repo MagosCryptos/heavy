@@ -246,7 +246,7 @@ export class Web3Flow {
 				new Web3FlowStep(
 					options,
 					new Web3Transaction({
-						send: async (write) => {
+						send: async (writeContract) => {
 							// Nothing has been sent for this step yet, so this is the
 							// last point at which refusing costs nothing: as the step
 							// begins, and again as it writes, which may be a while
@@ -254,7 +254,7 @@ export class Web3Flow {
 							this.#assertSigner();
 							const answer = await options.send((call, more) => {
 								this.#assertSigner();
-								return write(call, more);
+								return writeContract(call, more);
 							});
 							if (this.#knownSent !== null) this.#knownSent++;
 							return answer;

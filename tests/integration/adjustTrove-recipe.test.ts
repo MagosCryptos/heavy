@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { AdjustTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -13,6 +13,9 @@ const MOCK_TROVE_ID = '12345';
 // Mock wagmi functions
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let mockIsZapperTroveReceiver: ReturnType<typeof vi.fn>;
 let mockMayZapperPayIn: ReturnType<typeof vi.fn>;
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
@@ -25,6 +28,7 @@ describe('AdjustTrove Flow Integration', () => {
 		// Reset mock functions
 		mockReadContract = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 		mockIsZapperTroveReceiver = vi.fn().mockResolvedValue(true);
 		mockMayZapperPayIn = vi.fn().mockResolvedValue(true);
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
@@ -43,9 +47,6 @@ describe('AdjustTrove Flow Integration', () => {
 		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: encodingWrite(mockWriteContract),
-			// The layer simulates every write first; these pass it through
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -60,7 +61,6 @@ describe('AdjustTrove Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -109,7 +109,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps({ ...depositRequest, branchId: 1 as BranchId });
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockReadContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -120,7 +120,6 @@ describe('AdjustTrove Flow Integration', () => {
 					})
 				);
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						address: contractAddress('CollToken', 1),
 						functionName: 'approve',
@@ -229,8 +228,8 @@ describe('AdjustTrove Flow Integration', () => {
 						expect.objectContaining({ address: contractAddress('BoldToken') })
 					);
 
-					await steps[0]!.send(write);
-					const call = mockWriteContract.mock.calls.at(-1)![1];
+					await steps[0]!.send(writeContract);
+					const call = mockWriteContract.mock.calls.at(-1)![0];
 					expect(call.address).toBe(contractAddress('BorrowerOperations', branchId));
 					expect(call.functionName).toBe('adjustTrove');
 					// collChange, isCollIncrease, boldChange, isDebtIncrease
@@ -317,9 +316,8 @@ describe('AdjustTrove Flow Integration', () => {
 					})
 				);
 
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'approve',
 						args: [contractAddress('LeverageWETHZapper', 0), 500000000000000000000n]
@@ -442,10 +440,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'adjustTroveWithRawETH'
 					})
@@ -456,10 +453,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						value: request.collateralChange
 					})
@@ -470,9 +466,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.args[0]).toBe(BigInt(MOCK_TROVE_ID)); // troveId
 				expect(call.args[1]).toBe(request.collateralChange); // collChange
 				expect(call.args[2]).toBe(true); // isCollIncrease
@@ -500,10 +496,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'adjustTroveWithRawETH',
 						address: contractAddress('LeverageWETHZapper', 0)
@@ -515,9 +510,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.value).toBe(0n);
 			});
 
@@ -525,9 +520,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.args[1]).toBe(500000000000000000n); // Absolute value
 				expect(call.args[2]).toBe(false); // isCollIncrease = false
 			});
@@ -554,14 +549,14 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps({ ...base, collateralChange: -(10n ** 17n) });
-				await steps[steps.length - 1]!.send(write);
+				await steps[steps.length - 1]!.send(writeContract);
 
 				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
 					0,
 					BigInt(MOCK_TROVE_ID),
 					contractAddress('LeverageWETHZapper', 0)
 				);
-				const call = mockWriteContract.mock.calls.at(-1)![1];
+				const call = mockWriteContract.mock.calls.at(-1)![0];
 				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
 				expect(call.functionName).toBe('adjustTrove');
 				expect(call.value).toBeUndefined();
@@ -572,9 +567,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps({ ...base, debtChange: 500n * 10n ** 18n });
-				await steps[steps.length - 1]!.send(write);
+				await steps[steps.length - 1]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls.at(-1)![1];
+				const call = mockWriteContract.mock.calls.at(-1)![0];
 				expect(call.address).toBe(contractAddress('BorrowerOperations', 0));
 				expect(call.args.slice(3, 5)).toEqual([500n * 10n ** 18n, true]);
 			});
@@ -590,8 +585,8 @@ describe('AdjustTrove Flow Integration', () => {
 				});
 
 				expect(steps.map((step) => step.id)).toEqual(['adjustTrove']);
-				await steps[0]!.send(write);
-				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe(
+				await steps[0]!.send(writeContract);
+				expect(mockWriteContract.mock.calls.at(-1)![0].address).toBe(
 					contractAddress('BorrowerOperations', 0)
 				);
 			});
@@ -610,7 +605,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps({ ...base, collateralChange: 10n ** 18n });
-				await steps[steps.length - 1]!.send(write);
+				await steps[steps.length - 1]!.send(writeContract);
 
 				expect(mockIsZapperTroveReceiver).not.toHaveBeenCalled();
 				expect(mockMayZapperPayIn).toHaveBeenCalledWith(
@@ -618,7 +613,7 @@ describe('AdjustTrove Flow Integration', () => {
 					BigInt(MOCK_TROVE_ID),
 					contractAddress('LeverageWETHZapper', 0)
 				);
-				expect(mockWriteContract.mock.calls.at(-1)![1].address).toBe(
+				expect(mockWriteContract.mock.calls.at(-1)![0].address).toBe(
 					contractAddress('LeverageWETHZapper', 0)
 				);
 			});
@@ -682,10 +677,9 @@ describe('AdjustTrove Flow Integration', () => {
 
 				const steps = await getAdjustTroveSteps(request);
 				const adjustStep = steps.find((s) => s.id === 'adjustTrove')!;
-				await adjustStep.send(write);
+				await adjustStep.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'adjustTrove'
 					})
@@ -699,9 +693,9 @@ describe('AdjustTrove Flow Integration', () => {
 
 				const steps = await getAdjustTroveSteps(request);
 				const adjustStep = steps.find((s) => s.id === 'adjustTrove')!;
-				await adjustStep.send(write);
+				await adjustStep.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.value).toBeUndefined();
 			});
 		});
@@ -725,10 +719,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(request);
 				expect(steps[0]!.id).toBe('approveCollateral');
 
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'approve'
 					})
@@ -754,10 +747,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const steps = await getAdjustTroveSteps(request);
 				expect(steps[0]!.id).toBe('approveBold');
 
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'approve'
 					})
@@ -780,7 +772,7 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				// A step only submits and returns — receipt handling belongs to the
 				// transaction context, which resolves a Safe proposal hash first and
@@ -804,9 +796,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.args[3]).toBe(1000000000000000000000n); // debtChange
 				expect(call.args[4]).toBe(true); // isDebtIncrease
 			});
@@ -827,9 +819,9 @@ describe('AdjustTrove Flow Integration', () => {
 				const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const steps = await getAdjustTroveSteps(request);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.args[3]).toBe(500000000000000000000n); // Absolute value
 				expect(call.args[4]).toBe(false); // isDebtIncrease = false
 			});
@@ -921,7 +913,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 			const steps = await getAdjustTroveSteps(baseRequest);
 
-			await expect(steps[0]!.send(write)).rejects.toThrow('User rejected');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('User rejected');
 		});
 
 		it('throws when collateral approval check fails', async () => {
@@ -954,7 +946,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const wstethRequest = { ...baseRequest, branchId: 1 as BranchId };
 			const steps = await getAdjustTroveSteps(wstethRequest);
 
-			await expect(steps[0]!.send(write)).rejects.toThrow('Approval rejected');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('Approval rejected');
 		});
 
 		it('throws when BOLD approval transaction fails', async () => {
@@ -967,7 +959,7 @@ describe('AdjustTrove Flow Integration', () => {
 			const steps = await getAdjustTroveSteps(repayRequest);
 
 			expect(steps[0]!.id).toBe('approveBold');
-			await expect(steps[0]!.send(write)).rejects.toThrow('BOLD approval failed');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('BOLD approval failed');
 		});
 
 		it('throws when adjust transaction fails after the approval', async () => {
@@ -987,9 +979,9 @@ describe('AdjustTrove Flow Integration', () => {
 
 			const steps = await getAdjustTroveSteps(request);
 
-			await steps[0]!.send(write); // Collateral approval
+			await steps[0]!.send(writeContract); // Collateral approval
 
-			await expect(steps[1]!.send(write)).rejects.toThrow('Adjust failed');
+			await expect(steps[1]!.send(writeContract)).rejects.toThrow('Adjust failed');
 		});
 	});
 
@@ -1008,9 +1000,9 @@ describe('AdjustTrove Flow Integration', () => {
 			const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[1]).toBe(1000000000000000000000000n);
 		});
 
@@ -1028,9 +1020,9 @@ describe('AdjustTrove Flow Integration', () => {
 			const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[3]).toBe(10000000000000000000000000n);
 		});
 
@@ -1048,9 +1040,9 @@ describe('AdjustTrove Flow Integration', () => {
 			const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 
 			const steps = await getAdjustTroveSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[0]).toBe(BigInt('99999999999999999999'));
 		});
 
@@ -1063,6 +1055,7 @@ describe('AdjustTrove Flow Integration', () => {
 
 				mockReadContract = vi.fn().mockResolvedValue(2000000000000000000n);
 				mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+				writeContract = standInWriteContract(mockWriteContract);
 
 				vi.doMock('#lib/internals/troves/troveData.js', async (importOriginal) => ({
 					...(await importOriginal<typeof import('#lib/internals/troves/troveData.js')>()),
@@ -1075,9 +1068,6 @@ describe('AdjustTrove Flow Integration', () => {
 				}));
 				vi.doMock('@wagmi/core', () => ({
 					readContract: mockReadContract,
-					writeContract: encodingWrite(mockWriteContract),
-					// The layer simulates every write first; these pass it through
-					simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 					getBlockNumber: vi.fn().mockResolvedValue(0n)
 				}));
 
@@ -1086,7 +1076,6 @@ describe('AdjustTrove Flow Integration', () => {
 					...placeholderContracts()
 				}));
 
-				await tellSending();
 				const { adjustTroveRecipe } = await import('#lib/internals/recipes/adjustTrove.js');
 
 				const request: AdjustTroveRequest = {

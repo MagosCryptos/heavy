@@ -9,7 +9,11 @@ import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { approvalSteps } from './approvals.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { RedeemBoldRequest } from './types.js';
-import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	type WriteContract,
+	type WalletAnswer,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 
 const ONE = 10n ** 18n;
 
@@ -48,7 +52,7 @@ export async function getRedeemBoldSteps(
 		label: 'Redeem BOLD',
 		// The fee and the floors are the preview's
 		drops: ['quotes'],
-		send: (write) => executeRedeem(write, request)
+		send: (writeContract) => executeRedeem(writeContract, request)
 	});
 
 	return steps;
@@ -57,7 +61,10 @@ export async function getRedeemBoldSteps(
 /**
  * Execute the redemption
  */
-async function executeRedeem(write: Write, request: RedeemBoldRequest): Promise<WalletAnswer> {
+async function executeRedeem(
+	writeContract: WriteContract,
+	request: RedeemBoldRequest
+): Promise<WalletAnswer> {
 	const redemptionHelper = getProtocolContract('RedemptionHelper');
 
 	const maxFeePct = request.feePct + request.slippageTolerance;
@@ -65,7 +72,7 @@ async function executeRedeem(write: Write, request: RedeemBoldRequest): Promise<
 		(coll) => (coll * (ONE - request.slippageTolerance)) / ONE
 	);
 
-	return write({
+	return writeContract({
 		...redemptionHelper,
 		account: request.account,
 		functionName: 'redeemCollateral',

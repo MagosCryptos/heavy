@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { UrgentRedemptionRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -14,6 +14,9 @@ const TROVE_IDS = [111n, 222n, 333n];
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockReadContracts: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 
 describe('Urgent Redemption Flow Integration', () => {
 	beforeEach(async () => {
@@ -23,6 +26,7 @@ describe('Urgent Redemption Flow Integration', () => {
 		mockReadContract = vi.fn();
 		mockReadContracts = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
@@ -31,9 +35,6 @@ describe('Urgent Redemption Flow Integration', () => {
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
 			readContracts: mockReadContracts,
-			writeContract: encodingWrite(mockWriteContract),
-			// The layer simulates every write first; these pass it through
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -47,7 +48,6 @@ describe('Urgent Redemption Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
-		await tellSending();
 	});
 
 	afterEach(() => {
@@ -92,10 +92,10 @@ describe('Urgent Redemption Flow Integration', () => {
 			const { getUrgentRedemptionSteps } =
 				await import('#lib/internals/recipes/urgentRedemption.js');
 			const steps = await getUrgentRedemptionSteps(baseRequest());
-			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.send(write);
+			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.send(writeContract);
 
 			expect(hash).toBe(MOCK_TX_HASH);
-			const call = mockWriteContract.mock.calls.at(-1)![1];
+			const call = mockWriteContract.mock.calls.at(-1)![0];
 			expect(call.address).toBe(contractAddress('TroveManager', 1));
 			expect(call.functionName).toBe('urgentRedemption');
 			expect(call.args).toEqual([1000n * ONE, TROVE_IDS, (99n * ONE) / 100n]);

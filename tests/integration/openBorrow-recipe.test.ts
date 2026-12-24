@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending, write } from '../mocks/sending.js';
+import type { WriteContract } from '#lib/web3state/index.js';
 import type { OpenBorrowRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
+import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
 // Mock addresses
 const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as const;
@@ -13,6 +13,9 @@ const MOCK_TX_HASH =
 // Mock wagmi functions
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+let writeContract: WriteContract;
 let mockWaitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let mockFindFreeOwnerIndex: ReturnType<typeof vi.fn>;
 
@@ -33,6 +36,7 @@ describe('OpenBorrow Flow Integration', () => {
 		// Reset mock functions
 		mockReadContract = vi.fn();
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+		writeContract = standInWriteContract(mockWriteContract);
 		mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 		// Mock wagmi
@@ -42,9 +46,6 @@ describe('OpenBorrow Flow Integration', () => {
 		}));
 		vi.doMock('@wagmi/core', () => ({
 			readContract: mockReadContract,
-			writeContract: encodingWrite(mockWriteContract),
-			// The layer simulates every write first; these pass it through
-			simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
@@ -59,7 +60,6 @@ describe('OpenBorrow Flow Integration', () => {
 			wagmiConfig: { getClient: () => ({}) },
 			...placeholderContracts()
 		}));
-		await tellSending();
 	});
 
 	beforeEach(() => {
@@ -230,7 +230,7 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
-				const result = await steps[0]!.send(write);
+				const result = await steps[0]!.send(writeContract);
 
 				expect(result).toBe(MOCK_TX_HASH);
 				expect(mockWriteContract).toHaveBeenCalledTimes(1);
@@ -240,10 +240,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'openTroveWithRawETH'
 					})
@@ -254,13 +253,12 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				const ETH_GAS_COMPENSATION = 37500000000000000n; // 0.0375 ETH
 				const expectedValue = ethRequest.collateralAmount + ETH_GAS_COMPENSATION;
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						value: expectedValue
 					})
@@ -271,9 +269,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.args[0]).toMatchObject({
 					owner: MOCK_ACCOUNT,
 					ownerIndex: 0n,
@@ -290,9 +288,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				expect(mockWriteContract.mock.calls[0]![1].args[0]).toMatchObject({
+				expect(mockWriteContract.mock.calls[0]![0].args[0]).toMatchObject({
 					batchManager: ZERO_ADDRESS,
 					addManager: ZERO_ADDRESS,
 					removeManager: ZERO_ADDRESS,
@@ -314,9 +312,9 @@ describe('OpenBorrow Flow Integration', () => {
 					.mockResolvedValueOnce([50n, 75n]);
 
 				const steps = await getOpenBorrowSteps({ ...ethRequest, batchManager: manager });
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				expect(mockWriteContract.mock.calls[0]![1].args[0]).toMatchObject({
+				expect(mockWriteContract.mock.calls[0]![0].args[0]).toMatchObject({
 					batchManager: manager,
 					annualInterestRate: 0n
 				});
@@ -351,9 +349,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(ethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				expect(mockWriteContract.mock.calls[0]![1].args[0].ownerIndex).toBe(3n);
+				expect(mockWriteContract.mock.calls[0]![0].args[0].ownerIndex).toBe(3n);
 			});
 
 			it.each([
@@ -366,7 +364,7 @@ describe('OpenBorrow Flow Integration', () => {
 					const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 					const steps = await getOpenBorrowSteps({ ...ethRequest, branchId });
-					await steps[steps.length - 1]!.send(write);
+					await steps[steps.length - 1]!.send(writeContract);
 
 					expect(mockFindFreeOwnerIndex).toHaveBeenCalledWith(branchId, zapper, MOCK_ACCOUNT);
 				}
@@ -397,7 +395,7 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
-				const result = await steps[0]!.send(write);
+				const result = await steps[0]!.send(writeContract);
 
 				expect(result).toBe(MOCK_TX_HASH);
 			});
@@ -406,10 +404,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'openTroveWithRawETH'
 					})
@@ -420,12 +417,12 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				// The LST collateral is pulled via transferFrom, so value is only the
 				// gas compensation (not collateral + gas comp as on the ETH branch).
 				const ETH_GAS_COMPENSATION = 37500000000000000n; // 0.0375 ETH
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				expect(call.value).toBe(ETH_GAS_COMPENSATION);
 			});
 
@@ -433,9 +430,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				const call = mockWriteContract.mock.calls[0]![1];
+				const call = mockWriteContract.mock.calls[0]![0];
 				// For the LST zapper: args[0] is the OpenTroveParams struct with the
 				// real LST amount as collAmount.
 				expect(call.args[0].collAmount).toBe(wstethRequest.collateralAmount);
@@ -446,9 +443,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 				const steps = await getOpenBorrowSteps(wstethRequest);
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				expect(mockWriteContract.mock.calls[0]![1].args[0]).toMatchObject({
+				expect(mockWriteContract.mock.calls[0]![0].args[0]).toMatchObject({
 					batchManager: ZERO_ADDRESS,
 					addManager: ZERO_ADDRESS,
 					removeManager: ZERO_ADDRESS,
@@ -469,9 +466,9 @@ describe('OpenBorrow Flow Integration', () => {
 					.mockResolvedValueOnce([50n, 75n]);
 
 				const steps = await getOpenBorrowSteps({ ...wstethRequest, batchManager: manager });
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
-				expect(mockWriteContract.mock.calls[0]![1].args[0]).toMatchObject({
+				expect(mockWriteContract.mock.calls[0]![0].args[0]).toMatchObject({
 					batchManager: manager,
 					annualInterestRate: 0n
 				});
@@ -500,10 +497,9 @@ describe('OpenBorrow Flow Integration', () => {
 				const steps = await getOpenBorrowSteps(wstethRequest);
 				expect(steps[0]!.id).toBe('approve');
 
-				await steps[0]!.send(write);
+				await steps[0]!.send(writeContract);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
-					expect.anything(),
 					expect.objectContaining({
 						functionName: 'approve'
 					})
@@ -519,7 +515,7 @@ describe('OpenBorrow Flow Integration', () => {
 				// the transaction context, which resolves a Safe proposal hash
 				// first and checks the receipt status (viem resolves, rather
 				// than throws, on a mined revert).
-				await expect(steps[0]!.send(write)).resolves.toBe(MOCK_TX_HASH);
+				await expect(steps[0]!.send(writeContract)).resolves.toBe(MOCK_TX_HASH);
 				expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 			});
 		});
@@ -545,7 +541,7 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			expect(mockReadContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -564,7 +560,7 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			expect(mockReadContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -587,7 +583,7 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			expect(mockReadContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -610,9 +606,9 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(ethRequest);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			// For ETH zapper: args[0] is the struct containing upperHint and lowerHint
 			expect(call.args[0].upperHint).toBe(upperHint);
 			expect(call.args[0].lowerHint).toBe(lowerHint);
@@ -717,7 +713,7 @@ describe('OpenBorrow Flow Integration', () => {
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 
-			await expect(steps[0]!.send(write)).rejects.toThrow('User rejected transaction');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('User rejected transaction');
 		});
 
 		it('throws when hint calculation fails', async () => {
@@ -727,7 +723,7 @@ describe('OpenBorrow Flow Integration', () => {
 
 			const steps = await getOpenBorrowSteps(ethRequest);
 
-			await expect(steps[0]!.send(write)).rejects.toThrow('RPC error');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('RPC error');
 		});
 
 		it('throws when allowance check fails for LST', async () => {
@@ -751,7 +747,7 @@ describe('OpenBorrow Flow Integration', () => {
 			const steps = await getOpenBorrowSteps(wstethRequest);
 
 			expect(steps[0]!.id).toBe('approve');
-			await expect(steps[0]!.send(write)).rejects.toThrow('Approval denied');
+			await expect(steps[0]!.send(writeContract)).rejects.toThrow('Approval denied');
 		});
 
 		// A reverted or timed-out approval is no longer the step's concern —
@@ -780,12 +776,11 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			// Should still include gas compensation in value
 			const ETH_GAS_COMPENSATION = 37500000000000000n;
 			expect(mockWriteContract).toHaveBeenCalledWith(
-				expect.anything(),
 				expect.objectContaining({
 					value: ETH_GAS_COMPENSATION
 				})
@@ -835,9 +830,9 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[0].annualInterestRate).toBe(5000000000000000n);
 		});
 
@@ -860,9 +855,9 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[0].annualInterestRate).toBe(2500000000000000000n);
 		});
 
@@ -885,10 +880,10 @@ describe('OpenBorrow Flow Integration', () => {
 			const { getOpenBorrowSteps } = await import('#lib/internals/recipes/openBorrow.js');
 
 			const steps = await getOpenBorrowSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			// Should still work with zero hints
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[0].upperHint).toBe(0n);
 			expect(call.args[0].lowerHint).toBe(0n);
 		});
@@ -903,6 +898,7 @@ describe('OpenBorrow Flow Integration', () => {
 				// Re-setup mocks after reset
 				mockReadContract = vi.fn();
 				mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
+				writeContract = standInWriteContract(mockWriteContract);
 				mockWaitForTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
 
 				vi.doMock('viem/actions', async (importOriginal) => ({
@@ -911,9 +907,6 @@ describe('OpenBorrow Flow Integration', () => {
 				}));
 				vi.doMock('@wagmi/core', () => ({
 					readContract: mockReadContract,
-					writeContract: encodingWrite(mockWriteContract),
-					// The layer simulates every write first; these pass it through
-					simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 					getBlockNumber: vi.fn().mockResolvedValue(0n)
 				}));
 
@@ -922,7 +915,6 @@ describe('OpenBorrow Flow Integration', () => {
 					...placeholderContracts()
 				}));
 
-				await tellSending();
 				mockOwnerIndex();
 
 				// Mock allowance for LST branches
@@ -1021,7 +1013,7 @@ describe('OpenBorrow Flow Integration', () => {
 				maxUpfrontFee: 100000000000000000000n,
 				batchManager: DELEGATE
 			});
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
 			const readOf = (name: string) =>
 				mockReadContract.mock.calls.map(([, call]) => call).find((c) => c.functionName === name);
@@ -1045,9 +1037,9 @@ describe('OpenBorrow Flow Integration', () => {
 			};
 
 			const steps = await getOpenBorrowSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[0].batchManager).toBe(DELEGATE);
 			expect(call.args[0].annualInterestRate).toBe(0n);
 		});
@@ -1066,9 +1058,9 @@ describe('OpenBorrow Flow Integration', () => {
 			};
 
 			const steps = await getOpenBorrowSteps(request);
-			await steps[0]!.send(write);
+			await steps[0]!.send(writeContract);
 
-			const call = mockWriteContract.mock.calls[0]![1];
+			const call = mockWriteContract.mock.calls[0]![0];
 			expect(call.args[0].batchManager).toBe(ZERO);
 			expect(call.args[0].annualInterestRate).toBe(50000000000000000n);
 		});

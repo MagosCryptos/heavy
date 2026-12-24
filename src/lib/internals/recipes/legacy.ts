@@ -65,8 +65,8 @@ export async function getLegacyCloseTroveSteps(
 		steps.push({
 			id: 'closeLegacyTrove',
 			label: 'Close loan',
-			send: (write) =>
-				write({
+			send: (writeContract) =>
+				writeContract({
 					address: zapper,
 					abi: request.branchId === 0 ? LeverageWETHZapper : LeverageLSTZapper,
 					account: request.account,
@@ -82,8 +82,8 @@ export async function getLegacyCloseTroveSteps(
 	steps.push({
 		id: 'closeLegacyTrove',
 		label: request.branchId === 0 ? 'Close loan (collateral as WETH)' : 'Close loan',
-		send: (write) =>
-			write({
+		send: (writeContract) =>
+			writeContract({
 				address: borrowerOperations,
 				abi: BorrowerOperations,
 				account: request.account,
@@ -153,8 +153,8 @@ export async function getLegacyEarnWithdrawSteps(
 			steps.push({
 				id: `withdrawLegacySp${branchId}`,
 				label: `Withdraw from the legacy ${name} pool`,
-				send: (write) =>
-					write({
+				send: (writeContract) =>
+					writeContract({
 						...pool,
 						account: request.account,
 						functionName: 'withdrawFromSP',
@@ -165,8 +165,8 @@ export async function getLegacyEarnWithdrawSteps(
 			steps.push({
 				id: `claimLegacySp${branchId}`,
 				label: `Claim from the legacy ${name} pool`,
-				send: (write) =>
-					write({
+				send: (writeContract) =>
+					writeContract({
 						...pool,
 						account: request.account,
 						functionName: 'claimAllCollGains',
@@ -249,8 +249,8 @@ export async function getLegacyUnstakeSteps(
 			label: votedInitiatives.length > 0 ? 'Reset votes and unstake' : 'Unstake',
 			// Resetting votes runs each initiative's hook, whose gas the estimate
 			// can miss by more than the usual headroom, as the current unstake's
-			send: (write) =>
-				write(
+			send: (writeContract) =>
+				writeContract(
 					{
 						address: LEGACY.GOVERNANCE,
 						abi: Governance,

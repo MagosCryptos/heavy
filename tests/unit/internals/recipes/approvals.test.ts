@@ -1,10 +1,16 @@
-import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { tellSending, write } from '../../../mocks/sending.js';
-import { contractAddress, encodingWrite, placeholderContracts } from '../../../mocks/realAbis.js';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import {
+	contractAddress,
+	placeholderContracts,
+	standInWriteContract
+} from '../../../mocks/realAbis.js';
 
 // Mock wagmi
 const mockReadContract = vi.fn();
 const mockWriteContract = vi.fn();
+// What a step's `send` is handed here in place of the one its transaction would
+// hand it: the call, checked against its ABI, goes to the test's mock
+const writeContract = standInWriteContract(mockWriteContract);
 const mockWaitForTransactionReceipt = vi.fn();
 
 vi.mock('viem/actions', async (importOriginal) => ({
@@ -13,9 +19,6 @@ vi.mock('viem/actions', async (importOriginal) => ({
 }));
 vi.mock('@wagmi/core', () => ({
 	readContract: (...args: unknown[]) => mockReadContract(...args),
-	writeContract: encodingWrite((...args: unknown[]) => mockWriteContract(...args)),
-	// The layer simulates every write first; these pass it through
-	simulateContract: vi.fn().mockResolvedValue({ result: undefined, request: {} }),
 	getBlockNumber: vi.fn().mockResolvedValue(0n),
 	getBlock: vi.fn().mockResolvedValue({
 		number: 0n,
@@ -45,8 +48,6 @@ const step = {
 	spender: SPENDER,
 	amount: 1000n
 };
-
-beforeAll(() => tellSending());
 
 describe('approvalSteps', () => {
 	beforeEach(() => {
@@ -102,10 +103,9 @@ describe('approvalSteps', () => {
 		mockWriteContract.mockResolvedValue(mockHash);
 		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-		const hash = await approve!.send(write);
+		const hash = await approve!.send(writeContract);
 
 		expect(mockWriteContract).toHaveBeenCalledWith(
-			expect.anything(),
 			expect.objectContaining({
 				address: TOKEN,
 				functionName: 'approve',
@@ -127,7 +127,7 @@ describe('approvalSteps', () => {
 		mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
 		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-		await approve!.send(write);
+		await approve!.send(writeContract);
 
 		expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 	});
