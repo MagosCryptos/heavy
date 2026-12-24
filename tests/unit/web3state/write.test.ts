@@ -122,6 +122,27 @@ describe('writeContract', () => {
 		}
 	});
 
+	// One chain for the whole of a write, decided as it begins
+	it('estimates the gas on the chain the write is pinned to, though the app turns to another meanwhile', async () => {
+		let reads = 1;
+		configure({ chain: { id: () => reads } });
+		mockSimulateContract.mockImplementation(async () => {
+			reads = 10;
+			return { result: undefined, request: {} };
+		});
+		try {
+			await writeContract(params());
+
+			expect(
+				[mockSimulateContract, mockGetBytecode, mockEstimateGas, mockWriteContract].map(
+					(asked) => asked.mock.calls[0]![1].chainId
+				)
+			).toEqual([1, 1, 1, 1]);
+		} finally {
+			configure({ chain: { id: () => 1 } });
+		}
+	});
+
 	it('does not let a write name another chain', async () => {
 		await writeContract({ ...params(), chainId: 137 } as unknown as ReturnType<typeof params>);
 

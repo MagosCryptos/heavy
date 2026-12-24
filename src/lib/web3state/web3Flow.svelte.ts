@@ -161,6 +161,10 @@ export class Web3Flow {
 	// Ends the watch of the signer
 	#unfollow: (() => unknown) | null = null;
 
+	// The chain its steps were built of: the one the app read as they were
+	// built (null until then). Every step is held to it, as to the account
+	#chain: number | null = null;
+
 	constructor(options: Web3FlowOptions) {
 		this.#options = options;
 		this.label = options.label;
@@ -219,6 +223,7 @@ export class Web3Flow {
 			// What the steps are built from is read now, not answered by what a
 			// page read earlier in the block
 			chainMoved();
+			this.#chain = chainNow();
 			built = await Promise.all([steps(), deferralFor?.(this.account), this.#countBeforeHold()]);
 		} catch (e) {
 			if (this.status === 'building') {
@@ -528,14 +533,19 @@ export class Web3Flow {
 
 	/**
 	 * Refuse to send unless the wallet is still the account the flow was made
-	 * for, on the chain the app reads, which is the one a step is sent on: to
-	 * fail with an explanation before the wallet ever prompts.
+	 * for, on the chain its steps were built of, and the app still reads that
+	 * chain, which is the one a step is sent on: to fail with an explanation
+	 * before the wallet ever prompts. A step is a call of one deployment: once
+	 * the app and the wallet have both turned to another chain, the write
+	 * would be pinned to that one and the wallet would agree (until 2026-12-24
+	 * the wallet's chain was compared with the one the app read by then, so
+	 * such a flow was sent, on a network its steps were not built for).
 	 */
 	#assertSigner() {
 		const signer = signerSettings();
 		const { messages } = flowSettings();
 		const chainId = signer.chainId();
-		if (chainId !== undefined && chainId !== chainNow())
+		if (chainNow() !== this.#chain || (chainId !== undefined && chainId !== this.#chain))
 			throw new SignerRefused(messages.wrongNetwork);
 
 		const connected = signer.account()?.toLowerCase();

@@ -61,13 +61,14 @@ async function gasWithHeadroom(
 	parameters: Parameters<typeof encodeFunctionData>[0] & {
 		account?: Address | { address: Address } | null;
 		address: Address;
+		// The chain the write is pinned to, which the estimate is of
+		chainId: number;
 		value?: bigint;
 	},
 	minimum: bigint
 ): Promise<bigint | undefined> {
 	const wagmi = wagmiConfig();
-	const chain = chainNow();
-	const { account } = parameters;
+	const { account, chainId: chain } = parameters;
 	const sender = typeof account === 'string' ? account : account?.address;
 	if (!sender) return undefined;
 	try {

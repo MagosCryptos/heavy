@@ -482,6 +482,70 @@ describe('Web3Flow: the signer it was made for', () => {
 		}
 	});
 
+	// A step is a call of one deployment. With the app and the wallet both on
+	// another chain the write would be pinned there and the wallet would agree
+	it('holds every step to the chain its steps were built of, though the app and the wallet turn to another', async () => {
+		let reads = 1;
+		configure({ chain: { id: () => reads } });
+		try {
+			const approve = step('approve');
+			const deposit = step('deposit');
+			const flow = flowOf([approve, deposit], { review: true });
+			const running = flow.run();
+			await settled();
+			expect(flow.status).toBe('review');
+
+			// Turned while it is on its review: nothing is sent
+			const turn = (to: number) => {
+				reads = to;
+				signer.chainId = to;
+			};
+			turn(5);
+			flow.confirm();
+			expect(await running).toBe(false);
+			expect(approve.send).not.toHaveBeenCalled();
+			expect(flow.error).toBe('Told: wrong network');
+			expect(flow.spent).toBe(false);
+
+			// Back on its chain the first step goes, and both turn as it is mined
+			turn(1);
+			vi.mocked(waitForTransactionReceipt).mockImplementationOnce(async () => {
+				turn(5);
+				return mined() as never;
+			});
+			await flow.retry();
+			expect([approve.send, deposit.send].map((send) => send.mock.calls.length)).toEqual([1, 0]);
+			expect(flow.error).toBe('Told: wrong network');
+
+			// Both back: it goes on from the step it refused
+			turn(1);
+			await flow.retry();
+			expect(flow.status).toBe('success');
+			expect([approve.send, deposit.send].map((send) => send.mock.calls.length)).toEqual([1, 1]);
+		} finally {
+			configure({ chain: { id: () => 1 } });
+		}
+	});
+
+	it('refuses a step where the app alone has turned to another chain', async () => {
+		let reads = 1;
+		configure({ chain: { id: () => reads } });
+		try {
+			const deposit = step('deposit');
+			const flow = flowOf([deposit], { review: true });
+			const running = flow.run();
+			await settled();
+			reads = 5;
+			flow.confirm();
+
+			expect(await running).toBe(false);
+			expect(deposit.send).not.toHaveBeenCalled();
+			expect(flow.error).toBe('Told: wrong network');
+		} finally {
+			configure({ chain: { id: () => 1 } });
+		}
+	});
+
 	it('refuses a step once the wallet is disconnected', async () => {
 		signer.account = null;
 		const deposit = step('deposit');
