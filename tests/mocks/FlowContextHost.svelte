@@ -7,8 +7,7 @@
 	// failed start is said as the app says one
 	import { untrack, type Component, type Snippet } from 'svelte';
 	import { setFlowContext, type FlowContext } from '../../src/lib/state/transactions/index.js';
-	import { FLOW_SETTINGS } from '../../src/lib/state/transactions/flowSettings.js';
-	import { READ_CONFIG } from '../../src/lib/state/sources/chainSettings.js';
+	import { LAYER_SETTINGS } from '../../src/lib/state/sources/layerSettings.js';
 	import { configure } from '../../src/lib/web3state/index.js';
 
 	let {
@@ -24,7 +23,7 @@
 		flowContext: object;
 	} = $props();
 
-	configure({ wagmi: READ_CONFIG, flows: FLOW_SETTINGS });
+	configure(LAYER_SETTINGS);
 	setFlowContext(untrack(() => flowContext) as FlowContext);
 </script>
 

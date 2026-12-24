@@ -7,7 +7,7 @@
 	import { setLoanContext } from '../../src/routes/loan/+layout.svelte';
 	import type { LoanContext } from '../../src/lib/state/loans/loanView.js';
 	import { setFlowContext, type FlowContext } from '../../src/lib/state/transactions/index.js';
-	import { FLOW_SETTINGS } from '../../src/lib/state/transactions/flowSettings.js';
+	import { LAYER_SETTINGS } from '../../src/lib/state/sources/layerSettings.js';
 	import { configure } from '../../src/lib/web3state/index.js';
 
 	let {
@@ -19,7 +19,7 @@
 	setLoanContext(untrack(() => context) as LoanContext);
 	const flows = untrack(() => flowContext);
 	if (flows) {
-		configure({ flows: FLOW_SETTINGS });
+		configure(LAYER_SETTINGS);
 		setFlowContext(flows as FlowContext);
 	}
 </script>

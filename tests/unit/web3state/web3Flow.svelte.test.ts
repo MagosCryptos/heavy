@@ -14,6 +14,7 @@ import {
 	writeContract,
 	type Deferral,
 	type Web3FlowSettings,
+	type Web3SignerSettings,
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
 import { config } from '#lib/web3state/config.js';
@@ -103,18 +104,21 @@ function uncounted() {
 	chain.pending = () => Promise.reject(new Error('rpc down'));
 }
 
-function tell(more: Partial<Web3FlowSettings> = {}) {
+// Who signs, as the layer is told beside what the flows share
+const SIGNER: Web3SignerSettings = {
+	account: () => signer.account,
+	chainId: () => signer.chainId,
+	onChange: (changed) => {
+		watching.add(changed);
+		return () => watching.delete(changed);
+	}
+};
+
+function tell(more: Partial<Web3FlowSettings> = {}, who: Web3SignerSettings = SIGNER) {
 	configure({
 		wagmi: { getClient: () => ({}) } as never,
+		signer: who,
 		flows: {
-			signer: {
-				account: () => signer.account,
-				chainId: () => signer.chainId,
-				onChange: (changed) => {
-					watching.add(changed);
-					return () => watching.delete(changed);
-				}
-			},
 			describe: (error) => `Said: ${error instanceof Error ? error.message : String(error)}`,
 			describeStart: (error) => `Could not start: ${(error as Error).message}`,
 			// The layer has no sentence of its own: each is one it was told
@@ -424,7 +428,7 @@ describe('Web3Flow: being built', () => {
 		expect(deposit.send).not.toHaveBeenCalled();
 	});
 
-	it('cannot be made before the layer is told who signs', () => {
+	it('cannot be made before the layer is told what every flow shares', () => {
 		configure({ flows: null });
 
 		expect(() => flowOf([step('deposit')]).confirm()).not.toThrow();
@@ -1201,16 +1205,16 @@ describe('Web3Flow: what the app told the layer throws', () => {
 
 	it('succeeds, and fails for another signer, when the end of its watch on the wallet does', async () => {
 		reporting();
-		const { signer: told } = config.flows!;
-		tell({
-			signer: {
-				...told,
+		tell(
+			{},
+			{
+				...SIGNER,
 				onChange: (changed) => {
-					told.onChange(changed);
+					SIGNER.onChange(changed);
 					return throws;
 				}
 			}
-		});
+		);
 		const onSuccess = vi.fn();
 		const done = flowOf([step('deposit')], { onSuccess });
 		expect(await done.run()).toBe(true);

@@ -11,12 +11,11 @@
 // every flow of an app shares (who signs, how a failure is said) the app
 // tells the layer once: `configure({ flows })`.
 
-import type { Config } from '@wagmi/core';
-import type { Abi, Address, Hash } from 'viem';
+import type { Address, Hash } from 'viem';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { chainId as chainNow } from './position.js';
-import { flowSettings } from './config.js';
+import { flowSettings, signerSettings } from './config.js';
 import { contain, worded } from './contain.js';
 import { drop, type Tag } from './invalidation.js';
 import type { Deferral, SentTransaction } from './mining.js';
@@ -27,32 +26,12 @@ import { Web3TermsMovedError } from './web3TermsMovedError.js';
 import { Web3Transaction } from './web3Transaction.svelte.js';
 import { isSimulationRevert } from './write.js';
 
-/** What every flow of the app shares, told once (`configure({ flows })`) */
+/**
+ * What every flow of the app shares, told once (`configure({ flows })`). Who
+ * signs is told beside it (`configure({ signer })`), and the chain it sends
+ * on is the one the app reads
+ */
 export interface Web3FlowSettings {
-	/** The wallet, as the app holds it */
-	signer: {
-		/**
-		 * The config that holds the wallet's connection, which a call is signed
-		 * through; the one the layer reads through (`configure({ wagmi })`)
-		 * where it is left out, or null (not loaded yet)
-		 */
-		wagmi?: () => Config | null;
-		/**
-		 * The account connected now, if one is. Tracked as a $derived is: the
-		 * count of its waiting transactions (`waitingTransactions`) follows it
-		 */
-		account: () => Address | null | undefined;
-		/** The chain the wallet is on, when that is known */
-		chainId: () => number | undefined;
-		/** Has `changed` called whenever either changes, until the stop it returns */
-		onChange: (changed: () => void) => () => unknown;
-	};
-	/**
-	 * The errors a call can revert with beside those its own ABI declares,
-	 * since a revert bubbles up through a contract that declares none of it:
-	 * a simulation is decoded with them
-	 */
-	errors?: Abi;
 	/** A step's failure, as the user is told it */
 	describe: (error: unknown) => string;
 	/** A flow that could not be started, as the user is told it; `describe` when left out */
@@ -353,7 +332,7 @@ export class Web3Flow {
 	 * the last one decides, as when the flow is built.
 	 */
 	async #clearToAskAgain(): Promise<boolean> {
-		if (flowSettings().signer.account()?.toLowerCase() !== this.account.toLowerCase()) return true;
+		if (signerSettings().account()?.toLowerCase() !== this.account.toLowerCase()) return true;
 
 		// Claim this run, as the loop it leads to does: a stop meanwhile ends it
 		this.#stopRun();
@@ -414,7 +393,7 @@ export class Web3Flow {
 
 	/** Watch the signer for as long as the flow can still send */
 	#follow() {
-		this.#unfollow ??= flowSettings().signer.onChange(() => this.#onSignerChange());
+		this.#unfollow ??= signerSettings().onChange(() => this.#onSignerChange());
 	}
 
 	#stopFollowing() {
@@ -553,7 +532,8 @@ export class Web3Flow {
 	 * fail with an explanation before the wallet ever prompts.
 	 */
 	#assertSigner() {
-		const { signer, messages } = flowSettings();
+		const signer = signerSettings();
+		const { messages } = flowSettings();
 		const chainId = signer.chainId();
 		if (chainId !== undefined && chainId !== chainNow())
 			throw new SignerRefused(messages.wrongNetwork);

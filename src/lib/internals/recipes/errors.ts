@@ -27,7 +27,7 @@ function errorsOf(abi: readonly { type: string }[]): AbiError[] {
  * lists only its four errors, but BorrowerOperations and TroveManager errors
  * bubble up through it unchanged; viem can only name a revert whose error is
  * in the ABI it decodes with: the web3state layer adds these to the ABI of each
- * call it simulates (`FLOW_SETTINGS`).
+ * call it simulates (`SEND_ERRORS`, `state/transactions/sendSettings.ts`).
  */
 export const PROTOCOL_ERRORS: readonly AbiError[] = [
 	...errorsOf(BorrowerOperations),

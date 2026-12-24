@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { CollateralSymbol, Loan } from '#lib/types/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
+import { headMovingOn } from '../../mocks/blocks.js';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { LoanView } from '#lib/state/loans/loanView.js';
 import type { StateMock } from '../../mocks/stateMock.js';
@@ -135,6 +136,9 @@ describe('close loan tab', () => {
 		mockGetLatestTroveData = vi.fn().mockResolvedValue(latestTroveData);
 		mockQuoteExactOutput = vi.fn().mockResolvedValue(5n * WAD);
 
+		// Nothing here reads the chain but the block clock, which asks for the
+		// head once a block time and beats for a new block
+		vi.doMock('#lib/web3state/head.js', () => ({ headOf: headMovingOn() }));
 		vi.doMock(
 			'#lib/state/index.js',
 			() =>

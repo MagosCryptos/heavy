@@ -178,10 +178,19 @@ describe('writeContract', () => {
 	});
 
 	it('refuses to send before the layer is told who signs', async () => {
-		configure({ flows: undefined });
+		configure({ signer: null });
 
-		await expect(writeContract(params())).rejects.toThrow('configure({ flows })');
+		await expect(writeContract(params())).rejects.toThrow('configure({ signer })');
 		expect(mockWriteContract).not.toHaveBeenCalled();
+	});
+
+	// A write is no flow: who signs is told beside the config. Until
+	// 2026-12-24 the signer was one of the flow settings, so an app that only
+	// sent had to say how a flow's failure is worded
+	it('sends with nothing told of flows', async () => {
+		configure({ flows: null });
+
+		await expect(writeContract(params())).resolves.toBe(HASH);
 	});
 
 	// A quote-bound step can't be sent again once its terms revert, but an RPC

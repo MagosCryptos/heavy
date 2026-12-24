@@ -3,7 +3,8 @@
 // mainnet, with no wallet config of its own
 
 import type { Config } from '@wagmi/core';
-import type { Web3FlowSettings } from '#lib/web3state/index.js';
+import type { Abi } from 'viem';
+import type { Web3FlowSettings, Web3SignerSettings } from '#lib/web3state/index.js';
 
 /**
  * Tell the layer what it needs to send, with `more` in place of the parts a
@@ -13,14 +14,19 @@ import type { Web3FlowSettings } from '#lib/web3state/index.js';
  * that resets the modules calls it again)
  */
 export async function tellSending(
-	more: Partial<Web3FlowSettings> = {},
+	{
+		signer = { account: () => null, chainId: () => 1, onChange: () => () => {} },
+		errors = [],
+		...more
+	}: Partial<Web3FlowSettings> & { signer?: Web3SignerSettings; errors?: Abi } = {},
 	wagmi: Config = { chains: [], getClient: () => ({}) } as unknown as Config
 ): Promise<void> {
 	const { configure } = await import('#lib/web3state/index.js');
 	configure({
 		wagmi,
+		signer,
+		errors,
 		flows: {
-			signer: { account: () => null, chainId: () => 1, onChange: () => () => {} },
 			describe: String,
 			messages: {
 				wrongNetwork: '',

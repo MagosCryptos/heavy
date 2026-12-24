@@ -10,7 +10,7 @@ import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
 import { writeContract } from '#lib/web3state/index.js';
-import { tellFlowSettings } from '../../../mocks/flowContext.js';
+import { tellLayerSettings } from '../../../mocks/flowContext.js';
 
 // What the app tells the web3state layer, seen in what the layer then sends
 
@@ -28,7 +28,7 @@ vi.mock('#lib/internals/web3/wallet/walletStack.js', async (importOriginal) => (
 	loadedWalletConfig: () => stack.config
 }));
 
-await tellFlowSettings();
+await tellLayerSettings();
 const { FLOW_SETTINGS } = await import('#lib/state/transactions/flowSettings.js');
 
 const send = () =>

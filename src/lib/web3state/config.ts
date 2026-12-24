@@ -1,6 +1,6 @@
 // What the layer is told by the app that uses it: how it reaches the chain
-// (the app's wagmi config), the chain's pace, how long it waits, and where a
-// failure is reported. This is the one way in: no function of the layer takes
+// (the app's wagmi config), who signs, the chain's pace, how long it waits,
+// and where a failure is reported. This is the one way in: no function of the layer takes
 // a config, and no class an option for one. It knows nothing else of the
 // app, and imports nothing of it (tests/unit/architecture/web3stateBoundary.test.ts).
 // The defaults are Ethereum's; an app passes its own once, as it starts
@@ -8,8 +8,31 @@
 // doesn't matter.
 
 import type { Config } from '@wagmi/core';
+import type { Abi, Address } from 'viem';
 import type { Web3ChainSettings } from './position.js';
 import type { Web3FlowSettings } from './web3Flow.svelte.js';
+
+/**
+ * The wallet, as the app holds it: who signs what is sent, and whose
+ * transactions are counted as waiting. Told once (`configure({ signer })`)
+ */
+export interface Web3SignerSettings {
+	/**
+	 * The config that holds the wallet's connection, which a call is signed
+	 * through; the one the layer reads through (`configure({ wagmi })`)
+	 * where it is left out, or null (not loaded yet)
+	 */
+	wagmi?: () => Config | null;
+	/**
+	 * The account connected now, if one is. Tracked as a $derived is: the
+	 * count of its waiting transactions (`waitingTransactions`) follows it
+	 */
+	account: () => Address | null | undefined;
+	/** The chain the wallet is on, when that is known */
+	chainId: () => number | undefined;
+	/** Has `changed` called whenever either changes, until the stop it returns */
+	onChange: (changed: () => void) => () => unknown;
+}
 
 // Ethereum's mainnet
 const ETHEREUM_CHAIN_ID = 1;
@@ -41,7 +64,15 @@ export const config = {
 	wagmi: null as Config | null,
 	/** The chain the app reads, and sends on */
 	chain: { id: () => ETHEREUM_CHAIN_ID } as Web3ChainSettings,
-	/** What every flow of the app shares: who signs, how a failure is said. None until the app says */
+	/** Who signs, and whose transactions wait: the wallet as the app holds it. None until the app says */
+	signer: null as Web3SignerSettings | null,
+	/**
+	 * The errors a call can revert with beside those its own ABI declares,
+	 * since a revert bubbles up through a contract that declares none of it:
+	 * the simulation before a send is decoded with them
+	 */
+	errors: [] as Abi,
+	/** What every flow of the app shares: how a failure is said, how a multisig is followed. None until the app says */
 	flows: null as Web3FlowSettings | null
 };
 
@@ -55,11 +86,21 @@ export function wagmiConfig(): Config {
 	return config.wagmi;
 }
 
+/** Who signs, once the app has said */
+export function signerSettings(): Web3SignerSettings {
+	if (!config.signer) {
+		throw new Error(
+			'Nothing can be sent, or counted as waiting, before the layer is told who signs: configure({ signer })'
+		);
+	}
+	return config.signer;
+}
+
 /** What every flow of the app shares, once it has said */
 export function flowSettings(): Web3FlowSettings {
 	if (!config.flows) {
 		throw new Error(
-			'Nothing can be sent, or counted as waiting, before the layer is told who signs: configure({ flows })'
+			'No flow can be made before the layer is told what every flow shares: configure({ flows })'
 		);
 	}
 	return config.flows;

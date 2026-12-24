@@ -4,7 +4,7 @@ import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
 import { holdPrices, holdSafetyMode, holdShellState, holdShutdown } from '../../mocks/heldState.js';
-import { tellFlowSettings } from '../../mocks/flowContext.js';
+import { tellLayerSettings } from '../../mocks/flowContext.js';
 import { blockAt } from '../../mocks/blocks.js';
 
 // The flow context AppShell makes and sets, for the test that starts a flow in
@@ -272,7 +272,7 @@ describe('AppShell', () => {
 		});
 
 		// What the root layout tells the layer, which this test mounts no part of
-		await tellFlowSettings();
+		await tellLayerSettings();
 		const flowContext = shell.flowContext!;
 		await flowContext.start({
 			recipeId: 'test',

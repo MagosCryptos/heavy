@@ -16,7 +16,7 @@ import {
 	type ContractFunctionName,
 	type Hash
 } from 'viem';
-import { flowSettings, wagmiConfig } from './config.js';
+import { config, signerSettings, wagmiConfig } from './config.js';
 import { isPlainAccount } from './plainAccount.js';
 import { chainId as chainNow } from './position.js';
 import { revertOf } from './revert.js';
@@ -135,7 +135,8 @@ export async function writeContract<
 	named: WriteContractParameters<abi, functionName, args, Config, chainId>,
 	{ minGasHeadroom = GAS_MIN_HEADROOM }: { minGasHeadroom?: bigint } = {}
 ): Promise<WalletAnswer> {
-	const { signer, errors = [] } = flowSettings();
+	const signer = signerSettings();
+	const { errors } = config;
 	const wagmi = wagmiConfig();
 	const parameters = { ...named, chainId: chainNow() } as typeof named;
 

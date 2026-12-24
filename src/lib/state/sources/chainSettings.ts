@@ -1,6 +1,6 @@
 // The chain the app reads and how the web3state layer reaches it, which the
-// root layout tells the layer once, as the app starts (`configure({ wagmi,
-// chain })`): every call a reader makes goes through that config, is sent to
+// root layout tells the layer once, as the app starts (`LAYER_SETTINGS`,
+// `layerSettings.ts`): every call a reader makes goes through that config, is sent to
 // that chain and kept under it, and so is every value. No reader, recipe or
 // state object hands the layer a config.
 

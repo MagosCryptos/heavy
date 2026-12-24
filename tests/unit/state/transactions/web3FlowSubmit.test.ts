@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Web3FlowSubmit } from '#lib/state/transactions/index.js';
 import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
-import { tellFlowSettings } from '../../../mocks/flowContext.js';
+import { tellLayerSettings } from '../../../mocks/flowContext.js';
 
 /**
  * The submit around a form's start of a flow, which every form used to write
@@ -9,7 +9,7 @@ import { tellFlowSettings } from '../../../mocks/flowContext.js';
  * page's alert, since a start rejects before the modal exists. In the app,
  * whose root layout has told the layer how a failed start is said.
  */
-await tellFlowSettings();
+await tellLayerSettings();
 
 function deferred<T = void>() {
 	let resolve!: (value: T) => void;

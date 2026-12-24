@@ -26,21 +26,20 @@ function testContext(FlowContext: FlowContextModule['FlowContext']) {
 }
 
 /**
- * Tell the web3state layer what every flow of the app shares, as the root
- * layout does. Imports as it is called, so after the test's mocks, and into
+ * Tell the web3state layer everything the app tells it, as the root layout
+ * does (`LAYER_SETTINGS`). Imports as it is called, so after the test's mocks, and into
  * the modules the test's page is made of (a test that resets the modules
  * calls it again)
  */
-export async function tellFlowSettings(): Promise<void> {
+export async function tellLayerSettings(): Promise<void> {
 	const { configure } = await import('#lib/web3state/index.js');
-	const { FLOW_SETTINGS } = await import('#lib/state/transactions/flowSettings.js');
-	const { READ_CONFIG } = await import('#lib/state/sources/chainSettings.js');
-	configure({ wagmi: READ_CONFIG, flows: FLOW_SETTINGS });
+	const { LAYER_SETTINGS } = await import('#lib/state/sources/layerSettings.js');
+	configure(LAYER_SETTINGS);
 }
 
 /** A flow context of the test's own, in an app told its flow settings */
 export async function makeFlowContext() {
-	await tellFlowSettings();
+	await tellLayerSettings();
 	const { FlowContext } = await import('#lib/state/transactions/flowContext.svelte.js');
 	return testContext(FlowContext);
 }

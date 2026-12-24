@@ -28,7 +28,7 @@ export { writeContract, type WalletAnswer } from './write.js';
 export { revertOf } from './revert.js';
 export { isPlainAccount } from './plainAccount.js';
 export { waitingTransactions } from './waitingTransactions.js';
-export { configure } from './config.js';
+export { configure, type Web3SignerSettings } from './config.js';
 export type { Web3ChainSettings } from './position.js';
 export { drop, invalidate } from './invalidation.js';
 // A star, so that the app's `declare module` of this file reaches `Register`

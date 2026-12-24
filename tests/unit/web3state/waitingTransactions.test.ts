@@ -76,12 +76,27 @@ describe('the count of waiting transactions', () => {
 		expect(await countWith({ pending: 5, mined: 5 })).toBe(0);
 	});
 
+	// The count is a read: it goes by who is connected, and by nothing of a
+	// flow. Until 2026-12-24 the signer was one of the flow settings. Before
+	// the test below, which leaves the banner's value refusing for good
+	it('is shown for the connected account with nothing told of flows', async () => {
+		await tellSending({
+			signer: { account: () => ACCOUNT, chainId: () => 1, onChange: () => () => {} }
+		});
+		configure({ flows: null });
+		counts({ pending: 7, mined: 5 });
+
+		const stop = show(() => waitingTransactions.count);
+		await vi.waitFor(() => expect(waitingTransactions.count).toBe(2));
+		stop();
+	});
+
 	// The settings are nothing an effect follows: shown before them, the count
 	// said 0 for as long as it was shown, whatever waited
 	it('refuses to be shown before the layer is told whose it is', () => {
-		configure({ flows: null });
+		configure({ signer: null });
 
-		expect(() => show(() => waitingTransactions.count)).toThrow('configure({ flows })');
+		expect(() => show(() => waitingTransactions.count)).toThrow('configure({ signer })');
 	});
 
 	// A node whose mempool lags its chain
