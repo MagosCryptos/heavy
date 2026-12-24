@@ -31,10 +31,18 @@ const PACKAGES = ['svelte', 'viem', '@wagmi/core'];
 const TAKEN: Record<string, { runs: string[]; types: string[] }> = {
 	svelte: { runs: ['flushSync', 'getAbortSignal', 'tick', 'untrack'], types: [] },
 	viem: {
-		// To tell a revert from a failure, and to estimate a call's gas
-		runs: ['BaseError', 'ContractFunctionRevertedError', 'InternalRpcError', 'encodeFunctionData'],
+		// To tell a revert from a failure and a node's words from a call's, to
+		// estimate a call's gas, and to say which function of its ABI a call is
+		runs: [
+			'BaseError',
+			'ContractFunctionRevertedError',
+			'InternalRpcError',
+			'encodeFunctionData',
+			'getAbiItem'
+		],
 		types: [
 			'Abi',
+			'AbiParameter',
 			'Address',
 			'ContractFunctionArgs',
 			'ContractFunctionName',

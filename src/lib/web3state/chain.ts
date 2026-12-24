@@ -6,9 +6,12 @@
 // calls these where it would call wagmi's, so the value a page shows
 // (`Web3Value`) and a flow that calls the reader itself hold the same answer.
 //
-// A call is its contract's address, its function and its arguments, the
-// chain, the block and the sender it names if any. The ABI is not part of
-// it: one address answers one function of a name and arguments one way.
+// A call is everything it names (`callKey`): its contract's address, its
+// arguments, and whatever else, known to the layer or not (the chain, a
+// block, who makes it, a value, a state override, the code of a contract not
+// deployed), and of its ABI the function as declared: which of a name's
+// overloads it is, and what its answer is decoded as. So two calls are one
+// only where the node is asked the same and the answer is read the same.
 //
 // A call that names no block is made at the pin (position.ts): the chain's
 // head as the layer last learnt it, which every call made since names, so a
@@ -46,13 +49,16 @@ import {
 	type SimulateContractParameters,
 	type SimulateContractReturnType
 } from '@wagmi/core';
-import type {
-	Abi,
-	Address,
-	ContractFunctionArgs,
-	ContractFunctionName,
-	ContractFunctionParameters,
-	Hex
+import {
+	BaseError,
+	getAbiItem,
+	type Abi,
+	type AbiParameter,
+	type Address,
+	type ContractFunctionArgs,
+	type ContractFunctionName,
+	type ContractFunctionParameters,
+	type Hex
 } from 'viem';
 import {
 	getBalance as getBalanceOf,
@@ -63,6 +69,7 @@ import {
 import { shareCalls, type CallOutcome } from './calls.js';
 import { config as settings, wagmiConfig } from './config.js';
 import { blockLeft, chainId as chainNow, pinFor, type Block, type Pin } from './position.js';
+import { revertOf } from './revert.js';
 
 // What a request failed with as a whole (the RPC down, another block than the
 // one it named), which is thrown to whoever asked for any of its calls: not
@@ -78,15 +85,15 @@ function noteFailedRequest(thrown: unknown): void {
 	if (typeof thrown === 'object' && thrown !== null) failedRequests.add(thrown);
 }
 
-// What a call may name beside the contract's own: the chain and the block it
-// is read at, and who it is read as
+// What the layer goes by of what a call names beside the contract's own: the
+// chain and the block it is read at, and who it is read as. The rest it
+// passes on as it came, and keeps the call by (`callKey`)
 interface CallScope {
 	account?: unknown;
 	blockHash?: string;
 	blockNumber?: bigint;
 	blockTag?: string;
 	chainId?: number;
-	value?: bigint;
 }
 
 // The chain a call is made on: the one it names, or the one the app reads
@@ -116,9 +123,32 @@ const BLOCK_LEFT = /not (currently )?canonical/i;
 const BLOCK_WAIT_MS = 250;
 const BLOCK_WAITS = 6;
 
-function says(thrown: unknown, what: RegExp): boolean {
+// A node that passes a revert on words it so, whatever reason follows
+const REVERT = /revert/i;
+
+/**
+ * Whether the node said `what` of the block a read that failed named: the one
+ * test of it. Only the node's own words count:
+ *
+ * - A revert is the contract's answer, whatever its reason reads like: one
+ *   viem tells as such (`revertOf`), and one a node words as a revert and
+ *   hands no data for.
+ * - The message of an error of viem's holds the call itself, its function and
+ *   its arguments, so of one of those it is `details` that is tested: what
+ *   the node answered with, which viem hands up from the error it wraps.
+ *
+ * Until 2026-12-24 every message in the failure's causes was tested: a
+ * contract that reverted with `unknown block`, and a call with `block not
+ * found` for an argument that failed for a rate limit, were asked seven times
+ * over 1.5 s, and `not canonical` in either had the head asked for anew.
+ */
+function nodeSays(thrown: unknown, what: RegExp): boolean {
+	if (revertOf(thrown)) return false;
 	for (let error = thrown; error instanceof Error; error = error.cause) {
-		if (what.test(error.message)) return true;
+		const said = error instanceof BaseError ? (error.details ?? '') : error.message;
+		if (REVERT.test(said)) return false;
+		// The details of an error of viem's are those of every error it wraps
+		if (error instanceof BaseError || what.test(said)) return what.test(said);
 	}
 	return false;
 }
@@ -274,8 +304,8 @@ type Read =
 	| {
 			kind: 'batch';
 			chainId: number;
-			// What the batch names beside its calls: the chain, who it is read as
-			scope: CallScope;
+			// What the batch names beside its calls, and the chain these are of
+			scope: CallScope & { chainId: number };
 			contracts: readonly ContractFunctionParameters[];
 	  }
 	| { kind: 'balance' | 'nonce' | 'code'; chainId: number; address: Address };
@@ -314,7 +344,7 @@ const outcomeOf = <T>(sent: Promise<T>): Promise<CallOutcome<T>> =>
 // falls back to single reads and drops a hash
 function eachAlone(
 	config: Config,
-	scope: CallScope,
+	scope: CallScope & { chainId: number },
 	contracts: readonly ContractFunctionParameters[],
 	at: AtBlock | Record<string, never>
 ): Promise<CallOutcome<unknown>[]> {
@@ -329,6 +359,26 @@ function eachAlone(
 			)
 		)
 	);
+}
+
+// A batch sent as itself, through wagmi's `readContracts`, each call with its
+// own outcome. The chain is named on each call: that is where wagmi reads a
+// batch's chain, and one named beside the calls it drops for the chain its
+// config is turned to
+function batchAlone(
+	config: Config,
+	{ chainId, ...scope }: CallScope & { chainId: number },
+	contracts: readonly ContractFunctionParameters[],
+	at: AtBlock | Record<string, never>
+): Promise<CallOutcome<unknown>[]> {
+	return sendReadContracts(config, {
+		...scope,
+		...at,
+		allowFailure: true,
+		contracts: contracts.map((contract) => ({ ...contract, chainId }))
+	} as ReadContractsParameters<readonly ContractFunctionParameters[], boolean, Config>) as Promise<
+		CallOutcome<unknown>[]
+	>;
 }
 
 // What a read of one call hands on: its call's answer, or its failure
@@ -374,18 +424,7 @@ function routed(
 			}
 			if (merging && mergeable(scope, ...contracts))
 				return merged(merging, contracts, (outcomes) => outcomes);
-			return {
-				route: 'alone',
-				send: (at) =>
-					sendReadContracts(config, {
-						...scope,
-						...at,
-						chainId,
-						// Each call with its own outcome
-						allowFailure: true,
-						contracts
-					} as ReadContractsParameters<readonly ContractFunctionParameters[], boolean, Config>)
-			};
+			return { route: 'alone', send: (at) => batchAlone(config, scope, contracts, at) };
 		}
 		case 'balance': {
 			const { address } = read;
@@ -497,10 +536,10 @@ async function sendAtBlock<T>(
 			ended = { thrown };
 			failed = [thrown];
 		}
-		const left = failed.some((each) => says(each, BLOCK_LEFT));
+		const left = failed.some((each) => nodeSays(each, BLOCK_LEFT));
 		const again =
 			left ||
-			failed.some((each) => says(each, BLOCK_NOT_HELD)) ||
+			failed.some((each) => nodeSays(each, BLOCK_NOT_HELD)) ||
 			// The node is asked again like one that lacks the block
 			failed.some((each) => each instanceof Error && answeredElsewhere.has(each));
 		if (!again || waits === BLOCK_WAITS) {
@@ -512,23 +551,70 @@ async function sendAtBlock<T>(
 	}
 }
 
+// A parameter as its ABI declares it: its type, and a tuple by its parts. In
+// an answer the parts go by their names too, which the decoded value has for
+// its own
+function declared(parameter: AbiParameter, named: boolean): string {
+	if (!('components' in parameter)) return parameter.type;
+	const parts = parameter.components.map(
+		(part) => `${named && part.name ? `${part.name} ` : ''}${declared(part, named)}`
+	);
+	return `(${parts})${parameter.type.slice('tuple'.length)}`;
+}
+
+/**
+ * The function a call is of, as its ABI declares it: its name, the types it
+ * takes, which say which function of that name it is (viem's own choice among
+ * overloads, so the one sent), and what it answers with, which is how the
+ * answer is decoded. The names of what it takes are no part of it, so two
+ * ABIs that declare one function are of one call.
+ */
+function functionOf(call: { abi?: unknown; functionName: string; args?: unknown }): string {
+	let item: ReturnType<typeof getAbiItem>;
+	try {
+		item = getAbiItem({ abi: call.abi, name: call.functionName, args: call.args } as Parameters<
+			typeof getAbiItem
+		>[0]);
+	} catch {
+		// Arguments that fit no one overload: viem says so as the call is sent
+	}
+	if (item?.type !== 'function') return call.functionName;
+	const takes = item.inputs.map((each) => declared(each, false));
+	const answers = item.outputs.map((each) => declared(each, true));
+	return `${call.functionName}(${takes}) (${answers})`;
+}
+
+/**
+ * What a call is, which whoever makes the same one is answered by: the one
+ * place that says it. **Everything the call names is part of it**, and for a
+ * call of a batch what the batch names: the key is made of what is left of
+ * the call once its address, function and arguments are taken, not of a list
+ * of fields the layer knows, so a field it has never heard of tells two calls
+ * apart as well. Of the ABI it holds the function as declared (`functionOf`).
+ * Who makes the call is their address; a connector is no part of it, since
+ * wagmi goes by one only where no account is named, and such a simulation is
+ * answered by no other (`simulateRead`). Until
+ * 2026-12-24 the key was six named fields, so a call with a state override, a
+ * block override, a data suffix or the code of a contract not deployed was
+ * answered with what the call without it had read, and a function with what
+ * another of its name and arguments had.
+ */
 function callKey(
-	call: { address: string; functionName: string; args?: unknown },
-	scope: CallScope,
+	call: { abi?: unknown; address?: string; functionName: string; args?: unknown },
+	batch: object | undefined,
 	pin: Pin | null
 ) {
-	const { account, blockHash, blockNumber, blockTag, chainId, value } = scope;
+	const { abi: _abi, address, functionName: _name, args, ...own } = call;
+	const {
+		account,
+		connector: _connector,
+		...named
+	} = { ...batch, ...own } as { account?: unknown; connector?: unknown };
 	const sender =
 		typeof account === 'object' && account !== null && 'address' in account
 			? account.address
 			: account;
-	return [
-		'call',
-		call.address,
-		call.functionName,
-		call.args ?? [],
-		{ sender, blockHash, blockNumber, blockTag, chainId, value, pin: pin?.serial }
-	];
+	return ['call', address, functionOf(call), args ?? [], named, { sender, pin: pin?.serial }];
 }
 
 /** wagmi's `readContract` without its config, answered by the call */
@@ -543,7 +629,7 @@ export function readContract<
 	const config = wagmiConfig();
 	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
 	const pin = pinOf(call);
-	const [answer] = shareCalls<Answer>([callKey(call, call, pin)], async () => [
+	const [answer] = shareCalls<Answer>([callKey(call, undefined, pin)], async () => [
 		{
 			status: 'success',
 			result: await sendAt<Answer>(
@@ -570,43 +656,59 @@ export async function readContracts<
 	parameters: ReadContractsParameters<contracts, allowFailure, Config>
 ): Promise<ReadContractsReturnType<contracts, allowFailure>> {
 	const config = wagmiConfig();
-	const asked = onChain(
-		parameters as unknown as {
-			contracts: readonly ContractFunctionParameters[];
-			allowFailure?: boolean;
-		} & CallScope
-	);
-	const { contracts: all, allowFailure = true, ...scope } = asked;
-	// With no call to make, no head is asked for
-	const pin = all.length > 0 ? pinOf(scope) : null;
+	const {
+		contracts: all,
+		allowFailure = true,
+		...named
+	} = parameters as unknown as {
+		contracts: readonly (ContractFunctionParameters & { chainId?: number })[];
+		allowFailure?: boolean;
+	} & CallScope;
+	// Each call is of a chain of its own, as in wagmi's batch: the one it
+	// names, else the one the batch names, else the one the app reads. Each
+	// chain has its pin, and with no call to make no head is asked for
+	const chains = new Map<number, { scope: CallScope & { chainId: number }; pin: Pin | null }>();
+	const calls = all.map((call) => {
+		const scope = onChain({ ...named, chainId: call.chainId ?? named.chainId });
+		let chain = chains.get(scope.chainId);
+		if (!chain) chains.set(scope.chainId, (chain = { scope, pin: pinOf(scope) }));
+		return { call, chain };
+	});
 	const answers = shareCalls<unknown>(
-		all.map((call) => callKey(call, scope, pin)),
+		calls.map(({ call, chain }) => callKey(call, chain.scope, chain.pin)),
 		async (unanswered) => {
-			// Each call's own outcome is asked for, whatever the batch allows:
-			// sent as one that allows none, a single revert would be the answer
-			// to every call of it, for whoever else joined one as well
-			const contracts = unanswered.map((index) => all[index]!);
-			return sendAt<CallOutcome<unknown>[]>(
-				config,
-				pin,
-				{ kind: 'batch', chainId: scope.chainId, scope, contracts },
-				() =>
-					multicallOf(config, scope.chainId).none
-						? eachAlone(config, scope, contracts, {})
-						: (sendReadContracts(config, {
-								...scope,
-								allowFailure: true,
-								contracts
-							} as ReadContractsParameters<
-								readonly ContractFunctionParameters[],
-								boolean,
-								Config
-							>) as Promise<CallOutcome<unknown>[]>),
-				(outcomes) => outcomes.flatMap((each) => (each.status === 'failure' ? [each.error] : []))
-			).catch((thrown: unknown) => {
-				noteFailedRequest(thrown);
-				throw thrown;
-			});
+			// The calls nothing has answered, a request for each chain. Each
+			// call's own outcome is asked for, whatever the batch allows: sent
+			// as one that allows none, a single revert would be the answer to
+			// every call of it, for whoever else joined one as well
+			const outcomes: CallOutcome<unknown>[] = [];
+			await Promise.all(
+				[...chains.values()].map(async (chain) => {
+					const { scope, pin } = chain;
+					const places = unanswered.flatMap((index, place) =>
+						calls[index]!.chain === chain ? [place] : []
+					);
+					if (places.length === 0) return;
+					const contracts = places.map((place) => all[unanswered[place]!]!);
+					const ended = await sendAt<CallOutcome<unknown>[]>(
+						config,
+						pin,
+						{ kind: 'batch', chainId: scope.chainId, scope, contracts },
+						() =>
+							multicallOf(config, scope.chainId).none
+								? eachAlone(config, scope, contracts, {})
+								: batchAlone(config, scope, contracts, {}),
+						(each) => each.flatMap((one) => (one.status === 'failure' ? [one.error] : []))
+					).catch((thrown: unknown) => {
+						// The request failed, which is what each of its calls failed with
+						const error = (thrown ?? new Error('The batch could not be sent')) as Error;
+						noteFailedRequest(error);
+						return contracts.map(() => ({ status: 'failure' as const, error }));
+					});
+					for (const [nth, place] of places.entries()) outcomes[place] = ended[nth]!;
+				})
+			);
+			return outcomes;
 		}
 	);
 	const results = allowFailure
@@ -632,9 +734,10 @@ export function getBalance(
 	const config = wagmiConfig();
 	const asked = onChain(parameters as GetBalanceParameters & CallScope);
 	const pin = pinOf(asked);
-	const { address, blockNumber, blockTag, chainId } = asked;
+	const { address, ...named } = asked;
+	const { chainId } = asked;
 	const [answer] = shareCalls<GetBalanceReturnType>(
-		[['balance', address, { blockNumber, blockTag, chainId, pin: pin?.serial }]],
+		[['balance', address, named, { pin: pin?.serial }]],
 		async () => [
 			{
 				status: 'success',
@@ -662,9 +765,10 @@ export function getBytecode(
 	const config = wagmiConfig();
 	const asked = onChain(parameters as GetBytecodeParameters & CallScope);
 	const pin = pinOf(asked);
-	const { address, blockNumber, blockTag, chainId } = asked;
+	const { address, ...named } = asked;
+	const { chainId } = asked;
 	const [answer] = shareCalls<GetBytecodeReturnType>(
-		[['code', address, { blockNumber, blockTag, chainId, pin: pin?.serial }]],
+		[['code', address, named, { pin: pin?.serial }]],
 		async () => [
 			{
 				status: 'success',
@@ -704,8 +808,12 @@ export async function minedCount({
  * A read that has to be made as a simulation, since the function it calls is
  * not a view (one that writes as it answers, and is never sent):
  * wagmi's `simulateContract` without its config, answered by the call and
- * whoever it is made as. Never the simulation before a send, which must see
- * the chain as it is: that one is wagmi's own.
+ * whoever it is made as. One that names no account is made as whoever the
+ * wallet is connected as, which wagmi asks the connector as it sends: no key
+ * can say who that is, so such a simulation is sent for each who asks and
+ * answers nobody else (until 2026-12-24 it answered whoever asked the same
+ * within the block, as whoever was connected by then). Never the simulation
+ * before a send, which must see the chain as it is: that one is wagmi's own.
  */
 export function simulateRead<
 	const abi extends Abi | readonly unknown[],
@@ -719,20 +827,21 @@ export function simulateRead<
 	const config = wagmiConfig();
 	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
 	const pin = pinOf(call);
-	const [answer] = shareCalls<Answer>([['simulate', ...callKey(call, call, pin)]], async () => [
-		{
-			status: 'success',
-			result: await sendAt<Answer>(
-				config,
-				pin,
-				{ kind: 'simulation', chainId: call.chainId, call },
-				() =>
-					sendSimulateContract(
-						config,
-						call as Parameters<typeof sendSimulateContract>[1]
-					) as unknown as Promise<Answer>
-			)
-		}
-	]);
+	const send = () =>
+		sendAt<Answer>(
+			config,
+			pin,
+			{ kind: 'simulation', chainId: call.chainId, call },
+			() =>
+				sendSimulateContract(
+					config,
+					call as Parameters<typeof sendSimulateContract>[1]
+				) as unknown as Promise<Answer>
+		);
+	if (!call.account) return send();
+	const [answer] = shareCalls<Answer>(
+		[['simulate', ...callKey(call, undefined, pin)]],
+		async () => [{ status: 'success', result: await send() }]
+	);
 	return answer!;
 }

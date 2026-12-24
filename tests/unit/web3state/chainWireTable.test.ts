@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createConfig, type Config } from '@wagmi/core';
-import { mainnet } from '@wagmi/core/chains';
+import { mainnet, sepolia } from '@wagmi/core/chains';
 import {
 	custom,
 	decodeFunctionData,
@@ -20,7 +20,7 @@ import {
 	readContracts,
 	simulateRead
 } from '#lib/web3state/chain.js';
-import { configure } from '#lib/web3state/config.js';
+import { config as settings, configure } from '#lib/web3state/config.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import {
 	CLIENTS,
@@ -75,6 +75,8 @@ const MULTICALL_ABI = [
 
 // What a request to the node carried: the calls in it, by name
 interface Request {
+	/** The chain of the node that was asked */
+	chain: number;
 	method: string;
 	block: unknown;
 	carries: string[];
@@ -111,16 +113,16 @@ function answer(call: string, block: bigint): Hex {
 	return encodeFunctionResult({ abi: erc20Abi, functionName: 'balanceOf', result: block });
 }
 
-// The node: its chain, its head, a balance, a count of transactions, and the
-// calls of the token and of Multicall3, one by one or in an aggregate3
-const node = {
+// A chain's node: its chain, its head, a balance, a count of transactions, and
+// the calls of the token and of Multicall3, one by one or in an aggregate3
+const nodeOf = (chain: number) => ({
 	async request({ method, params }: { method: string; params?: unknown }): Promise<unknown> {
 		const list = (params as unknown[] | undefined) ?? [];
 		const carries: string[] = [];
-		requests.push({ method, block: list[1], carries });
+		requests.push({ chain, method, block: list[1], carries });
 		switch (method) {
 			case 'eth_chainId':
-				return hex(1n);
+				return hex(BigInt(chain));
 			case 'eth_getBlockByNumber':
 				return {
 					number: hex(PIN.number),
@@ -163,22 +165,29 @@ const node = {
 		}
 		throw Object.assign(new Error(`${method} is not scripted`), { code: -32601 });
 	}
+});
+
+// Two chains, each with a node of its own: wagmi's config is turned to the
+// first, and a read may be of the other
+const transports = {
+	[mainnet.id]: custom(nodeOf(mainnet.id), { retryCount: 0 }),
+	[sepolia.id]: custom(nodeOf(sepolia.id), { retryCount: 0 })
 };
 
 // The real wagmi config of each client the route model names, but for none
 const CONFIG: Record<Exclude<Client, 'none'>, Config> = {
-	'batches through Multicall3': createConfig({
-		chains: [mainnet],
-		transports: { [mainnet.id]: custom(node, { retryCount: 0 }) }
-	}),
+	'batches through Multicall3': createConfig({ chains: [mainnet, sepolia], transports }),
 	'has Multicall3 and batches nothing': createConfig({
-		chains: [mainnet],
+		chains: [mainnet, sepolia],
 		batch: { multicall: false },
-		transports: { [mainnet.id]: custom(node, { retryCount: 0 }) }
+		transports
 	}),
 	'has no Multicall3': createConfig({
-		chains: [{ ...mainnet, contracts: {} }],
-		transports: { [mainnet.id]: custom(node, { retryCount: 0 }) }
+		chains: [
+			{ ...mainnet, contracts: {} },
+			{ ...sepolia, contracts: {} }
+		],
+		transports
 	})
 };
 
@@ -195,8 +204,9 @@ const OWN_BLOCK: Record<Exclude<Named, 'no block'>, { asked: object; sent: unkno
 	}
 };
 
-// The read, through `config`: the layer is told it, as an app tells its own
-function make(config: Config, kind: Kind, block: object): Promise<unknown> {
+// The read, through `config`: the layer is told it, as an app tells its own.
+// `block` is what the read names beside its own: a block, or a chain
+function make(config: Config, kind: Kind, block: { chainId?: number }): Promise<unknown> {
 	configure({ wagmi: config });
 	switch (kind) {
 		case 'a plain call':
@@ -217,7 +227,7 @@ function make(config: Config, kind: Kind, block: object): Promise<unknown> {
 		case 'a balance':
 			return getBalance({ address: ALICE, ...block } as never);
 		case 'a count of an account’s mined transactions':
-			return minedCount({ address: ALICE, chainId: 1 });
+			return minedCount({ address: ALICE, chainId: block.chainId ?? 1 });
 		case 'the code at an address':
 			return getBytecode({ address: TOKEN, ...block } as never);
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
@@ -331,6 +341,107 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 		expect(carrying.map((request) => request.carries.toSorted())).toEqual([
 			['balanceOf ALICE', 'balanceOf BOB', 'getBlockNumber', 'getEthBalance']
 		]);
+	});
+
+	// The chain a read is of: the one it names, for a batch the one each of
+	// its calls names (wagmi's shape), else the one the app reads, whichever
+	// chain wagmi's config is turned to (the first, here). Until 2026-12-24 a
+	// batch that went out through wagmi's `readContracts` was sent to the
+	// chain the config was turned to, since wagmi drops a chain named beside
+	// the calls, and a chain a call of a batch named was not read at all: the
+	// mocked tests saw the chain in what wagmi was handed, and the wire had
+	// one chain
+	describe('the chain a read is of', () => {
+		const told = settings.chain;
+		const OTHER = sepolia.id;
+		const BATCHES: readonly Kind[] = [
+			'a batch of two calls',
+			'a batch of two calls that names who makes them'
+		];
+		const HOW = {
+			'the read names it': (config: Config, kind: Kind) => make(config, kind, { chainId: OTHER }),
+			'each call of the batch names it': (config: Config, kind: Kind) => {
+				configure({ wagmi: config });
+				return readContracts({
+					contracts: [
+						{ ...balanceOf(ALICE), chainId: OTHER },
+						{ ...balanceOf(BOB), chainId: OTHER }
+					],
+					...(kind === 'a batch of two calls' ? {} : { account: BOB })
+				} as never);
+			},
+			'the read names none, and the app reads it': (config: Config, kind: Kind) => {
+				configure({ chain: { id: () => OTHER } });
+				return make(config, kind, {});
+			}
+		};
+		type How = keyof typeof HOW;
+		const applies = (how: How, kind: Kind) => {
+			if (how === 'each call of the batch names it') return BATCHES.includes(kind);
+			// The count is asked of the chain its caller names, always
+			if (how === 'the read names none, and the app reads it')
+				return kind !== 'a count of an account’s mined transactions';
+			return true;
+		};
+		const chainCells = (Object.keys(CONFIG) as Exclude<Client, 'none'>[]).flatMap((client) =>
+			KINDS.flatMap((kind) =>
+				(Object.keys(HOW) as How[]).flatMap((how) =>
+					applies(how, kind) ? [{ client, kind, how }] : []
+				)
+			)
+		);
+
+		afterEach(() => {
+			configure({ chain: told });
+		});
+
+		it('has a cell for every client, kind of read and way a chain is named', () => {
+			expect(chainCells.length).toBe(3 * (KINDS.length + BATCHES.length + KINDS.length - 1));
+			expect(chainCells.length).toBe(51);
+		});
+
+		it.each(chainCells)(
+			'a client that $client: $kind of another chain, where $how',
+			async ({ client, kind, how }) => {
+				await HOW[how](CONFIG[client], kind);
+
+				// The head and the read, and nothing of either to the chain the config is turned to
+				expect({
+					chains: [...new Set(requests.map((request) => request.chain))],
+					carried: requests.some((request) => request.carries.length > 0)
+				}).toEqual({ chains: [OTHER], carried: true });
+			}
+		);
+
+		it.each(Object.keys(CONFIG) as Exclude<Client, 'none'>[])(
+			'a client that %s: a batch of two chains asks each chain for its own calls, at its own head',
+			async (client) => {
+				configure({ wagmi: CONFIG[client] });
+
+				const outcomes = await readContracts({
+					contracts: [
+						{ ...balanceOf(ALICE), chainId: OTHER },
+						balanceOf(BOB),
+						{ ...balanceOf(BOB), chainId: OTHER }
+					]
+				});
+
+				expect(outcomes.map((each) => each.status)).toEqual(['success', 'success', 'success']);
+				const asked = (chain: number) =>
+					requests
+						.filter((request) => request.chain === chain)
+						.flatMap((request) => request.carries.filter((call) => call !== 'getBlockNumber'))
+						.toSorted();
+				expect({ [mainnet.id]: asked(mainnet.id), [OTHER]: asked(OTHER) }).toEqual({
+					[mainnet.id]: ['balanceOf BOB'],
+					[OTHER]: ['balanceOf ALICE', 'balanceOf BOB']
+				});
+				for (const chain of [mainnet.id, OTHER])
+					expect(
+						requests.filter((r) => r.chain === chain && r.method === 'eth_getBlockByNumber').length
+					).toBe(1);
+			}
+		);
 	});
 
 	// Until 2026-12-21 the layer left it to viem to put a tick's calls in one
@@ -458,7 +569,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 			vi.useFakeTimers();
 			const other = createConfig({
 				chains: [mainnet],
-				transports: { [mainnet.id]: custom(node, { retryCount: 0 }) }
+				transports: { [mainnet.id]: custom(nodeOf(mainnet.id), { retryCount: 0 }) }
 			});
 			ignoresTheBlock = (carries) => carries.includes('balanceOf BOB');
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Config } from '@wagmi/core';
-import { erc20Abi } from 'viem';
+import { erc20Abi, parseAbi } from 'viem';
 
 // A block's hash is its number again, behind the branch it is of: a test
 // that has the chain reorganised makes another block of the same number
@@ -88,7 +88,11 @@ describe('the reads of the chain, answered by the call', () => {
 		});
 
 		expect(sent.readContracts).toHaveBeenCalledTimes(1);
-		expect(sent.readContracts.mock.calls[0]![1].contracts).toEqual([balanceOf(BOB), totalSupply]);
+		// Each names its chain: wagmi reads a batch's chain from its calls
+		expect(sent.readContracts.mock.calls[0]![1].contracts).toEqual([
+			{ ...balanceOf(BOB), chainId: 1 },
+			{ ...totalSupply, chainId: 1 }
+		]);
 		expect(results).toEqual([
 			{ status: 'success', result: 7n },
 			{ status: 'success', result: 5n },
@@ -154,7 +158,9 @@ describe('the reads of the chain, answered by the call', () => {
 			{ status: 'success', result: 7n },
 			{ status: 'success', result: 100n }
 		]);
-		expect(sent.readContracts.mock.calls[1]![1].contracts).toEqual([totalSupply]);
+		expect(sent.readContracts.mock.calls[1]![1].contracts).toEqual([
+			{ ...totalSupply, chainId: 1 }
+		]);
 	});
 
 	// A batch that could not be sent is no call's own failure
@@ -279,6 +285,237 @@ describe('the reads of the chain, answered by the call', () => {
 
 	// No read takes a config: the layer reaches the chain through the one it
 	// was told (`configure({ wagmi })`), and says so where it was told none
+	// What a call is (`callKey`): everything it names, and of its ABI the
+	// function as declared
+	describe('a call is everything it names', () => {
+		const transfer = {
+			address: TOKEN,
+			abi: erc20Abi,
+			functionName: 'transfer',
+			args: [ALICE, 1n],
+			account: BOB
+		} as const;
+		const get = (signature: string) =>
+			({ address: TOKEN, abi: parseAbi([signature]), functionName: 'get' }) as const;
+
+		// What viem and wagmi take beside the contract's own, and one field
+		// neither has: the layer goes by none of their names
+		const NAMED: Record<string, object> = {
+			'a state override': { stateOverride: [{ address: TOKEN, balance: 1n }] },
+			'a block override': { blockOverrides: { time: 99n } },
+			'the code of a contract not deployed': { code: '0x6001' },
+			'a factory that deploys it': { factory: BOB, factoryData: '0x01' },
+			'a field the layer has never heard of': { somethingNew: 1 }
+		};
+		const OTHER: Record<string, object> = {
+			'a state override': { stateOverride: [{ address: TOKEN, balance: 2n }] },
+			'a block override': { blockOverrides: { time: 100n } },
+			'the code of a contract not deployed': { code: '0x6002' },
+			'a factory that deploys it': { factory: BOB, factoryData: '0x02' },
+			'a field the layer has never heard of': { somethingNew: 2 }
+		};
+		const SIMULATED: Record<string, [object, object]> = {
+			'a data suffix': [{ dataSuffix: '0xdead' }, { dataSuffix: '0xbeef' }],
+			'a gas limit': [{ gas: 21_000n }, { gas: 22_000n }]
+		};
+
+		it.each(Object.keys(NAMED))(
+			'reads a call that names %s apart from one that names none, or another',
+			async (name) => {
+				const reads = [{}, NAMED[name]!, OTHER[name]!, NAMED[name]!];
+				let answer = 0n;
+				sent.readContract.mockImplementation(async () => ++answer);
+				sent.readContracts.mockImplementation(async () => [
+					{ status: 'success', result: ++answer }
+				]);
+				sent.simulateContract.mockImplementation(async () => ({ result: ++answer }));
+
+				const single = [];
+				for (const named of reads)
+					single.push(await readContract({ ...balanceOf(ALICE), ...named }));
+				const batch = [];
+				for (const named of reads)
+					batch.push((await readContracts({ contracts: [totalSupply], ...named }))[0]!.result);
+				const simulated: unknown[] = [];
+				for (const named of reads)
+					simulated.push((await simulateRead({ ...transfer, ...named } as never)).result);
+
+				// The same again is answered by what the first read
+				expect({ single, batch, simulated }).toEqual({
+					single: [1n, 2n, 3n, 2n],
+					batch: [4n, 5n, 6n, 5n],
+					simulated: [7n, 8n, 9n, 8n]
+				});
+			}
+		);
+
+		it.each(Object.keys(SIMULATED))(
+			'makes a simulation that names %s apart from one that names none, or another',
+			async (name) => {
+				let answer = 0n;
+				sent.simulateContract.mockImplementation(async () => ({ result: ++answer }));
+				const [one, other] = SIMULATED[name]!;
+
+				const results: unknown[] = [];
+				for (const named of [{}, one, other, one])
+					results.push((await simulateRead({ ...transfer, ...named } as never)).result);
+
+				expect(results).toEqual([1n, 2n, 3n, 2n]);
+			}
+		);
+
+		// wagmi asks the connector who that is as it sends, and the layer is not told
+		it('sends a simulation that names no account for each who asks: it is made as whoever is connected', async () => {
+			let answer = 0n;
+			sent.simulateContract.mockImplementation(async () => ({ result: ++answer }));
+			const { account: _nobody, ...unnamed } = transfer;
+			const connector = { uid: 'injected', connect() {} };
+
+			const results: unknown[] = [];
+			for (const call of [unnamed, unnamed, { ...unnamed, connector }, { ...unnamed, connector }])
+				results.push((await simulateRead(call as never)).result);
+
+			expect(results).toEqual([1n, 2n, 3n, 4n]);
+			// At the block the reads are made at, all the same
+			expect(sent.simulateContract.mock.calls.map(([, call]) => call.blockHash)).toEqual(
+				Array(4).fill(blockAt(1n).hash)
+			);
+		});
+
+		it('goes by no connector where a simulation names who makes it, as wagmi goes by none', async () => {
+			sent.simulateContract.mockResolvedValue({ result: 5n });
+
+			await simulateRead(transfer as never);
+			await simulateRead({ ...transfer, connector: { uid: 'injected', connect() {} } } as never);
+
+			expect(sent.simulateContract).toHaveBeenCalledTimes(1);
+		});
+
+		// The ABI says which function a name and arguments are, and how its
+		// answer is read
+		it('reads a function apart from another of its name that takes the same arguments as other types', async () => {
+			sent.readContract.mockResolvedValueOnce(5n).mockResolvedValueOnce(ALICE);
+			const asUint = get('function get(uint256) view returns (uint256)');
+			const asInt = get('function get(int256) view returns (address)');
+
+			expect([
+				await readContract({ ...asUint, args: [1n] }),
+				await readContract({ ...asInt, args: [1n] })
+			]).toEqual([5n, ALICE]);
+		});
+
+		it('reads the overload the arguments are for, where one ABI declares both', async () => {
+			let answer = 0n;
+			sent.readContract.mockImplementation(async () => ++answer);
+			const abi = parseAbi([
+				'function get(uint256) view returns (uint256)',
+				'function get(uint256, uint256) view returns (uint256)',
+				'function get(address) view returns (uint256)'
+			]);
+			const read = (args: readonly unknown[]) =>
+				readContract({ address: TOKEN, abi, functionName: 'get', args } as never);
+
+			expect([
+				await read([1n]),
+				await read([1n, 2n]),
+				await read([ALICE]),
+				await read([1n])
+			]).toEqual([1n, 2n, 3n, 1n]);
+		});
+
+		it('reads a function apart from the same one declared with another answer', async () => {
+			let answer = 0n;
+			sent.readContract.mockImplementation(async () => ++answer);
+			const declarations = [
+				'function get() view returns (uint256)',
+				'function get() view returns (uint256, uint256)',
+				'function get() view returns ((uint256 held, uint256 owed))',
+				'function get() view returns ((uint256 owed, uint256 held))',
+				'function get() view returns ((uint256 held, uint256 owed)[])'
+			];
+
+			const answers: unknown[] = [];
+			for (const declaration of declarations) answers.push(await readContract(get(declaration)));
+
+			expect(answers).toEqual([1n, 2n, 3n, 4n, 5n]);
+		});
+
+		it('is one call for two ABIs that declare one function, whatever they call what it takes', async () => {
+			sent.readContract.mockResolvedValue(5n);
+			const theirs = parseAbi(['function balanceOf(address holder) view returns (uint256 held)']);
+
+			await readContract(balanceOf(ALICE));
+			await readContract({ ...balanceOf(ALICE), abi: theirs });
+
+			expect(sent.readContract).toHaveBeenCalledTimes(1);
+		});
+
+		it('sends a call whose arguments fit no one overload, for viem to say so', async () => {
+			sent.readContract.mockRejectedValue(
+				new Error('Found ambiguous types in overloaded ABI items')
+			);
+			const abi = parseAbi([
+				'function get(address) view returns (uint256)',
+				'function get(bytes20) view returns (uint256)'
+			]);
+
+			await expect(
+				readContract({ address: TOKEN, abi, functionName: 'get', args: [ALICE] } as never)
+			).rejects.toThrow('ambiguous');
+		});
+
+		// wagmi's batch: each call names its chain
+		it('reads each call of a batch on the chain it names, at that chain’s head', async () => {
+			const SEPOLIA = 11155111;
+			// Each chain's head is a block of its own
+			sent.getBlock.mockImplementation((async (_config: unknown, asked: { chainId: number }) =>
+				blockAt(asked.chainId === 1 ? 1n : 2n)) as never);
+			sent.readContracts.mockImplementation(async (_config, batch) =>
+				batch.contracts.map((each: { chainId: number }) => ({
+					status: 'success',
+					result: [each.chainId, batch.blockHash]
+				}))
+			);
+
+			const answers = await readContracts({
+				allowFailure: false,
+				contracts: [
+					{ ...balanceOf(ALICE), chainId: SEPOLIA },
+					{ ...balanceOf(ALICE), chainId: 1 },
+					{ ...balanceOf(BOB), chainId: SEPOLIA },
+					balanceOf(ALICE)
+				]
+			});
+
+			expect(answers).toEqual([
+				[SEPOLIA, blockAt(2n).hash],
+				[1, blockAt(1n).hash],
+				[SEPOLIA, blockAt(2n).hash],
+				[1, blockAt(1n).hash]
+			]);
+			// A request for each chain, and the call asked twice sent once
+			expect(
+				sent.readContracts.mock.calls.map(([, batch]) => batch.contracts.length).toSorted()
+			).toEqual([1, 2]);
+			sent.getBlock.mockImplementation(async () => blockAt(1n));
+		});
+
+		it('fails the calls of the chain whose request failed, and no other chain’s', async () => {
+			const down = new Error('RPC down');
+			sent.readContracts.mockImplementation(async (_config, batch) => {
+				if (batch.contracts[0].chainId !== 1) throw down;
+				return [{ status: 'success', result: 5n }];
+			});
+			const contracts = [balanceOf(ALICE), { ...balanceOf(ALICE), chainId: 11155111 }];
+
+			// A request that failed is thrown, as wagmi throws it
+			await expect(readContracts({ contracts })).rejects.toBe(down);
+			// And what the other chain answered is held
+			expect(await readContract(balanceOf(ALICE))).toBe(5n);
+			expect(sent.readContract).not.toHaveBeenCalled();
+		});
+	});
+
 	it('hands every read the config the layer was told, and refuses each before it is told one', async () => {
 		sent.readContract.mockResolvedValue(5n);
 		sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
@@ -366,7 +603,7 @@ describe('the reads of the chain, answered by the call', () => {
 			await getBalance({ address: ALICE });
 
 			expect(sent.readContract.mock.calls.map(([, call]) => call.chainId)).toEqual([SEPOLIA, 1]);
-			expect(sent.readContracts.mock.calls[0]![1].chainId).toBe(SEPOLIA);
+			expect(sent.readContracts.mock.calls[0]![1].contracts[0].chainId).toBe(SEPOLIA);
 			expect(sent.getBalance.mock.calls[0]![1].chainId).toBe(SEPOLIA);
 		});
 
@@ -375,7 +612,7 @@ describe('the reads of the chain, answered by the call', () => {
 			configure({ chain: { id: () => chain } });
 			sent.readContract.mockImplementation(async (_config, call) => (call.chainId === 1 ? 5n : 6n));
 			sent.readContracts.mockImplementation(async (_config, batch) => [
-				{ status: 'success', result: batch.chainId === 1 ? 100n : 200n }
+				{ status: 'success', result: batch.contracts[0].chainId === 1 ? 100n : 200n }
 			]);
 			sent.getBalance.mockImplementation(async (_config, asked) => ({
 				value: asked.chainId === 1 ? 1n : 2n
@@ -404,16 +641,20 @@ describe('the reads of the chain, answered by the call', () => {
 			sent.getBalance.mockImplementation(async (_config, asked) => ({
 				value: asked.chainId === 1 ? 1n : 2n
 			}));
+			sent.getBytecode.mockImplementation(async (_config, asked) =>
+				asked.chainId === 1 ? '0x60' : '0x61'
+			);
 			const read = async (chainId: number) => {
 				const at = { chainId, blockNumber: 100n } as never;
 				return [
 					await readContract(Object.assign({ ...balanceOf(ALICE) }, at)),
-					(await getBalance(Object.assign({ address: ALICE } as const, at))).value
+					(await getBalance(Object.assign({ address: ALICE } as const, at))).value,
+					await getBytecode(Object.assign({ address: TOKEN } as const, at))
 				];
 			};
 
-			expect(await read(1)).toEqual([5n, 1n]);
-			expect(await read(SEPOLIA)).toEqual([6n, 2n]);
+			expect(await read(1)).toEqual([5n, 1n, '0x60']);
+			expect(await read(SEPOLIA)).toEqual([6n, 2n, '0x61']);
 		});
 
 		it('answers a call that names the chain the app reads with what the call that named none read', async () => {
