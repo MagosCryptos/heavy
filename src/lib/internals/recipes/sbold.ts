@@ -3,7 +3,7 @@
 import {
 	readContract,
 	Web3TermsMovedError,
-	writeContract,
+	type Write,
 	type WalletAnswer,
 	type Web3FlowStepOptions
 } from '#lib/web3state/index.js';
@@ -70,7 +70,7 @@ export async function getSboldDepositSteps(
 	steps.push({
 		id: 'deposit',
 		label: 'Deposit BOLD for sBOLD',
-		send: () => executeSboldDeposit(request)
+		send: (write) => executeSboldDeposit(write, request)
 	});
 
 	return steps;
@@ -79,7 +79,10 @@ export async function getSboldDepositSteps(
 /**
  * Execute SBOLD deposit
  */
-async function executeSboldDeposit(request: SboldDepositRequest): Promise<WalletAnswer> {
+async function executeSboldDeposit(
+	write: Write,
+	request: SboldDepositRequest
+): Promise<WalletAnswer> {
 	const sboldContract = getSboldContract();
 
 	const shares = await readContract({
@@ -93,7 +96,7 @@ async function executeSboldDeposit(request: SboldDepositRequest): Promise<Wallet
 		);
 	}
 
-	return writeContract({
+	return write({
 		...sboldContract,
 		account: request.account,
 		functionName: 'deposit',
@@ -112,7 +115,7 @@ export async function getSboldRedeemSteps(
 		{
 			id: 'redeem',
 			label: 'Redeem sBOLD for BOLD',
-			send: () => executeSboldRedeem(request)
+			send: (write) => executeSboldRedeem(write, request)
 		}
 	];
 }
@@ -120,7 +123,10 @@ export async function getSboldRedeemSteps(
 /**
  * Execute SBOLD redeem
  */
-async function executeSboldRedeem(request: SboldRedeemRequest): Promise<WalletAnswer> {
+async function executeSboldRedeem(
+	write: Write,
+	request: SboldRedeemRequest
+): Promise<WalletAnswer> {
 	const sboldContract = getSboldContract();
 
 	const assets = await readContract({
@@ -134,7 +140,7 @@ async function executeSboldRedeem(request: SboldRedeemRequest): Promise<WalletAn
 		);
 	}
 
-	return writeContract({
+	return write({
 		...sboldContract,
 		account: request.account,
 		functionName: 'redeem',

@@ -23,11 +23,7 @@ import type {
 	LeverDownRequest,
 	CloseLeverageRequest
 } from './types.js';
-import {
-	writeContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
@@ -76,7 +72,7 @@ export async function getOpenLeverageSteps(
 		id: 'openLeveragedTrove',
 		label: 'Open Leveraged Position',
 		drops: ['quotes'],
-		send: () => executeOpenLeveragedTrove(request)
+		send: (write) => executeOpenLeveragedTrove(write, request)
 	});
 
 	return steps;
@@ -85,7 +81,10 @@ export async function getOpenLeverageSteps(
 /**
  * Execute the open leveraged trove transaction
  */
-async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<WalletAnswer> {
+async function executeOpenLeveragedTrove(
+	write: Write,
+	request: OpenLeverageRequest
+): Promise<WalletAnswer> {
 	const isEthBranch = isWethBranch(request.branchId);
 	const zapper = getLeverageZapper(request.branchId);
 
@@ -135,7 +134,7 @@ async function executeOpenLeveragedTrove(request: OpenLeverageRequest): Promise<
 			receiver: zeroAddress
 		};
 
-		return writeContract({
+		return write({
 			...zapper,
 			account: request.account,
 			functionName: 'openLeveragedTroveWithRawETH',
@@ -183,14 +182,14 @@ export async function getUpdateLeverageSteps(
 			id: 'leverUpTrove',
 			label: 'Increase Leverage',
 			drops: ['quotes'],
-			send: async () => executeLeverUp(request)
+			send: async (write) => executeLeverUp(write, request)
 		});
 	} else {
 		steps.push({
 			id: 'leverDownTrove',
 			label: 'Decrease Leverage',
 			drops: ['quotes'],
-			send: async () => executeLeverDown(request)
+			send: async (write) => executeLeverDown(write, request)
 		});
 	}
 
@@ -200,7 +199,7 @@ export async function getUpdateLeverageSteps(
 /**
  * Execute lever up (increase leverage)
  */
-async function executeLeverUp(request: LeverUpRequest): Promise<WalletAnswer> {
+async function executeLeverUp(write: Write, request: LeverUpRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
@@ -216,7 +215,7 @@ async function executeLeverUp(request: LeverUpRequest): Promise<WalletAnswer> {
 		maxUpfrontFee: request.maxUpfrontFee
 	};
 
-	return writeContract({
+	return write({
 		...zapper,
 		account: request.account,
 		functionName: 'leverUpTrove',
@@ -227,7 +226,7 @@ async function executeLeverUp(request: LeverUpRequest): Promise<WalletAnswer> {
 /**
  * Execute lever down (decrease leverage)
  */
-async function executeLeverDown(request: LeverDownRequest): Promise<WalletAnswer> {
+async function executeLeverDown(write: Write, request: LeverDownRequest): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
@@ -242,7 +241,7 @@ async function executeLeverDown(request: LeverDownRequest): Promise<WalletAnswer
 		minBoldAmount: request.minBoldAmount
 	};
 
-	return writeContract({
+	return write({
 		...zapper,
 		account: request.account,
 		functionName: 'leverDownTrove',
@@ -287,7 +286,7 @@ export async function getCloseLeverageSteps(
 			id: 'closeLeveragedTrove',
 			label: 'Close Leveraged Position',
 			drops: ['quotes'],
-			send: async () => executeCloseLeveragedTrove(request)
+			send: async (write) => executeCloseLeveragedTrove(write, request)
 		}
 	];
 }
@@ -295,7 +294,10 @@ export async function getCloseLeverageSteps(
 /**
  * Execute close leveraged trove (selling collateral to repay debt)
  */
-async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promise<WalletAnswer> {
+async function executeCloseLeveragedTrove(
+	write: Write,
+	request: CloseLeverageRequest
+): Promise<WalletAnswer> {
 	const zapper = getLeverageZapper(request.branchId);
 	const troveIdBn = BigInt(request.troveId);
 
@@ -304,7 +306,7 @@ async function executeCloseLeveragedTrove(request: CloseLeverageRequest): Promis
 		request.branchId
 	);
 
-	return writeContract({
+	return write({
 		...zapper,
 		account: request.account,
 		functionName: 'closeTroveFromCollateral',

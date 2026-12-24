@@ -30,17 +30,18 @@ import {
 } from './mining.js';
 import { noteMinedTransaction } from './nonces.js';
 import { chainId } from './position.js';
-import type { WalletAnswer } from './write.js';
+import { writeOn, type WalletAnswer, type Write } from './write.js';
 import { Web3TransactionError } from './web3TransactionError.js';
 
 interface Web3TransactionOptions {
 	/**
-	 * Asks the wallet and returns what it hands back: the transaction's hash,
-	 * or with `deferral` the id of a request (`writeContract`'s answer). It
+	 * Asks the wallet, through the write it is handed (`Write`: the
+	 * transaction's own, on its chain), and returns what that hands back: the
+	 * transaction's hash, or with `deferral` the id of a request. It
 	 * sends and does not wait. Called once for each transaction that has to be
 	 * sent: never again while one it sent can still land
 	 */
-	send: () => Promise<WalletAnswer>;
+	send: (write: Write) => Promise<WalletAnswer>;
 	/**
 	 * The kinds of data it changes (what a value names as `invalidatedBy`),
 	 * read again once it is mined; an empty list for one that changes nothing
@@ -73,7 +74,7 @@ interface Landed {
 
 /**
  *     const approval = new Web3Transaction({
- *       send: () => writeContract({ ...approve }),
+ *       send: (write) => write({ ...approve }),
  *       invalidates: []
  *     });
  *     await approval.run();
@@ -263,7 +264,9 @@ export class Web3Transaction {
 		const { send, deferral } = this.#options;
 		this.#asking ??= (async () => {
 			this.#chain = chainId();
-			return send();
+			// Its own write, on its own chain: what the send does before it
+			// writes moves neither
+			return send(writeOn(this.#chain));
 		})()
 			.then((sent) => {
 				if (deferral) this.id = sent;

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite } from '../../../mocks/realAbis.js';
-import { tellSending } from '../../../mocks/sending.js';
+import { tellSending, write } from '../../../mocks/sending.js';
 
 /**
  * Claiming V1 staking rewards: one Governance.claimFromStakingV1 call, which
@@ -46,7 +46,7 @@ describe('getClaimStakingRewardsSteps', () => {
 		});
 		expect(steps.map((s) => s.id)).toEqual(['claim']);
 
-		expect(await steps[0]!.send()).toBe(TX_HASH);
+		expect(await steps[0]!.send(write)).toBe(TX_HASH);
 		const [, written] = mockWrite.mock.calls[0]!;
 		expect(written).toMatchObject({
 			address: governance.address,
@@ -71,7 +71,7 @@ describe('getClaimStakingRewardsSteps', () => {
 			account: ACCOUNT
 		});
 
-		await expect(step!.send()).rejects.toThrow('execution reverted');
+		await expect(step!.send(write)).rejects.toThrow('execution reverted');
 		expect(mockWrite).not.toHaveBeenCalled();
 	});
 });

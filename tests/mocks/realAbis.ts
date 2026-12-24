@@ -39,7 +39,7 @@ function encoded(parameters: WriteParameters): void {
 }
 
 /**
- * Wrap a stand-in for the layer's `writeContract` so each call is first encoded against its own
+ * Wrap a stand-in for the write a step is handed so each call is first encoded against its own
  * ABI. A wrong function name, a wrong number of arguments or an argument of
  * the wrong type throws, as it would in the app, and `send` is not reached.
  */

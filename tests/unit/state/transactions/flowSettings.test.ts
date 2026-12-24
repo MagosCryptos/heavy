@@ -9,7 +9,7 @@ import {
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
-import { writeContract } from '#lib/web3state/index.js';
+import { write } from '#lib/web3state/testing.svelte.js';
 import { tellLayerSettings } from '../../../mocks/flowContext.js';
 
 // What the app tells the web3state layer, seen in what the layer then sends
@@ -36,7 +36,7 @@ await tellLayerSettings();
 const { FLOW_SETTINGS } = await import('#lib/state/transactions/flowSettings.js');
 
 const send = () =>
-	writeContract({
+	write({
 		address: '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3',
 		abi: LeverageWETHZapper,
 		account: '0x1234567890123456789012345678901234567890',

@@ -9,9 +9,10 @@ import { sources, withoutComments } from './sources';
  * so two readers that make the same call hold one answer, and make it at the
  * block the other reads are made at. A reader that took wagmi's own, or
  * viem's, would send its request apart from everyone else's, at `latest`, and
- * could show another answer for a block. It sends through the layer's
- * `writeContract` too, which simulates a call first and pins its chain, where
- * theirs hand it to the wallet unchecked.
+ * could show another answer for a block. It sends through the layer too: the
+ * write a transaction hands its `send` (`Write`), which simulates a call
+ * first and pins the transaction's chain, where theirs hand it to the wallet
+ * unchecked.
  */
 const isTheLayers = (name: string) =>
 	/^(?:(?:send|write|deploy)\w*(?:Transaction|Calls|Contract)(?:Sync)?|(?:read|simulate)Contracts?|multicall|getBalance|getBytecode|getCode)$/.test(
@@ -114,7 +115,7 @@ describe('callsPastTheLayer (the scan itself)', () => {
 	});
 
 	it.each([
-		"import { readContract, writeContract } from '#lib/web3state/index.js';",
+		"import { readContract, type Write } from '#lib/web3state/index.js';",
 		"import { getAccount, watchAccount, type Config } from '@wagmi/core';",
 		"import type { WriteContractParameters, writeContract } from '@wagmi/core';",
 		"// import { writeContract } from '@wagmi/core';",

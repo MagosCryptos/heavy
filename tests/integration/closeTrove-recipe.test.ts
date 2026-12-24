@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -268,7 +268,7 @@ describe('CloseTrove Flow Integration', () => {
 						args: [MOCK_ACCOUNT, contractAddress('LeverageWETHZapper', 0)]
 					})
 				);
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 				expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({
 					functionName: 'approve',
 					args: [contractAddress('LeverageWETHZapper', 0), approvalNeeded(mockDebt)]
@@ -377,7 +377,7 @@ describe('CloseTrove Flow Integration', () => {
 				const { getCloseTroveSteps } = await import('#lib/internals/recipes/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -398,7 +398,7 @@ describe('CloseTrove Flow Integration', () => {
 				const steps = await getCloseTroveSteps(ethRequest);
 				expect(steps.map((s) => s.id)).toEqual(['closeTrove']);
 				expect(steps[0]!.label).toBe('Close Position (collateral as WETH)');
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				expect(mockIsZapperTroveReceiver).toHaveBeenCalledWith(
 					0,
@@ -419,7 +419,7 @@ describe('CloseTrove Flow Integration', () => {
 				const { getCloseTroveSteps } = await import('#lib/internals/recipes/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.args[0]).toBe(BigInt(MOCK_TROVE_ID));
@@ -434,7 +434,7 @@ describe('CloseTrove Flow Integration', () => {
 				const { getCloseTroveSteps } = await import('#lib/internals/recipes/closeTrove.js');
 
 				const steps = await getCloseTroveSteps(ethRequest);
-				const result = await steps[0]!.send();
+				const result = await steps[0]!.send(write);
 
 				expect(result).toBe(MOCK_TX_HASH);
 			});
@@ -457,7 +457,7 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -483,7 +483,7 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -509,7 +509,7 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				const call = mockWriteContract.mock.calls[0]![1];
 				expect(call.args[0]).toBe(BigInt('987654321'));
@@ -535,7 +535,7 @@ describe('CloseTrove Flow Integration', () => {
 				const steps = await getCloseTroveSteps(request);
 				expect(steps[0]!.id).toBe('approveBold');
 
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				expect(mockWriteContract).toHaveBeenCalledWith(
 					expect.anything(),
@@ -561,7 +561,7 @@ describe('CloseTrove Flow Integration', () => {
 				};
 
 				const steps = await getCloseTroveSteps(request);
-				await steps[0]!.send();
+				await steps[0]!.send(write);
 
 				// A step only submits and returns — receipt handling belongs to the
 				// transaction context, which resolves a Safe proposal hash first and
@@ -673,7 +673,7 @@ describe('CloseTrove Flow Integration', () => {
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
-			await expect(steps[0]!.send()).rejects.toThrow('User rejected');
+			await expect(steps[0]!.send(write)).rejects.toThrow('User rejected');
 		});
 
 		it('throws when close transaction fails', async () => {
@@ -687,7 +687,7 @@ describe('CloseTrove Flow Integration', () => {
 
 			const steps = await getCloseTroveSteps(baseRequest);
 
-			await expect(steps[0]!.send()).rejects.toThrow('Transaction reverted');
+			await expect(steps[0]!.send(write)).rejects.toThrow('Transaction reverted');
 		});
 
 		it('throws when close fails after successful approval', async () => {
@@ -704,10 +704,10 @@ describe('CloseTrove Flow Integration', () => {
 			const steps = await getCloseTroveSteps(baseRequest);
 
 			// Approval succeeds
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			// Close fails
-			await expect(steps[1]!.send()).rejects.toThrow('Close failed');
+			await expect(steps[1]!.send(write)).rejects.toThrow('Close failed');
 		});
 
 		// A reverted or timed-out approval is no longer the step's concern —
@@ -764,7 +764,7 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			const call = mockWriteContract.mock.calls[0]![1];
 			expect(call.args[0]).toBe(BigInt(request.troveId));
@@ -786,7 +786,7 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -812,7 +812,7 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -838,7 +838,7 @@ describe('CloseTrove Flow Integration', () => {
 			};
 
 			const steps = await getCloseTroveSteps(request);
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			expect(mockWriteContract).toHaveBeenCalledWith(
 				expect.anything(),
@@ -896,7 +896,7 @@ describe('CloseTrove Flow Integration', () => {
 			const steps = await getCloseTroveSteps(baseRequest);
 			expect(steps[0]!.id).toBe('approveBold');
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			// approveBold -> writeContract(approve, [spender, amount])
 			const call = mockWriteContract.mock.calls[0]![1];

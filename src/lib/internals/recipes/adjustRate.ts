@@ -6,11 +6,7 @@ import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { predictAdjustInterestRateUpfrontFee } from '#lib/internals/troves/fees.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { AdjustInterestRateRequest } from './types.js';
-import {
-	writeContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 import { rateChangeFeeCap } from './rateChangeFee.js';
 
@@ -24,7 +20,7 @@ export async function getAdjustInterestRateSteps(
 		{
 			id: 'adjustRate',
 			label: 'Update Interest Rate',
-			send: () => executeAdjustRate(request)
+			send: (write) => executeAdjustRate(write, request)
 		}
 	];
 }
@@ -32,7 +28,10 @@ export async function getAdjustInterestRateSteps(
 /**
  * Execute the interest rate adjustment
  */
-async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<WalletAnswer> {
+async function executeAdjustRate(
+	write: Write,
+	request: AdjustInterestRateRequest
+): Promise<WalletAnswer> {
 	const borrowerOps = getBranchContract(request.branchId, 'BorrowerOperations');
 	const troveIdBn = BigInt(request.troveId);
 
@@ -51,7 +50,7 @@ async function executeAdjustRate(request: AdjustInterestRateRequest): Promise<Wa
 		request.newInterestRate
 	);
 
-	return writeContract({
+	return write({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'adjustTroveInterestRate',

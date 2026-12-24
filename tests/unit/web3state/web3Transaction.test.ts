@@ -1320,6 +1320,65 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 		]);
 	});
 
+	// The write a transaction hands its send is its own, of the chain it is
+	// of: until 2026-12-24 a send imported one that went by the chain the app
+	// read as it was called, so a send that waited first wrote on the chain
+	// the app had turned to, and its receipt was asked of the one before
+	it('writes on the chain its receipt is asked of, though its send waits and the app turns to another first', async () => {
+		const simulateContract = vi.fn().mockResolvedValue({});
+		const writeContract = vi.fn().mockResolvedValue(HASH);
+		vi.doMock('@wagmi/core', () => ({
+			getTransactionReceipt,
+			getBlockNumber,
+			simulateContract,
+			writeContract
+		}));
+		const { app, clients, known } = await between();
+		const { configure } = await import('#lib/web3state/config.js');
+		configure({
+			signer: { account: () => SENDER, chainId: () => app.chain, onChange: () => () => {} }
+		});
+		const { Web3Transaction } = await import('#lib/web3state/web3Transaction.svelte.js');
+		waitForTransactionReceipt.mockResolvedValueOnce(receipt);
+		const waited = held<void>();
+		const began = vi.fn();
+		const transaction = new Web3Transaction({
+			invalidates: [],
+			send: async (write) => {
+				began();
+				await waited.promise;
+				return write({
+					address: SENDER,
+					abi: [
+						{
+							type: 'function',
+							name: 'lever',
+							inputs: [],
+							outputs: [],
+							stateMutability: 'nonpayable'
+						}
+					],
+					functionName: 'lever'
+				});
+			}
+		});
+
+		const run = transaction.run();
+		await vi.waitFor(() => expect(began).toHaveBeenCalled());
+		app.chain = 10;
+		waited.resolve();
+		await run;
+
+		expect(
+			[simulateContract, writeContract].map((asked) => asked.mock.calls[0]![1].chainId)
+		).toEqual([1, 1]);
+		expect(clients).toEqual([1]);
+		expect(known()).toEqual([
+			{ floor: 9_000n, nonces: [HASH] },
+			{ floor: null, nonces: [] }
+		]);
+	});
+
 	it('is looked for there by a run after its wait failed, and sent anew on the chain the app reads', async () => {
 		const { make, app, clients } = await between();
 		waitForTransactionReceipt

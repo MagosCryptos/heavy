@@ -19,7 +19,7 @@ import {
 	type ProtocolContractName
 } from '#lib/internals/web3/abis.js';
 import { contractAddress } from '../mocks/realAbis.js';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const DELEGATE = '0x2222222222222222222222222222222222222222' as const;
@@ -340,7 +340,7 @@ describe.each(BRANCH_IDS)('on branch %i', (branchId) => {
 		const recipe = recipes[`${recipeId}Recipe`] as unknown as DefinedRecipe<BranchRequest>;
 
 		const steps = await recipe.getSteps({ ...row.request, branchId } as BranchRequest);
-		for (const step of steps) await step.send();
+		for (const step of steps) await step.send(write);
 
 		expect(calls.sent.map(said)).toEqual(branchId === 0 ? row.eth : (row.lst ?? row.eth));
 		expect(allBranchesNamed()).toEqual([branchId]);

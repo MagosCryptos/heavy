@@ -1,6 +1,6 @@
 // Token approvals for ERC20 tokens
 
-import { readContract, writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { readContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { erc20Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
 
@@ -48,8 +48,8 @@ export async function approvalSteps({
 			// An allowance is nothing a value names: the costly reads wait for
 			// the step that spends it
 			invalidates: [],
-			send: () =>
-				writeContract({
+			send: (write) =>
+				write({
 					address: token,
 					abi: erc20Abi,
 					account,

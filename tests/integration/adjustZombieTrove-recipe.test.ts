@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { zeroAddress } from 'viem';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type { AdjustTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -39,7 +39,7 @@ function request(overrides: Partial<AdjustTroveRequest> = {}): AdjustTroveReques
 async function send(req: AdjustTroveRequest) {
 	const { getAdjustTroveSteps } = await import('#lib/internals/recipes/adjustTrove.js');
 	const steps = await getAdjustTroveSteps(req);
-	await steps[steps.length - 1]!.send();
+	await steps[steps.length - 1]!.send(write);
 	return mockWriteContract.mock.calls.at(-1)![1];
 }
 
@@ -166,7 +166,7 @@ describe('AdjustTrove flow — zombie troves', () => {
 		const steps = await getAdjustTroveSteps(request());
 
 		troveStatus = STATUS_ZOMBIE; // redemption lands while the modal is open
-		await steps[steps.length - 1]!.send();
+		await steps[steps.length - 1]!.send(write);
 
 		expect(mockWriteContract.mock.calls.at(-1)![1].functionName).toBe(
 			'adjustZombieTroveWithRawETH'

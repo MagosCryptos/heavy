@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, beforeAll } from 'vitest';
-import { tellSending } from '../../../mocks/sending.js';
+import { tellSending, write } from '../../../mocks/sending.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../../../mocks/realAbis.js';
 
 // Mock wagmi
@@ -102,7 +102,7 @@ describe('approvalSteps', () => {
 		mockWriteContract.mockResolvedValue(mockHash);
 		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-		const hash = await approve!.send();
+		const hash = await approve!.send(write);
 
 		expect(mockWriteContract).toHaveBeenCalledWith(
 			expect.anything(),
@@ -127,7 +127,7 @@ describe('approvalSteps', () => {
 		mockWriteContract.mockResolvedValue('0xhash123' as `0x${string}`);
 		const [approve] = await approvalSteps({ ...step, account: ACCOUNT });
 
-		await approve!.send();
+		await approve!.send(write);
 
 		expect(mockWaitForTransactionReceipt).not.toHaveBeenCalled();
 	});

@@ -6,11 +6,7 @@ import { approvalSteps, closeApprovalAmount } from './approvals.js';
 import { getLatestTroveData, isZapperTroveReceiver } from '#lib/internals/troves/troveData.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { CloseTroveRequest } from './types.js';
-import {
-	writeContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { loanLink } from './links.js';
 
 /**
@@ -59,7 +55,7 @@ export async function getCloseTroveSteps(
 	steps.push({
 		id: 'closeTrove',
 		label: paysWeth ? 'Close Position (collateral as WETH)' : 'Close Position',
-		send: () => executeCloseTrove(request, viaZapper)
+		send: (write) => executeCloseTrove(write, request, viaZapper)
 	});
 
 	return steps;
@@ -69,6 +65,7 @@ export async function getCloseTroveSteps(
  * Execute the close trove transaction
  */
 async function executeCloseTrove(
+	write: Write,
 	request: CloseTroveRequest,
 	viaZapper: boolean
 ): Promise<WalletAnswer> {
@@ -79,7 +76,7 @@ async function executeCloseTrove(
 	if (viaZapper) {
 		const zapper = getBranchContract(request.branchId, 'LeverageWETHZapper');
 
-		return writeContract({
+		return write({
 			...zapper,
 			account: request.account,
 			functionName: 'closeTroveToRawETH',
@@ -88,7 +85,7 @@ async function executeCloseTrove(
 	}
 
 	// Standard close through BorrowerOperations
-	return writeContract({
+	return write({
 		...borrowerOps,
 		account: request.account,
 		functionName: 'closeTrove',

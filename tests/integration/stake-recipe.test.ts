@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import { decodeFunctionData } from 'viem';
 import { Governance as GovernanceAbi } from '../../src/lib/internals/abi/Governance.js';
 import type { UnstakeLqtyRequest } from '#lib/internals/recipes/types.js';
@@ -148,7 +148,7 @@ describe('Unstake LQTY Flow Integration', () => {
 		const steps = await getUnstakeLqtySteps(request);
 		expect(steps).toHaveLength(1);
 		expect(steps[0]!.id).toBe('unstake');
-		return steps[0]!.send();
+		return steps[0]!.send(write);
 	}
 
 	describe('direct withdrawal (no allocation handling)', () => {

@@ -5,11 +5,7 @@ import { getBranch } from '#lib/internals/web3/env.js';
 import { defineRecipe } from './defineRecipe.js';
 import { earnLink } from './links.js';
 import type { EarnDepositRequest } from './types.js';
-import {
-	writeContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * Build steps for depositing to stability pool
@@ -26,7 +22,7 @@ export async function getEarnDepositSteps(
 	steps.push({
 		id: 'deposit',
 		label: 'Deposit to Stability Pool',
-		send: () => executeDeposit(request)
+		send: (write) => executeDeposit(write, request)
 	});
 
 	return steps;
@@ -35,10 +31,10 @@ export async function getEarnDepositSteps(
 /**
  * Execute the stability pool deposit
  */
-async function executeDeposit(request: EarnDepositRequest): Promise<WalletAnswer> {
+async function executeDeposit(write: Write, request: EarnDepositRequest): Promise<WalletAnswer> {
 	const stabilityPool = getBranchContract(request.branchId, 'StabilityPool');
 
-	return writeContract({
+	return write({
 		...stabilityPool,
 		account: request.account,
 		functionName: 'provideToSP',

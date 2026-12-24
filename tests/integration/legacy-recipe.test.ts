@@ -5,6 +5,8 @@ import { Governance } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../src/config/legacy.ts';
 import type { LegacyCloseState } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
+import type { Write } from '#lib/web3state/index.js';
+import { encodingLayerWrite } from '../mocks/realAbis.js';
 
 /**
  * V2-Legacy flows. Upstream closes every legacy trove through the branch's
@@ -31,17 +33,11 @@ vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/legacy/positions.js')>()),
 	readLegacyClose: async () => closeState
 }));
-// The layer's write, as the recipes import it: the rest of the layer is its own
-vi.mock('#lib/web3state/index.js', async (importOriginal) => {
-	const { encodingLayerWrite } = await import('../mocks/realAbis.js');
-	return {
-		...(await importOriginal<typeof import('#lib/web3state/index.js')>()),
-		writeContract: encodingLayerWrite(
-			(params: Record<string, unknown>, options?: { minGasHeadroom?: bigint }) =>
-				options === undefined ? writeContract(params) : writeContract(params, options)
-		)
-	};
-});
+// The write a step is handed, in place of the layer's own
+const write = encodingLayerWrite(
+	(params: Record<string, unknown>, options?: { minGasHeadroom?: bigint }) =>
+		options === undefined ? writeContract(params) : writeContract(params, options)
+) as unknown as Write;
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
 	getBlockNumber: async () => 1n,
@@ -83,8 +79,8 @@ const closeRequest = (branchId: 0 | 1 | 2 = 0) => ({
 	troveId: '0xec52'
 });
 
-async function run(steps: { send: () => Promise<unknown> }[]) {
-	for (const step of steps) await step.send();
+async function run(steps: { send: (write: Write) => Promise<unknown> }[]) {
+	for (const step of steps) await step.send(write);
 	return writeContract.mock.calls.map(([p]) => p);
 }
 

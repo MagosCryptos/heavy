@@ -5,6 +5,7 @@ import type { StateMock } from '../mocks/stateMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DataTag } from '#lib/types/index.js';
+import type { Write } from '#lib/web3state/index.js';
 import { blockAt } from '../mocks/blocks.js';
 
 const MOCK_TX_HASH =
@@ -181,10 +182,10 @@ describe('flowContext retry', () => {
 				})
 			});
 
-		// Through the layer's real writeContract, whose simulation is the one that reverts
-		async function sendQuoted() {
-			const { writeContract } = await import('#lib/web3state/index.js');
-			return writeContract({
+		// Through the write the step is handed, the layer's real one, whose
+		// simulation is the one that reverts
+		async function sendQuoted(write: Write) {
+			return write({
 				address: '0x0000000000000000000000000000000000000001',
 				abi: [],
 				chainId: CHAIN_ID,

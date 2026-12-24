@@ -2,7 +2,7 @@ import type { Address } from '#lib/types/index.js';
 import { defineRecipe } from './defineRecipe.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { AllocateVotingPowerRequest, ClaimBribesRequest } from './types.js';
-import { writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { readInitiativeCandidates } from '#lib/internals/governance/readers.js';
@@ -36,7 +36,7 @@ export async function getAllocateVotingPowerSteps(
 	steps.push({
 		id: 'allocateVotingPower',
 		label: votesCast(request) > 0 ? 'Cast votes' : 'Withdraw all votes',
-		send: async () => {
+		send: async (write) => {
 			const Governance = getProtocolContract('Governance');
 
 			// The reset list must cover every initiative the user has LQTY
@@ -58,7 +58,7 @@ export async function getAllocateVotingPowerSteps(
 				await readUserAllocations(request.account, candidates.addresses)
 			).map(({ initiative }) => initiative);
 
-			return writeContract(
+			return write(
 				{
 					...Governance,
 					account: request.account,
@@ -123,8 +123,8 @@ export async function getClaimBribesSteps(
 			// The epochs named are the scan's, and a claim that names a wrong one
 			// reverts however often it is sent
 			drops: ['quotes'],
-			send: () =>
-				writeContract({
+			send: (write) =>
+				write({
 					account: request.account,
 					abi: BribeInitiative,
 					address: initiative,

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type { UrgentRedemptionRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -92,7 +92,7 @@ describe('Urgent Redemption Flow Integration', () => {
 			const { getUrgentRedemptionSteps } =
 				await import('#lib/internals/recipes/urgentRedemption.js');
 			const steps = await getUrgentRedemptionSteps(baseRequest());
-			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.send();
+			const hash = await steps.find((s) => s.id === 'urgentRedemption')!.send(write);
 
 			expect(hash).toBe(MOCK_TX_HASH);
 			const call = mockWriteContract.mock.calls.at(-1)![1];

@@ -11,11 +11,7 @@ import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { OpenBorrowRequest } from './types.js';
-import {
-	writeContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type Write, type WalletAnswer, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 
 /**
  * Build steps for opening a borrow position
@@ -46,7 +42,7 @@ export async function getOpenBorrowSteps(
 	steps.push({
 		id: 'openTrove',
 		label: 'Open Position',
-		send: () => executeOpenTrove(request)
+		send: (write) => executeOpenTrove(write, request)
 	});
 
 	return steps;
@@ -55,7 +51,7 @@ export async function getOpenBorrowSteps(
 /**
  * Execute the open trove transaction
  */
-async function executeOpenTrove(request: OpenBorrowRequest): Promise<WalletAnswer> {
+async function executeOpenTrove(write: Write, request: OpenBorrowRequest): Promise<WalletAnswer> {
 	// Get hints for sorted trove insertion
 	const { upperHint, lowerHint } = await getOpenTroveHints(
 		request.branchId,
@@ -89,7 +85,7 @@ async function executeOpenTrove(request: OpenBorrowRequest): Promise<WalletAnswe
 		// only the ETH gas compensation the zapper wraps to WETH.
 		const isEthBranch = isWethBranch(request.branchId);
 
-		return writeContract({
+		return write({
 			...zapper,
 			account: request.account,
 			functionName: 'openTroveWithRawETH',

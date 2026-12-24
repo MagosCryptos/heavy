@@ -378,10 +378,9 @@ describe('TxModal after a step built from a quote reverts', () => {
 	});
 
 	// The same terms would revert again, so the modal offered a Retry that
-	// could only fail. Through the layer's real writeContract, whose simulation reverts.
+	// could only fail. Through the layer's real write, whose simulation reverts.
 	async function failQuotedStep(simulationError: Error) {
 		mocks.simulate = () => Promise.reject(simulationError);
-		const { writeContract } = await import('#lib/web3state/index.js');
 		void flowContext.startFlow(request, {
 			title: 'Increase Leverage',
 			getSteps: async () => [
@@ -389,8 +388,8 @@ describe('TxModal after a step built from a quote reverts', () => {
 					id: 's1',
 					label: 'Increase Leverage',
 					drops: ['quotes'],
-					send: () =>
-						writeContract({
+					send: (write) =>
+						write({
 							address: '0x0000000000000000000000000000000000000001',
 							abi: [],
 							chainId: 1,

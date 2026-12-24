@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { maxUint256 } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { encodingWrite } from '../../../mocks/realAbis.js';
-import { tellSending } from '../../../mocks/sending.js';
+import { tellSending, write } from '../../../mocks/sending.js';
 
 /**
  * The sBOLD vault flows: deposit (approve BOLD to the vault if needed, then
@@ -145,7 +145,7 @@ describe('sBOLD flows', () => {
 			const steps = await getSboldDepositSteps(request);
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'deposit']);
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 			expect(written(0)).toMatchObject({
 				address: getProtocolContract('BoldToken').address,
 				functionName: 'approve',
@@ -154,7 +154,7 @@ describe('sBOLD flows', () => {
 				chainId: 1
 			});
 
-			await steps[1]!.send();
+			await steps[1]!.send(write);
 			expect(written(1)).toMatchObject({
 				address: SBOLD,
 				functionName: 'deposit',
@@ -178,7 +178,7 @@ describe('sBOLD flows', () => {
 			const { getSboldDepositSteps } = await import('#lib/internals/recipes/sbold.js');
 
 			const [step] = await getSboldDepositSteps(request);
-			await expect(step!.send()).rejects.toThrow('ERC4626ExceededMaxDeposit');
+			await expect(step!.send(write)).rejects.toThrow('ERC4626ExceededMaxDeposit');
 			expect(mockWrite).not.toHaveBeenCalled();
 		});
 	});
@@ -198,7 +198,7 @@ describe('sBOLD flows', () => {
 			vaultAnswers({ allowance: AMOUNT, previewDeposit });
 			const { getSboldDepositSteps } = await import('#lib/internals/recipes/sbold.js');
 			const [step] = await getSboldDepositSteps(request);
-			return step!.send();
+			return step!.send(write);
 		}
 
 		it('sends it at exactly 0.5% under what was shown', async () => {
@@ -233,7 +233,7 @@ describe('sBOLD flows', () => {
 			vaultAnswers({ previewRedeem });
 			const { getSboldRedeemSteps } = await import('#lib/internals/recipes/sbold.js');
 			const [step] = await getSboldRedeemSteps(request);
-			return step!.send();
+			return step!.send(write);
 		}
 
 		it('sends it at exactly 0.5% under what was shown', async () => {
@@ -263,7 +263,7 @@ describe('sBOLD flows', () => {
 			});
 			expect(steps.map((s) => s.id)).toEqual(['redeem']);
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 			expect(written(0)).toMatchObject({
 				address: SBOLD,
 				functionName: 'redeem',

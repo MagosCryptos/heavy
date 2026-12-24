@@ -4,7 +4,7 @@
 // trove's remove manager (decision P2) instead of always through the
 // branch's leverage zapper, which reverts for both legacy ETH troves.
 
-import { readContracts, writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { readContracts, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import { encodeFunctionData, isAddressEqual, type Abi } from 'viem';
 import {
 	BorrowerOperations,
@@ -65,8 +65,8 @@ export async function getLegacyCloseTroveSteps(
 		steps.push({
 			id: 'closeLegacyTrove',
 			label: 'Close loan',
-			send: () =>
-				writeContract({
+			send: (write) =>
+				write({
 					address: zapper,
 					abi: request.branchId === 0 ? LeverageWETHZapper : LeverageLSTZapper,
 					account: request.account,
@@ -82,8 +82,8 @@ export async function getLegacyCloseTroveSteps(
 	steps.push({
 		id: 'closeLegacyTrove',
 		label: request.branchId === 0 ? 'Close loan (collateral as WETH)' : 'Close loan',
-		send: () =>
-			writeContract({
+		send: (write) =>
+			write({
 				address: borrowerOperations,
 				abi: BorrowerOperations,
 				account: request.account,
@@ -153,8 +153,8 @@ export async function getLegacyEarnWithdrawSteps(
 			steps.push({
 				id: `withdrawLegacySp${branchId}`,
 				label: `Withdraw from the legacy ${name} pool`,
-				send: () =>
-					writeContract({
+				send: (write) =>
+					write({
 						...pool,
 						account: request.account,
 						functionName: 'withdrawFromSP',
@@ -165,8 +165,8 @@ export async function getLegacyEarnWithdrawSteps(
 			steps.push({
 				id: `claimLegacySp${branchId}`,
 				label: `Claim from the legacy ${name} pool`,
-				send: () =>
-					writeContract({
+				send: (write) =>
+					write({
 						...pool,
 						account: request.account,
 						functionName: 'claimAllCollGains',
@@ -249,8 +249,8 @@ export async function getLegacyUnstakeSteps(
 			label: votedInitiatives.length > 0 ? 'Reset votes and unstake' : 'Unstake',
 			// Resetting votes runs each initiative's hook, whose gas the estimate
 			// can miss by more than the usual headroom, as the current unstake's
-			send: () =>
-				writeContract(
+			send: (write) =>
+				write(
 					{
 						address: LEGACY.GOVERNANCE,
 						abi: Governance,

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type { RedeemBoldRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
@@ -75,7 +75,7 @@ describe('Redeem BOLD Flow Integration', () => {
 
 			expect(steps.map((s) => s.id)).toEqual(['approve', 'redeem']);
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 			const approveCall = mockWriteContract.mock.calls[0]![1];
 			expect(approveCall.functionName).toBe('approve');
 			// spender is the RedemptionHelper, not the CollateralRegistry
@@ -112,7 +112,7 @@ describe('Redeem BOLD Flow Integration', () => {
 			const { getRedeemBoldSteps } = await import('#lib/internals/recipes/redeem.js');
 			const steps = await getRedeemBoldSteps(baseRequest(overrides));
 			const redeemStep = steps.find((s) => s.id === 'redeem')!;
-			const hash = await redeemStep.send();
+			const hash = await redeemStep.send(write);
 			expect(hash).toBe(MOCK_TX_HASH);
 			return mockWriteContract.mock.calls.at(-1)![1];
 		}

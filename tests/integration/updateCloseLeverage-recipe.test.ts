@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type { UpdateLeverageRequest, CloseLeverageRequest } from '#lib/internals/recipes/types.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -102,7 +102,7 @@ describe('Update and close leverage flows', () => {
 			request.recipeId === 'closeLeverage'
 				? await flows.getCloseLeverageSteps(request)
 				: await flows.getUpdateLeverageSteps(request);
-		for (const step of steps) await step.send();
+		for (const step of steps) await step.send(write);
 		return { steps: steps.map((step) => step.id), call: mockWriteContract.mock.calls[0]![1] };
 	}
 

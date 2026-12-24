@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
@@ -118,7 +118,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
 			expect(steps).toHaveLength(1);
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
 			const call = mockWriteContract.mock.calls[0]![1];
@@ -137,7 +137,7 @@ describe('BatchDelegation Flow Integration', () => {
 		it('predicts the join fee for the right trove and batch', async () => {
 			const { getSetBatchManagerSteps } = await import('#lib/internals/recipes/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			const predictCall = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'predictJoinBatchInterestRateUpfrontFee'
@@ -152,7 +152,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const hints = await import('#lib/internals/troves/hints.js');
 			const { getSetBatchManagerSteps } = await import('#lib/internals/recipes/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			const batchRead = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'getLatestBatchData'
@@ -177,7 +177,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const { getSetBatchManagerSteps } = await import('#lib/internals/recipes/batchDelegation.js');
 			const steps = await getSetBatchManagerSteps(makeSetRequest());
 
-			await expect(steps[0]!.send()).rejects.toThrow('rpc down');
+			await expect(steps[0]!.send(write)).rejects.toThrow('rpc down');
 			expect(mockWriteContract).not.toHaveBeenCalled();
 		});
 	});
@@ -191,7 +191,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const steps = await getSwitchBatchManagerSteps(makeSwitchRequest());
 			expect(steps).toHaveLength(1);
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
 			const call = mockWriteContract.mock.calls[0]![1];
@@ -227,7 +227,7 @@ describe('BatchDelegation Flow Integration', () => {
 			await recipes.getSwitchBatchManagerSteps(makeSwitchRequest(under(JOIN_FEE))),
 			await recipes.getRemoveFromBatchSteps(makeRemoveRequest(under(REMOVE_FEE)))
 		]) {
-			await expect(steps[0]!.send()).rejects.toThrow('than the one you were shown');
+			await expect(steps[0]!.send(write)).rejects.toThrow('than the one you were shown');
 		}
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
@@ -238,7 +238,7 @@ describe('BatchDelegation Flow Integration', () => {
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest());
 			expect(steps).toHaveLength(1);
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			expect(mockWriteContract).toHaveBeenCalledTimes(1);
 			const call = mockWriteContract.mock.calls[0]![1];
@@ -259,14 +259,14 @@ describe('BatchDelegation Flow Integration', () => {
 			const { getRemoveFromBatchSteps } = await import('#lib/internals/recipes/batchDelegation.js');
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest({ shownFee: 0n }));
 
-			await expect(steps[0]!.send()).rejects.toThrow('This change was free when you started');
+			await expect(steps[0]!.send(write)).rejects.toThrow('This change was free when you started');
 			expect(mockWriteContract).not.toHaveBeenCalled();
 		});
 
 		it('predicts the remove fee for the new rate', async () => {
 			const { getRemoveFromBatchSteps } = await import('#lib/internals/recipes/batchDelegation.js');
 			const steps = await getRemoveFromBatchSteps(makeRemoveRequest());
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 
 			const predictCall = mockReadContract.mock.calls.find(
 				(c) => c[1].functionName === 'predictRemoveFromBatchUpfrontFee'

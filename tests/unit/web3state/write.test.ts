@@ -9,7 +9,7 @@ import {
 	type Abi
 } from 'viem';
 import { configure } from '#lib/web3state/index.js';
-import { isSimulationRevert, writeContract } from '#lib/web3state/write.js';
+import { isSimulationRevert, writeOn, type Write } from '#lib/web3state/write.js';
 import { nodeFailure } from '../../mocks/rpcFailures.js';
 import { tellSending } from '../../mocks/sending.js';
 
@@ -27,6 +27,9 @@ vi.mock('@wagmi/core', () => ({
 	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
 	getClient: () => undefined
 }));
+
+// The write of a transaction on chain 1, as it hands one to its `send`
+const writeContract: Write = (call, options) => writeOn(1)(call, options);
 
 const READS = { mock: 'config' } as unknown as Config;
 // The config that holds the wallet's connection, null until it loads
@@ -96,7 +99,7 @@ describe('writeContract', () => {
 	// viem checks the wallet's chain against `chainId`, and wagmi has it check
 	// only a write that names one: one that named none would go out on
 	// whichever chain the wallet is on. Every caller used to name it.
-	it('pins the chain the layer was told on a write that names none', async () => {
+	it('pins its chain on a write that names none', async () => {
 		const { chainId: _named, ...unnamed } = params();
 
 		await writeContract(unnamed);
@@ -105,39 +108,25 @@ describe('writeContract', () => {
 		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 	});
 
-	// The chain is told once, the one the app reads (`configure({ chain })`).
-	// Until 2026-12-24 the flow settings named the chain to send on a second
-	// time, and a write went by that one whatever chain the reads were on
-	it('pins a write, its simulation and its gas estimate to the chain the app reads', async () => {
-		configure({ chain: { id: () => 10 } });
-		try {
-			await writeContract(params());
-
-			expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
-			expect(mockEstimateGas.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
-			expect(mockGetBytecode.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
-			expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 10 });
-		} finally {
-			configure({ chain: { id: () => 1 } });
-		}
-	});
-
-	// One chain for the whole of a write, decided as it begins
-	it('estimates the gas on the chain the write is pinned to, though the app turns to another meanwhile', async () => {
+	// A write is its transaction's, on the chain that one is of: the chain the
+	// app reads is nothing it asks. Until 2026-12-24 a write went by the chain
+	// the app read as it was called, and estimated its gas on the one read
+	// after the simulation
+	it('pins a write, its simulation, who signs and its gas estimate to the chain it is of, whatever the app reads', async () => {
 		let reads = 1;
 		configure({ chain: { id: () => reads } });
 		mockSimulateContract.mockImplementation(async () => {
-			reads = 10;
+			reads = 5;
 			return { result: undefined, request: {} };
 		});
 		try {
-			await writeContract(params());
+			await writeOn(10)(params());
 
 			expect(
 				[mockSimulateContract, mockGetBytecode, mockEstimateGas, mockWriteContract].map(
 					(asked) => asked.mock.calls[0]![1].chainId
 				)
-			).toEqual([1, 1, 1, 1]);
+			).toEqual([10, 10, 10, 10]);
 		} finally {
 			configure({ chain: { id: () => 1 } });
 		}

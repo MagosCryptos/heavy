@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { tellSending } from '../mocks/sending.js';
+import type { Write } from '#lib/web3state/index.js';
 import type { StakeLqtyRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import {
@@ -42,6 +43,7 @@ let plainAccount: boolean;
 let signsPermits: boolean;
 let mockSignPermit: ReturnType<typeof vi.fn>;
 let mockWrite: ReturnType<typeof vi.fn>;
+let write: Write;
 let mockReadContract: ReturnType<typeof vi.fn>;
 let mockWriteContract: ReturnType<typeof vi.fn>;
 let mockGetBytecode: ReturnType<typeof vi.fn>;
@@ -108,12 +110,13 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			walletSignsPermits: () => signsPermits
 		}));
 		mockWrite = vi.fn().mockResolvedValue(MOCK_TX_HASH);
-		// The layer's write and its answer to who signs, as the recipe imports
-		// them: the rest of the layer is its own
+		// The write a step is handed, in place of the layer's own, and the
+		// layer's answer to who signs, as the recipe imports it: the rest of
+		// the layer is its own
+		write = encodingLayerWrite(mockWrite) as unknown as Write;
 		vi.doMock('#lib/web3state/index.js', async (importOriginal) => ({
 			...(await importOriginal<typeof import('#lib/web3state/index.js')>()),
-			isPlainAccount: async () => plainAccount,
-			writeContract: encodingLayerWrite(mockWrite)
+			isPlainAccount: async () => plainAccount
 		}));
 
 		vi.doMock('#lib/internals/web3/env', () => ({
@@ -239,7 +242,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			expect(steps.map((s) => [s.id, s.label])).toEqual([['signAndStake', 'Sign & stake']]);
 			expect(mockSignPermit).not.toHaveBeenCalled();
 
-			await steps[0]!.send();
+			await steps[0]!.send(write);
 			expect(mockSignPermit).toHaveBeenCalledWith({
 				account: MOCK_ACCOUNT,
 				token: contractAddress('LqtyToken'),
@@ -265,7 +268,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			mockSignPermit.mockRejectedValue(new Error('Rejected'));
 
 			const [step] = await buildSteps();
-			await expect(step!.send()).rejects.toThrow('Rejected');
+			await expect(step!.send(write)).rejects.toThrow('Rejected');
 			expect(mockWrite).not.toHaveBeenCalled();
 		});
 
@@ -286,7 +289,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 			noAllowance();
 
 			const steps = await buildSteps(250n * 10n ** 18n);
-			for (const step of steps) await step.send();
+			for (const step of steps) await step.send(write);
 
 			expect(
 				mockWrite.mock.calls.map(([call]) => [call.address, call.functionName, call.args])

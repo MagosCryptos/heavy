@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { zeroAddress } from 'viem';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type { OpenLeverageRequest } from '#lib/internals/recipes/types.js';
 import { contractAddress, encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -77,7 +77,7 @@ describe('Open Leverage Flow', () => {
 	async function open(request: OpenLeverageRequest) {
 		const { getOpenLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 		const steps = await getOpenLeverageSteps(request);
-		await steps[steps.length - 1]!.send();
+		await steps[steps.length - 1]!.send(write);
 		return mockWriteContract.mock.calls[0]![1];
 	}
 
@@ -108,7 +108,7 @@ describe('Open Leverage Flow', () => {
 		const { getOpenLeverageSteps } = await import('#lib/internals/recipes/leverage.js');
 
 		const steps = await getOpenLeverageSteps({ ...baseRequest, branchId: 2 });
-		await steps[0]!.send();
+		await steps[0]!.send(write);
 
 		expect(mockReadContract.mock.calls[0]![1]).toMatchObject({
 			address: contractAddress('CollToken', 2),

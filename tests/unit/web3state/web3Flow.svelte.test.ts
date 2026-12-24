@@ -11,11 +11,11 @@ import {
 	configure,
 	Web3TermsMovedError,
 	Web3Flow,
-	writeContract,
 	type Deferral,
 	type Web3FlowSettings,
 	type Web3SignerSettings,
-	type Web3FlowStepOptions
+	type Web3FlowStepOptions,
+	type Write
 } from '#lib/web3state/index.js';
 import { config } from '#lib/web3state/config.js';
 import { onDrop, onInvalidate } from '#lib/web3state/invalidation.js';
@@ -543,6 +543,90 @@ describe('Web3Flow: the signer it was made for', () => {
 			expect(flow.error).toBe('Told: wrong network');
 		} finally {
 			configure({ chain: { id: () => 1 } });
+		}
+	});
+
+	// A step may read something before it writes (a permit signed, a price
+	// asked): the wallet is held to the flow's chain as the step writes, and
+	// the write is the step's own, of that chain. Until 2026-12-24 a step
+	// imported a write that went by the chain the app read as it was called:
+	// with both turned in the step's wait it was sent there
+	it('refuses a step that waits before it writes, where the app and the wallet turn to another chain in its wait', async () => {
+		let reads = 1;
+		configure({ chain: { id: () => reads } });
+		vi.mocked(simulateContract)
+			.mockReset()
+			.mockResolvedValue({} as never);
+		vi.mocked(signAndSend).mockReset().mockResolvedValue(HASH);
+		try {
+			let waited = held<void>();
+			const began = vi.fn();
+			const lever = step(
+				'lever',
+				vi.fn(async (write: Write) => {
+					began();
+					await waited.promise;
+					return write({ address: BOB, abi: LEVER, functionName: 'lever' });
+				})
+			);
+			const flow = flowOf([lever]);
+			const running = flow.run();
+			await vi.waitFor(() => expect(began).toHaveBeenCalledTimes(1));
+
+			reads = 5;
+			signer.chainId = 5;
+			waited.resolve();
+			expect(await running).toBe(false);
+			expect(simulateContract).not.toHaveBeenCalled();
+			expect(signAndSend).not.toHaveBeenCalled();
+			expect(flow.error).toBe('Told: wrong network');
+			expect(flow.spent).toBe(false);
+
+			// Both back: the step is sent, on the flow's chain
+			reads = 1;
+			signer.chainId = 1;
+			waited = held<void>();
+			waited.resolve();
+			await flow.retry();
+			expect(flow.status).toBe('success');
+			expect(vi.mocked(signAndSend).mock.calls.map(([, call]) => call.chainId)).toEqual([1]);
+		} finally {
+			configure({ chain: { id: () => 1 } });
+		}
+	});
+
+	// The wallet alone: the write is of the flow's chain, which the wallet
+	// would refuse in words of its own
+	it('refuses such a step where the wallet alone turned in its wait, or is another account by then', async () => {
+		vi.mocked(simulateContract)
+			.mockReset()
+			.mockResolvedValue({} as never);
+		vi.mocked(signAndSend).mockReset().mockResolvedValue(HASH);
+		for (const [turn, said] of [
+			[() => (signer.chainId = 5), 'Told: wrong network'],
+			[() => (signer.account = BOB), 'Told: another account']
+		] as const) {
+			signer.account = ALICE;
+			signer.chainId = 1;
+			const waited = held<void>();
+			const began = vi.fn();
+			const lever = step(
+				'lever',
+				vi.fn(async (write: Write) => {
+					began();
+					await waited.promise;
+					return write({ address: BOB, abi: LEVER, functionName: 'lever' });
+				})
+			);
+			const flow = flowOf([lever]);
+			const running = flow.run();
+			await vi.waitFor(() => expect(began).toHaveBeenCalledTimes(1));
+
+			turn();
+			waited.resolve();
+			expect(await running).toBe(false);
+			expect(signAndSend).not.toHaveBeenCalled();
+			expect(flow.error).toBe(said);
 		}
 	});
 
@@ -1421,7 +1505,7 @@ describe('Web3Flow: terms that no longer hold', () => {
 		});
 	// Sends as a step does, so the layer's own simulation is the one that reverts
 	const sends = () =>
-		vi.fn(() => writeContract({ address: BOB, abi: LEVER, functionName: 'lever' }));
+		vi.fn((write: Write) => write({ address: BOB, abi: LEVER, functionName: 'lever' }));
 
 	beforeEach(() => {
 		vi.mocked(simulateContract).mockReset().mockRejectedValue(revert());

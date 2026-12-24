@@ -121,4 +121,18 @@ describe('src/lib/web3state', () => {
 		);
 		expect(behind).toEqual(BEHIND_THE_DOORS);
 	});
+
+	// A write is a transaction's own, handed to its `send` and bound to the
+	// chain the transaction is of. One the index handed out would be made
+	// outside any transaction, on whichever chain the app reads by then, as
+	// every step's was until 2026-12-24
+	it('hands out no write: of `write.js` the index exports types alone', () => {
+		const index = withoutComments(readFileSync(`${LAYER}/index.ts`, 'utf8'));
+		const fromWrite = [
+			...index.matchAll(/\bexport\s+(type\s+)?\{[^}]*\}\s*from\s*'\.\/write\.js'/g)
+		];
+
+		expect(fromWrite.map(([, type]) => type?.trim())).toEqual(['type']);
+		expect(index).not.toMatch(/\bexport\s*\*/);
+	});
 });

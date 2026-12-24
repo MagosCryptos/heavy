@@ -1,5 +1,7 @@
 // Sending a contract call: simulated first, then handed to the wallet. The
-// one way a transaction of the app's is sent (`WalletAnswer`)
+// one way a transaction of the app's is sent (`WalletAnswer`), and one a
+// transaction alone hands out (`Write`): nothing outside the layer has a write
+// that is no transaction's
 
 import {
 	estimateGas,
@@ -18,13 +20,12 @@ import {
 } from 'viem';
 import { config, signerSettings, wagmiConfig } from './config.js';
 import { isPlainAccount } from './plainAccount.js';
-import { chainId as chainNow } from './position.js';
 import { revertOf } from './revert.js';
 
 declare const answered: unique symbol;
 
 /**
- * What the wallet handed back for a call sent through `writeContract`: the
+ * What the wallet handed back for a call sent through a `Write`: the
  * transaction's hash, or the id of a request it will carry out later
  * (`Deferral`). Nothing else makes one, so a transaction sent past the
  * simulation, the pinned chain and the gas below is no step's: it fails the
@@ -32,12 +33,34 @@ declare const answered: unique symbol;
  */
 export type WalletAnswer = Hash & { readonly [answered]: true };
 
+/**
+ * The write a transaction hands its `send`, in the shape of wagmi's
+ * `writeContract` without its config: `send: (write) => write(call)`, with
+ * `{ minGasHeadroom }` for a call whose gas can grow by more than the usual
+ * headroom. It is the transaction's own: bound to the chain the transaction
+ * is of, which its receipt is asked of too, so a `send` that waits for
+ * something first writes on that chain whatever the app has turned to
+ * meanwhile. The layer exports no other write. Until 2026-12-24 a step
+ * imported one that went by the chain the app read as it was called, so such
+ * a step, with the app and the wallet turned in its wait, was sent on a
+ * network its call was not built for, and its receipt asked of the other.
+ */
+export type Write = <
+	const abi extends Abi | readonly unknown[],
+	functionName extends ContractFunctionName<abi, 'nonpayable' | 'payable'>,
+	args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
+	chainId extends Config['chains'][number]['id']
+>(
+	named: WriteContractParameters<abi, functionName, args, Config, chainId>,
+	options?: { minGasHeadroom?: bigint }
+) => Promise<WalletAnswer>;
+
 // Errors from a simulation that reverted. A failed simulation is not always a
 // revert (the RPC can be down), and only a revert says the call as built won't
 // succeed.
 const simulationReverts = new WeakSet<object>();
 
-/** Whether `error` is the revert of a `writeContract` simulation, so before the wallet was asked */
+/** Whether `error` is the revert of a write's simulation, so before the wallet was asked */
 export function isSimulationRevert(error: unknown): boolean {
 	return typeof error === 'object' && error !== null && simulationReverts.has(error);
 }
@@ -118,45 +141,43 @@ function withErrors(abi: Abi, errors: Abi): Abi {
  * added to the call's own ABI, since a revert bubbles up through a contract
  * that doesn't declare it.
  *
- * The write is pinned to the chain the app reads (`configure({ chain })`),
- * whatever the caller named: wagmi has viem check that the wallet is on the write's chain only for
- * a write that names one (`assertChainId: !!chainId`), so a call built from
- * one deployment's addresses would otherwise be sent on another network.
+ * The write is pinned to `chain`, the one its transaction is of, whatever
+ * the call names: wagmi has viem check that the wallet is on the write's
+ * chain only for a write that names one (`assertChainId: !!chainId`), so a
+ * call built from one deployment's addresses would otherwise be sent on
+ * another network.
  * Simulation and write get the same parameters, so the wallet signs exactly
  * what was simulated, with gas for headroom over its estimate
  * (`gasWithHeadroom`) unless the caller set it. A call whose gas can grow by
  * more than the usual headroom passes a larger `minGasHeadroom`.
  */
-export async function writeContract<
-	const abi extends Abi | readonly unknown[],
-	functionName extends ContractFunctionName<abi, 'nonpayable' | 'payable'>,
-	args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
-	chainId extends Config['chains'][number]['id']
->(
-	named: WriteContractParameters<abi, functionName, args, Config, chainId>,
-	{ minGasHeadroom = GAS_MIN_HEADROOM }: { minGasHeadroom?: bigint } = {}
-): Promise<WalletAnswer> {
-	const signer = signerSettings();
-	const { errors } = config;
-	const wagmi = wagmiConfig();
-	const parameters = { ...named, chainId: chainNow() } as typeof named;
+export function writeOn(chain: number): Write {
+	return (async (
+		named: WriteContractParameters,
+		{ minGasHeadroom = GAS_MIN_HEADROOM }: { minGasHeadroom?: bigint } = {}
+	): Promise<WalletAnswer> => {
+		const signer = signerSettings();
+		const { errors } = config;
+		const wagmi = wagmiConfig();
+		const parameters = { ...named, chainId: chain } as typeof named;
 
-	try {
-		await simulateContract(wagmi, {
-			...parameters,
-			abi: withErrors(parameters.abi as Abi, errors)
-		} as Parameters<typeof simulateContract>[1]);
-	} catch (error) {
-		if (revertOf(error)) simulationReverts.add(error as Error);
-		throw error;
-	}
+		try {
+			await simulateContract(wagmi, {
+				...parameters,
+				abi: withErrors(parameters.abi as Abi, errors)
+			} as Parameters<typeof simulateContract>[1]);
+		} catch (error) {
+			if (revertOf(error)) simulationReverts.add(error as Error);
+			throw error;
+		}
 
-	// Signed through the config that holds the wallet's connection, which may
-	// be another than the reads'. The signature above is wagmi's own, so this
-	// hands over the very parameters the caller's types were checked against.
-	const gas = parameters.gas ?? (await gasWithHeadroom(parameters as never, minGasHeadroom));
-	return (await signAndSend(
-		signer.wagmi?.() ?? wagmi,
-		(gas === undefined ? parameters : { ...parameters, gas }) as never
-	)) as WalletAnswer;
+		// Signed through the config that holds the wallet's connection, which may
+		// be another than the reads'. The signature above is wagmi's own, so this
+		// hands over the very parameters the caller's types were checked against.
+		const gas = parameters.gas ?? (await gasWithHeadroom(parameters as never, minGasHeadroom));
+		return (await signAndSend(
+			signer.wagmi?.() ?? wagmi,
+			(gas === undefined ? parameters : { ...parameters, gas }) as never
+		)) as WalletAnswer;
+	}) as Write;
 }

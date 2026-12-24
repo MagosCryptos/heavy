@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { tellSending } from '../mocks/sending.js';
+import { tellSending, write } from '../mocks/sending.js';
 import type { AdjustInterestRateRequest } from '#lib/internals/recipes/types.js';
 import { encodingWrite, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -94,7 +94,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
-		await steps[0]!.send();
+		await steps[0]!.send(write);
 
 		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe((PREDICTED_FEE * 110n) / 100n);
 	});
@@ -105,7 +105,7 @@ describe('AdjustRate flow', () => {
 		const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
-		const sent = steps[0]!.send();
+		const sent = steps[0]!.send(write);
 
 		await expect(sent).rejects.toThrow(
 			'This change would now add an upfront fee over 10% higher than the one you were shown'
@@ -120,7 +120,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps({ ...request, shownFee: null });
-		await steps[0]!.send();
+		await steps[0]!.send(write);
 
 		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe((PREDICTED_FEE * 110n) / 100n);
 	});
@@ -130,7 +130,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps(request);
-		await steps[0]!.send();
+		await steps[0]!.send(write);
 
 		const call = mockWriteContract.mock.calls[0]![1];
 		expect(call.functionName).toBe('adjustTroveInterestRate');
@@ -148,7 +148,7 @@ describe('AdjustRate flow', () => {
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
 
 		const steps = await getAdjustInterestRateSteps({ ...request, shownFee: 0n });
-		await steps[0]!.send();
+		await steps[0]!.send(write);
 
 		expect(mockWriteContract.mock.calls[0]![1].args[4]).toBe(0n);
 	});
@@ -161,7 +161,7 @@ describe('AdjustRate flow', () => {
 		const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
 
 		const steps = await getAdjustInterestRateSteps({ ...request, shownFee: 0n });
-		const sent = steps[0]!.send();
+		const sent = steps[0]!.send(write);
 
 		await expect(sent).rejects.toThrow(
 			'This change was free when you started, and would now add an upfront fee'
@@ -186,7 +186,7 @@ describe('AdjustRate flow', () => {
 
 		const steps = await getAdjustInterestRateSteps(request);
 
-		await expect(steps[0]!.send()).rejects.toThrow('rpc down');
+		await expect(steps[0]!.send(write)).rejects.toThrow('rpc down');
 		expect(mockWriteContract).not.toHaveBeenCalled();
 	});
 });

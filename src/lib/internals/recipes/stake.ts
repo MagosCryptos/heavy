@@ -9,12 +9,7 @@ import { defineRecipe } from './defineRecipe.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { StakeLqtyRequest, UnstakeLqtyRequest, ClaimStakingRewardsRequest } from './types.js';
-import {
-	getBytecode,
-	isPlainAccount,
-	writeContract,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { getBytecode, isPlainAccount, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import type { Address, UserAllocation } from '#lib/types/index.js';
 import {
 	calculateUnstakingStrategy,
@@ -100,7 +95,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3
 			{
 				id: 'signAndStake',
 				label: 'Sign & stake',
-				send: async () => {
+				send: async (write) => {
 					const permit = await signPermit({
 						account: request.account,
 						token: lqtyToken.address,
@@ -110,7 +105,7 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3
 					// The proxy ignores a permit LQTY rejects, and the stake
 					// then fails on the allowance: the simulation catches that
 					// before the wallet prompts (see describeTxError)
-					return writeContract({
+					return write({
 						...governance,
 						account: request.account,
 						functionName: 'depositLQTYViaPermit',
@@ -133,8 +128,8 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3
 		steps.push({
 			id: 'deployProxy',
 			label: 'Initialize Staking',
-			send: () =>
-				writeContract({
+			send: (write) =>
+				write({
 					...governance,
 					account: request.account,
 					functionName: 'deployUserProxy'
@@ -148,8 +143,8 @@ export async function getStakeLqtySteps(request: StakeLqtyRequest): Promise<Web3
 	steps.push({
 		id: 'stake',
 		label: 'Stake LQTY',
-		send: () =>
-			writeContract({
+		send: (write) =>
+			write({
 				...governance,
 				account: request.account,
 				functionName: 'depositLQTY',
@@ -214,7 +209,7 @@ export async function getUnstakeLqtySteps(
 		{
 			id: 'unstake',
 			label: 'Unstake LQTY',
-			send: async () => {
+			send: async (write) => {
 				const userStates = await readUserStake(request.account);
 
 				// A stale UI amount would otherwise flow into negative int256
@@ -253,7 +248,7 @@ export async function getUnstakeLqtySteps(
 				// Withdrawing draws from unallocated LQTY only, so no allocation
 				// handling is needed when it covers the amount
 				if (nonZeroAllocations.length === 0 || userStates.unallocatedLQTY >= request.amount) {
-					return writeContract({
+					return write({
 						...governance,
 						account: request.account,
 						functionName: 'withdrawLQTY',
@@ -287,7 +282,7 @@ export async function getUnstakeLqtySteps(
 				const inputs = buildUnstakeInputs(strategy, allocatedInitiatives, request.amount);
 
 				// It resets or re-casts the votes first
-				return writeContract(
+				return write(
 					{
 						...governance,
 						account: request.account,
@@ -313,8 +308,8 @@ export async function getClaimStakingRewardsSteps(
 		{
 			id: 'claim',
 			label: 'Claim Rewards',
-			send: () =>
-				writeContract({
+			send: (write) =>
+				write({
 					...governance,
 					account: request.account,
 					functionName: 'claimFromStakingV1',
