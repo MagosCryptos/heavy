@@ -21,7 +21,11 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
 	...wagmi,
 	getBytecode: async () => undefined,
-	estimateGas: async () => 200_000n
+	estimateGas: async () => 200_000n,
+	// The sender's code is read at the block the reads are made at, which the
+	// layer asks for; with no client it goes out by the `getBytecode` above
+	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
+	getClient: () => undefined
 }));
 vi.mock('#lib/internals/web3/wallet/walletStack.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/web3/wallet/walletStack.js')>()),

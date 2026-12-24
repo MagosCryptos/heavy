@@ -5,7 +5,14 @@ import { configure, isPlainAccount } from '#lib/web3state/index.js';
 // Decides whether a write is sent with gas over its estimate, and, for the
 // app, whether a permit is asked for, which only a key's own signature passes
 
-vi.mock('@wagmi/core', () => ({ getBytecode: vi.fn() }));
+// The code is read by the layer's own read of it, at the block the reads are
+// made at: the head this chain reports is block 1, and with no client to ask
+// it goes out by wagmi's, at that number (chainRouteTable.md)
+vi.mock('@wagmi/core', () => ({
+	getBytecode: vi.fn(),
+	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
+	getClient: () => undefined
+}));
 
 const ADDRESS = '0x1111111111111111111111111111111111111111' as const;
 const CONTRACT_CODE = '0x608060405234801561001057600080fd5b50';
@@ -26,7 +33,7 @@ describe('isPlainAccount', () => {
 		code.mockResolvedValue(held as never);
 
 		expect(await ask()).toBe(true);
-		expect(code).toHaveBeenCalledWith(READS, { address: ADDRESS, chainId: 1 });
+		expect(code).toHaveBeenCalledWith(READS, { address: ADDRESS, chainId: 1, blockNumber: 1n });
 	});
 
 	it.each([CONTRACT_CODE, `${DELEGATED_CODE}00`, `0x${'60'.repeat(23)}`])(

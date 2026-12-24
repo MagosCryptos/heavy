@@ -14,6 +14,7 @@ import {
 import { chainHeadSeen } from '#lib/web3state/blockClock.js';
 import {
 	getBalance,
+	getBytecode,
 	minedCount,
 	readContract,
 	readContracts,
@@ -136,6 +137,9 @@ const node = {
 			case 'eth_getTransactionCount':
 				carries.push('the transactions mined');
 				return hex(5n);
+			case 'eth_getCode':
+				carries.push('the code');
+				return '0x60';
 			case 'eth_call': {
 				const { to, data } = list[0] as { to: Address; data: Hex };
 				if (to.toLowerCase() === MULTICALL.toLowerCase()) {
@@ -214,6 +218,8 @@ function make(config: Config, kind: Kind, block: object): Promise<unknown> {
 			return getBalance({ address: ALICE, ...block } as never);
 		case 'a count of an account’s mined transactions':
 			return minedCount({ address: ALICE, chainId: 1 });
+		case 'the code at an address':
+			return getBytecode({ address: TOKEN, ...block } as never);
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
 			return simulateRead({
@@ -286,7 +292,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 
 	it('has a cell for every client wagmi can hold, kind of read and block named', () => {
 		expect(CLIENTS.length - 1).toBe(Object.keys(CONFIG).length);
-		expect(cells.length).toBe(72);
+		expect(cells.length).toBe(81);
 	});
 
 	it.each(cells)(

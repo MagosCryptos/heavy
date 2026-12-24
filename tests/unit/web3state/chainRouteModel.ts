@@ -19,6 +19,7 @@ export type Kind =
 	| 'a batch of two calls that names who makes them'
 	| 'a balance'
 	| 'a count of an account’s mined transactions'
+	| 'the code at an address'
 	| 'a simulation';
 
 /** The block the read names itself */
@@ -33,6 +34,8 @@ export type By =
 	| "viem's getBalance"
 	| "wagmi's getTransactionCount"
 	| "viem's getTransactionCount"
+	| "wagmi's getBytecode"
+	| "viem's getCode"
 	| "viem's multicall";
 
 export interface Sent {
@@ -62,6 +65,7 @@ export const KINDS: readonly Kind[] = [
 	'a batch of two calls that names who makes them',
 	'a balance',
 	'a count of an account’s mined transactions',
+	'the code at an address',
 	'a simulation'
 ];
 export const NAMED: readonly Named[] = [
@@ -79,6 +83,7 @@ const OWN: Record<Kind, By> = {
 	'a batch of two calls that names who makes them': "wagmi's readContracts",
 	'a balance': "wagmi's getBalance",
 	'a count of an account’s mined transactions': "wagmi's getTransactionCount",
+	'the code at an address': "wagmi's getBytecode",
 	'a simulation': "wagmi's simulateContract"
 };
 
@@ -106,6 +111,8 @@ export function route(client: Client, kind: Kind, named: Named) {
 			return merges ? 'merged' : client === 'none' ? 'at the number' : 'alone';
 		// No contract can say it, so nothing carries it but a request of its own
 		case 'a count of an account’s mined transactions':
+		// Multicall3 has no call that says it
+		case 'the code at an address':
 			return client === 'none' ? 'at the number' : 'alone';
 		case 'a call that names who makes it':
 		case 'a simulation':
@@ -113,9 +120,10 @@ export function route(client: Client, kind: Kind, named: Named) {
 	}
 }
 
-/** What is sent for the read; null where there is no such read (a balance names no hash, a count no block) */
+/** What is sent for the read; null where there is no such read (a balance and a code name no hash, a count no block) */
 export function expected(client: Client, kind: Kind, named: Named): Sent | null {
 	if (kind === 'a balance' && named === 'its own hash') return null;
+	if (kind === 'the code at an address' && named === 'its own hash') return null;
 	if (kind === 'a count of an account’s mined transactions' && named !== 'no block') return null;
 	const hash = "the pin's hash, and to refuse a block that left the chain" as const;
 	const taken = route(client, kind, named);
@@ -163,7 +171,9 @@ export function expected(client: Client, kind: Kind, named: Named): Sent | null 
 						? "viem's getBalance"
 						: kind === 'a count of an account’s mined transactions'
 							? "viem's getTransactionCount"
-							: OWN[kind],
+							: kind === 'the code at an address'
+								? "viem's getCode"
+								: OWN[kind],
 				times: 1,
 				names: hash,
 				confirmed: false,

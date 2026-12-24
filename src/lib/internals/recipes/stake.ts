@@ -1,9 +1,7 @@
 // Stake LQTY recipes - deposit/withdraw LQTY to Governance
 
-import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
-import { getBytecode } from '@wagmi/core';
 import { encodeFunctionData } from 'viem';
-import { wagmiConfig, getProtocolContract } from '#lib/internals/web3/index.js';
+import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { Governance as GovernanceAbi } from '#lib/internals/abi/index.js';
 import { approvalSteps } from './approvals.js';
 import { signPermit, walletSignsPermits } from './permit.js';
@@ -11,7 +9,12 @@ import { defineRecipe } from './defineRecipe.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { StakeLqtyRequest, UnstakeLqtyRequest, ClaimStakingRewardsRequest } from './types.js';
-import { isPlainAccount, writeContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import {
+	getBytecode,
+	isPlainAccount,
+	writeContract,
+	type Web3FlowStepOptions
+} from '#lib/web3state/index.js';
 import type { Address, UserAllocation } from '#lib/types/index.js';
 import {
 	calculateUnstakingStrategy,
@@ -36,10 +39,11 @@ import { readUserProxyAddress } from '#lib/internals/governance/userProxy.js';
 async function hasUserProxy(account: Address): Promise<boolean> {
 	const proxyAddress = await readUserProxyAddress(account);
 
-	const bytecode = await getBytecode(wagmiConfig, {
-		address: proxyAddress,
-		chainId: CHAIN_CONFIG.id
-	});
+	// The layer's read, at the block the other reads are made at: one made
+	// after the proxy was deployed is of that block or a later one, where a
+	// node asked for `latest` may still answer from the block before, and the
+	// stake after a first one would be built to deploy it again
+	const bytecode = await getBytecode({ address: proxyAddress });
 
 	// getBytecode returns undefined for an account with no code; a deployed
 	// clone returns a non-empty hex string.

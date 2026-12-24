@@ -13,8 +13,10 @@ const { sent, PIN } = vi.hoisted(() => ({
 		getBalance: vi.fn(),
 		simulateContract: vi.fn(),
 		getTransactionCount: vi.fn(),
+		getBytecode: vi.fn(),
 		balanceOf: vi.fn(),
 		transactionCountOf: vi.fn(),
+		codeOf: vi.fn(),
 		multicall: vi.fn()
 	}
 }));
@@ -23,11 +25,13 @@ vi.mock('@wagmi/core', () => sent);
 vi.mock('viem/actions', () => ({
 	getBalance: sent.balanceOf,
 	getTransactionCount: sent.transactionCountOf,
+	getCode: sent.codeOf,
 	multicall: sent.multicall
 }));
 
 import {
 	getBalance,
+	getBytecode,
 	minedCount,
 	readContract,
 	readContracts,
@@ -162,6 +166,14 @@ function answer() {
 		record("viem's getTransactionCount", parameters);
 		return 5;
 	});
+	sent.getBytecode.mockImplementation(async (_config, parameters) => {
+		record("wagmi's getBytecode", parameters);
+		return '0x60';
+	});
+	sent.codeOf.mockImplementation(async (_client, parameters) => {
+		record("viem's getCode", parameters);
+		return '0x60';
+	});
 	sent.simulateContract.mockImplementation(async (_config, parameters) => {
 		record("wagmi's simulateContract", parameters);
 		return { result: 5n };
@@ -190,6 +202,8 @@ function make(kind: Kind, block: Record<string, unknown> = {}): Promise<unknown>
 			return getBalance({ address: ALICE, ...block } as never);
 		case 'a count of an account’s mined transactions':
 			return minedCount({ address: ALICE, chainId: 1 });
+		case 'the code at an address':
+			return getBytecode({ address: TOKEN, ...block } as never);
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
 			return simulateRead({
@@ -252,10 +266,10 @@ describe('the table of how a read of the chain goes out', () => {
 	);
 
 	it('has a cell for every client, kind of read and block named', () => {
-		expect(cells.length).toBe(112);
+		expect(cells.length).toBe(128);
 		expect(
 			cells.filter((cell) => expected(cell.client, cell.kind, cell.named) === null).length
-		).toBe(16);
+		).toBe(20);
 	});
 
 	it.each(cells.filter((cell) => expected(cell.client, cell.kind, cell.named) !== null))(

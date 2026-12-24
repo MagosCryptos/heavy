@@ -23,8 +23,7 @@ const PROXY = '0xe9c00B7a33c7C656317EEd7AFb924CC8f303eA5c' as const;
 const BLOCK_TIME = 1_760_000_000n;
 const NONCE = 3n;
 const VALUE = 1234n * 10n ** 18n;
-// The latest block, whose time the permit's deadline is counted from, is the
-// head the layer reads at too
+// The head the layer reads at
 const HEAD = {
 	number: 1n,
 	hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
@@ -35,12 +34,16 @@ const wagmi = vi.hoisted(() => ({
 	getClient: () => undefined,
 	getBlock: vi.fn(),
 	readContracts: vi.fn(),
-	signTypedData: vi.fn()
+	signTypedData: vi.fn(),
+	// The chain's time, as the app's reader of it says it (`readBlockTime`):
+	// the permit's deadline is counted from it
+	blockTime: vi.fn()
 }));
 vi.mock('@wagmi/core', () => wagmi);
 vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: { id: 'read' },
-	CHAIN_CONFIG: { id: 1 }
+	CHAIN_CONFIG: { id: 1 },
+	readBlockTime: wagmi.blockTime
 }));
 vi.mock('#lib/internals/web3/wallet/walletStack.js', () => ({
 	loadedWalletConfig: () => ({ id: 'wallet' })
@@ -69,7 +72,8 @@ beforeEach(async () => {
 	vi.setSystemTime(Number(BLOCK_TIME) * 1000);
 	vi.resetModules();
 	({ signPermit, walletSignsPermits } = await import('#lib/internals/recipes/permit.js'));
-	wagmi.getBlock.mockReset().mockResolvedValue({ ...HEAD, timestamp: BLOCK_TIME });
+	wagmi.getBlock.mockReset().mockResolvedValue(HEAD);
+	wagmi.blockTime.mockReset().mockResolvedValue(BLOCK_TIME);
 	wagmi.readContracts.mockReset().mockResolvedValue(succeeded(['LQTY', NONCE]));
 	wagmi.signTypedData.mockReset();
 	walletSigns();
@@ -84,7 +88,7 @@ describe('signPermit', () => {
 	// the deadline built from it
 	describe('the deadline', () => {
 		const deadlineFor = async (blockTimestamp: bigint) => {
-			wagmi.getBlock.mockResolvedValue({ ...HEAD, timestamp: blockTimestamp });
+			wagmi.blockTime.mockResolvedValue(blockTimestamp);
 			return (await sign()).deadline;
 		};
 

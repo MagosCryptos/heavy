@@ -28,6 +28,7 @@
 
 import {
 	getBalance as sendGetBalance,
+	getBytecode as sendGetBytecode,
 	getClient,
 	getTransactionCount as sendGetTransactionCount,
 	readContract as sendReadContract,
@@ -36,6 +37,8 @@ import {
 	type Config,
 	type GetBalanceParameters,
 	type GetBalanceReturnType,
+	type GetBytecodeParameters,
+	type GetBytecodeReturnType,
 	type ReadContractParameters,
 	type ReadContractReturnType,
 	type ReadContractsParameters,
@@ -53,6 +56,7 @@ import type {
 } from 'viem';
 import {
 	getBalance as getBalanceOf,
+	getCode as getCodeOf,
 	getTransactionCount as getTransactionCountOf,
 	multicall
 } from 'viem/actions';
@@ -153,9 +157,9 @@ function multicallOf(config: Config, chainId: number) {
 // - `each alone`: a batch on a chain with no Multicall3, each of its calls a
 //   request of its own that names the hash (wagmi sends such a batch one
 //   call at a time itself, and drops the hash as it does);
-// - `at the number`: a balance, or an account's count of transactions, with
-//   no client to read through, by wagmi's own read, which names a block by
-//   its number or a tag and drops a hash.
+// - `at the number`: a balance, an account's count of transactions, or the
+//   code at an address, with no client to read through, by wagmi's own read,
+//   which names a block by its number or a tag and drops a hash.
 type Route = 'merged' | 'alone' | 'each alone' | 'at the number';
 
 const GET_BLOCK_NUMBER = [
@@ -274,7 +278,7 @@ type Read =
 			scope: CallScope;
 			contracts: readonly ContractFunctionParameters[];
 	  }
-	| { kind: 'balance' | 'nonce'; chainId: number; address: Address };
+	| { kind: 'balance' | 'nonce' | 'code'; chainId: number; address: Address };
 
 // What a read may name and still go out through Multicall3 with the tick's
 // other reads: its calls and its chain. Multicall3 is who makes the calls it
@@ -427,6 +431,18 @@ function routed(
 				};
 			}
 			return { route: 'alone', send: (at) => getTransactionCountOf(client, { address, ...at }) };
+		}
+		case 'code': {
+			// Multicall3 has no call that says it, so it is a request of its own
+			const { address } = read;
+			if (!client) {
+				return {
+					route: 'at the number',
+					send: (_at, block) =>
+						sendGetBytecode(config, { address, chainId, blockNumber: block.number })
+				};
+			}
+			return { route: 'alone', send: (at) => getCodeOf(client, { address, ...at }) };
 		}
 		case 'simulation':
 			return {
@@ -627,6 +643,36 @@ export function getBalance(
 					pin,
 					{ kind: 'balance', chainId, address },
 					() => sendGetBalance(config, asked as GetBalanceParameters)
+				)
+			}
+		]
+	);
+	return answer!;
+}
+
+/**
+ * wagmi's `getBytecode` without its config, answered by the address: the code
+ * at it, or undefined with none, at the block the reads are made at. So what
+ * a transaction deployed is there for whoever reads after it, where a node
+ * asked for `latest` may still answer from the block before.
+ */
+export function getBytecode(
+	parameters: GetBytecodeParameters<Config>
+): Promise<GetBytecodeReturnType> {
+	const config = wagmiConfig();
+	const asked = onChain(parameters as GetBytecodeParameters & CallScope);
+	const pin = pinOf(asked);
+	const { address, blockNumber, blockTag, chainId } = asked;
+	const [answer] = shareCalls<GetBytecodeReturnType>(
+		[['code', address, { blockNumber, blockTag, chainId, pin: pin?.serial }]],
+		async () => [
+			{
+				status: 'success',
+				result: await sendAt<GetBytecodeReturnType>(
+					config,
+					pin,
+					{ kind: 'code', chainId, address },
+					() => sendGetBytecode(config, asked as GetBytecodeParameters)
 				)
 			}
 		]

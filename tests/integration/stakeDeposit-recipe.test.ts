@@ -156,14 +156,16 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		expect(steps.map((s) => s.id)).toEqual(['deployProxy', 'stake']);
 	});
 
-	it('checks bytecode rather than calling a method on the proxy', async () => {
+	it('checks bytecode rather than calling a method on the proxy, at the block the reads are made at', async () => {
 		mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
 
 		await buildSteps();
 
+		// The head this test's chain reports is block 1: asked for `latest`, a
+		// node may answer from before the transaction that deployed the proxy
 		expect(mockGetBytecode).toHaveBeenCalledWith(
 			expect.anything(),
-			expect.objectContaining({ address: PROXY, chainId: 1 })
+			expect.objectContaining({ address: PROXY, chainId: 1, blockNumber: 1n })
 		);
 		// Nothing may be called *on* the proxy: a clone answers none of it
 		for (const call of mockReadContract.mock.calls) {

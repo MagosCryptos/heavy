@@ -18,6 +18,7 @@ const { sent, blockAt } = vi.hoisted(() => {
 			readContract: vi.fn(),
 			readContracts: vi.fn(),
 			getBalance: vi.fn(),
+			getBytecode: vi.fn(),
 			simulateContract: vi.fn(),
 			balanceOf: vi.fn(),
 			multicall: vi.fn()
@@ -28,7 +29,13 @@ const { sent, blockAt } = vi.hoisted(() => {
 vi.mock('@wagmi/core', () => sent);
 vi.mock('viem/actions', () => ({ getBalance: sent.balanceOf, multicall: sent.multicall }));
 
-import { getBalance, readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
+import {
+	getBalance,
+	getBytecode,
+	readContract,
+	readContracts,
+	simulateRead
+} from '#lib/web3state/chain.js';
 import { chainHeadSeen } from '#lib/web3state/blockClock.js';
 import { chainMoved } from '#lib/web3state/calls.js';
 import { config as settings, configure } from '#lib/web3state/config.js';
@@ -276,11 +283,13 @@ describe('the reads of the chain, answered by the call', () => {
 		sent.readContract.mockResolvedValue(5n);
 		sent.readContracts.mockResolvedValue([{ status: 'success', result: 7n }]);
 		sent.getBalance.mockResolvedValue({ value: 9n });
+		sent.getBytecode.mockResolvedValue('0x60');
 		sent.simulateContract.mockResolvedValue({ result: 6n, request: {} });
 		const reads = [
 			async () => readContract(balanceOf(ALICE)),
 			async () => readContracts({ contracts: [balanceOf(BOB)] }),
 			async () => getBalance({ address: ALICE }),
+			async () => getBytecode({ address: TOKEN }),
 			async () => simulateRead(balanceOf(ALICE) as never)
 		];
 		const through = [
@@ -288,6 +297,7 @@ describe('the reads of the chain, answered by the call', () => {
 			sent.readContract,
 			sent.readContracts,
 			sent.getBalance,
+			sent.getBytecode,
 			sent.simulateContract
 		];
 
@@ -316,6 +326,23 @@ describe('the reads of the chain, answered by the call', () => {
 
 		expect([first.value, second.value]).toEqual([3n, 3n]);
 		expect(sent.getBalance).toHaveBeenCalledTimes(2);
+	});
+
+	// The stake recipe asks whether the account's proxy is deployed, and every
+	// write whether its sender has code: at `latest`, apart from the reads
+	// made beside them, until 2026-12-24
+	it('reads the code at an address once a block, at the block the reads are made at', async () => {
+		sent.getBytecode.mockImplementation(async (_config, { address }) =>
+			address === TOKEN ? '0x60' : undefined
+		);
+
+		const first = await getBytecode({ address: TOKEN });
+		const second = await getBytecode({ address: TOKEN.toUpperCase().replace('0X', '0x') as never });
+		const none = await getBytecode({ address: BOB });
+
+		expect([first, second, none]).toEqual(['0x60', '0x60', undefined]);
+		expect(sent.getBytecode).toHaveBeenCalledTimes(2);
+		expect(sent.getBytecode.mock.calls.map(([, asked]) => asked.blockNumber)).toEqual([1n, 1n]);
 	});
 
 	describe('on the chain the app reads', () => {

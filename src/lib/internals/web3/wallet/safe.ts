@@ -9,9 +9,9 @@
 // executed it. Validation is hand-rolled (Heavy has no valibot dependency);
 // we only read the fields we use.
 
-import { call, getTransaction } from '@wagmi/core';
+import { getTransaction } from '@wagmi/core';
 import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi, type Hex } from 'viem';
-import { isPlainAccount } from '#lib/web3state/index.js';
+import { isPlainAccount, readContract } from '#lib/web3state/index.js';
 import type { Address } from '#lib/types/index.js';
 import { isJsonObject } from '#lib/utils/fetchJson.js';
 import { BLOCK_TIME_MS, NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
@@ -52,31 +52,27 @@ function answerOf<T>(
  * as a Safe does, with its version where it says one; null for any other
  * account. The calls go through Multicall3, so the EVM decides whether they
  * fail: a node error rejects instead of reading as "not a Safe" (viem
- * reports an internal RPC error as a revert).
+ * reports an internal RPC error as a revert). Its `aggregate3` is read as one
+ * call of the web3state layer's, so it is made at the block the other reads
+ * are made at, and whichever way the layer sends it the three answers come
+ * with the flags Multicall3 set.
  */
 async function readSafe(address: Address): Promise<{ version: string | null } | null> {
 	if (await isPlainAccount({ address })) return null;
 
 	const multicall3 = chain.contracts?.multicall3?.address;
 	if (!multicall3) throw new Error('No Multicall3 address for this chain');
-	const { data } = await call(wagmiConfig, {
-		to: multicall3,
-		data: encodeFunctionData({
-			abi: multicall3Abi,
-			functionName: 'aggregate3',
-			args: [
-				(['getThreshold', 'getOwners', 'VERSION'] as const).map((functionName) => ({
-					target: address,
-					allowFailure: true,
-					callData: encodeFunctionData({ abi: safeAbi, functionName })
-				}))
-			]
-		})
-	});
-	const results = decodeFunctionResult({
+	const results = await readContract({
+		address: multicall3,
 		abi: multicall3Abi,
 		functionName: 'aggregate3',
-		data: data ?? '0x'
+		args: [
+			(['getThreshold', 'getOwners', 'VERSION'] as const).map((functionName) => ({
+				target: address,
+				allowFailure: true,
+				callData: encodeFunctionData({ abi: safeAbi, functionName })
+			}))
+		]
 	});
 	const threshold = answerOf(results[0], (data) =>
 		decodeFunctionResult({ abi: safeAbi, functionName: 'getThreshold', data })

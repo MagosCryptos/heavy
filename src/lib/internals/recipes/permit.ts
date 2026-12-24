@@ -2,20 +2,20 @@
 // transaction that needs it, in place of an approval transaction
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
-import { getBlock, signTypedData } from '@wagmi/core';
+import { signTypedData } from '@wagmi/core';
 import { readContracts } from '#lib/web3state/index.js';
 import { BaseError, parseSignature, size, type Hex } from 'viem';
 import { Erc2612 } from '#lib/internals/abi/index.js';
-import { wagmiConfig } from '#lib/internals/web3/index.js';
+import { readBlockTime, wagmiConfig } from '#lib/internals/web3/index.js';
 // By module path, as write.ts does: the wallet's config signs
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
 import type { Address } from '#lib/types/index.js';
 
-/** How long a permit stays valid, from the latest block: one day, as upstream. */
+/** How long a permit stays valid, from the block the app reads at: one day, as upstream. */
 export const PERMIT_LIFETIME = 24n * 60n * 60n;
 
 /**
- * How far the latest block's timestamp may be ahead of this device's clock
+ * How far that block's timestamp may be ahead of this device's clock
  * before it isn't believed (seconds). The RPC reports the block, so a
  * hostile one could name any time, and the deadline is built from it.
  */
@@ -86,7 +86,7 @@ function unavailable(account: Address, name: string): Error {
 /**
  * Ask the wallet to sign a permit letting `spender` take `value` of `token`
  * from `account`. The token's name and the account's nonce come from the
- * chain; the deadline is a day after the latest block, or after this device's
+ * chain; the deadline is a day after the block they are read at, or after this device's
  * clock when the block claims to be more than ten minutes ahead of it.
  *
  * Refuses a signature that isn't 65 bytes: a smart wallet answers with an
@@ -107,8 +107,10 @@ export async function signPermit({
 	spender: Address;
 	value: bigint;
 }): Promise<{ deadline: bigint; v: number; r: Hex; s: Hex }> {
-	const [block, [name, nonce]] = await Promise.all([
-		getBlock(wagmiConfig),
+	// The chain's time and the token's own figures, of one block and in one
+	// request (Multicall3 says the time)
+	const [blockTime, [name, nonce]] = await Promise.all([
+		readBlockTime(),
 		readContracts({
 			allowFailure: false,
 			contracts: [
@@ -118,8 +120,7 @@ export async function signPermit({
 		})
 	]);
 	const now = BigInt(Math.floor(Date.now() / 1000));
-	const deadline =
-		(block.timestamp > now + MAX_BLOCK_LEAD ? now : block.timestamp) + PERMIT_LIFETIME;
+	const deadline = (blockTime > now + MAX_BLOCK_LEAD ? now : blockTime) + PERMIT_LIFETIME;
 
 	let signature: Hex;
 	try {

@@ -22,7 +22,10 @@ vi.mock('@wagmi/core', () => ({
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
 	writeContract: (...args: unknown[]) => mockWriteContract(...args),
 	estimateGas: (...args: unknown[]) => mockEstimateGas(...args),
-	getBytecode: (...args: unknown[]) => mockGetBytecode(...args)
+	getBytecode: (...args: unknown[]) => mockGetBytecode(...args),
+	// The sender's code is read at the block the reads are made at: block 1
+	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
+	getClient: () => undefined
 }));
 
 const READS = { mock: 'config' } as unknown as Config;
@@ -270,7 +273,11 @@ describe('writeContract', () => {
 				READS,
 				expect.objectContaining({ to: VAULT_ADDRESS, account: ACCOUNT, value: 7n, chainId: 1 })
 			);
-			expect(mockGetBytecode).toHaveBeenCalledWith(READS, { address: ACCOUNT, chainId: 1 });
+			expect(mockGetBytecode).toHaveBeenCalledWith(READS, {
+				address: ACCOUNT,
+				chainId: 1,
+				blockNumber: 1n
+			});
 		});
 
 		it('sends a quarter more when that is more than 100k', async () => {
