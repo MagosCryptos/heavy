@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeFlowContext } from '../mocks/flowContext.js';
+import { walletErrorsOf } from '../mocks/wagmiAnswers.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
@@ -72,7 +73,9 @@ describe('flowContext Safe/multisig support', () => {
 			...(await importOriginal<typeof import('viem/actions')>()),
 			waitForTransactionReceipt: mockWaitForReceipt
 		}));
-		vi.doMock('@wagmi/core', () => ({
+		vi.doMock('@wagmi/core', async (importOriginal) => ({
+			// wagmi's own errors, real: a flow refuses a wallet with them, and the app words them by class
+			...walletErrorsOf(await importOriginal<typeof import('@wagmi/core')>()),
 			// None of the account's transactions waits to be mined
 			getTransactionCount: async () => 0,
 			getBlockNumber: async () => 1n,

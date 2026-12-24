@@ -1,14 +1,22 @@
 import { describe, it, expect } from 'vitest';
-import { ConnectorAccountNotFoundError } from '@wagmi/core';
 import {
+	ConnectorAccountNotFoundError,
+	ConnectorChainMismatchError,
+	ConnectorNotConnectedError,
+	SwitchChainNotSupportedError
+} from '@wagmi/core';
+import {
+	ChainMismatchError,
 	ContractFunctionExecutionError,
 	ContractFunctionRevertedError,
 	HttpRequestError,
+	TransactionExecutionError,
 	decodeErrorResult,
 	encodeErrorResult,
 	parseAbi,
 	type Abi
 } from 'viem';
+import { mainnet } from 'viem/chains';
 import { Web3TransactionError } from '#lib/web3state/index.js';
 import { describeTxError, PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.js';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
@@ -180,9 +188,46 @@ describe('describeTxError', () => {
 	it('says wagmi’s own in its words, without its version', () => {
 		const connector = { name: 'MetaMask' } as never;
 
-		expect(
-			describeTxError(new ConnectorAccountNotFoundError({ address: ACCOUNT, connector }))
-		).toBe(`Account "${ACCOUNT}" not found for connector "MetaMask".`);
+		expect(describeTxError(new SwitchChainNotSupportedError({ connector }))).toBe(
+			'"MetaMask" does not support programmatic chain switching.'
+		);
+	});
+
+	// One event, three finders: a flow, as it refuses a step, and wagmi's write
+	// a moment later, throw wagmi's class; viem throws its own where the wallet
+	// turned in between. Until 2026-12-25 the flow said a sentence of the app's
+	// and the other two were printed in wagmi's and viem's words
+	describe('a wallet that can’t sign what it is asked to', () => {
+		const connector = { name: 'MetaMask' } as never;
+
+		it('says a wallet on another chain in the app’s words, whoever found it', () => {
+			const said = 'Wrong network: switch the wallet to Ethereum to continue.';
+			const viems = new ChainMismatchError({ chain: mainnet, currentChainId: 5 });
+
+			expect(
+				describeTxError(
+					new ConnectorChainMismatchError({ connectionChainId: 1, connectorChainId: 5 })
+				)
+			).toBe(said);
+			expect(describeTxError(viems)).toBe(said);
+			// As viem's write throws it: the cause of the transaction's failure
+			expect(
+				describeTxError(
+					new TransactionExecutionError(viems, { account: null as never, chain: mainnet })
+				)
+			).toBe(said);
+		});
+
+		it('says a wallet that is not connected, and one that is another account', () => {
+			expect(describeTxError(new ConnectorNotConnectedError())).toBe(
+				'Wallet disconnected — reconnect to continue.'
+			);
+			expect(
+				describeTxError(new ConnectorAccountNotFoundError({ address: ACCOUNT, connector }))
+			).toBe(
+				'Account changed since this transaction was prepared. Dismiss and start again from the new account.'
+			);
+		});
 	});
 
 	it('names a custom-error revert that bubbled up through the zapper', () => {

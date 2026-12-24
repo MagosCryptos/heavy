@@ -8,9 +8,7 @@ const flows = {
 	signer: { account: () => null, chainId: () => 1, onChange: () => () => {} },
 	describe: (error: unknown) => `Failed: ${(error as Error).message}`,
 	messages: {
-		wrongNetwork: '',
-		disconnected: '',
-		accountChanged: '',
+		appReadsAnotherChain: '',
 		signerChanged: '',
 		waitingMined: '',
 		minedSince: '',

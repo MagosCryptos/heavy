@@ -1,7 +1,13 @@
 // Decoding and describing transaction failures
 
 import {
+	ConnectorAccountNotFoundError,
+	ConnectorChainMismatchError,
+	ConnectorNotConnectedError
+} from '@wagmi/core';
+import {
 	BaseError,
+	ChainMismatchError,
 	ContractFunctionExecutionError,
 	InsufficientFundsError,
 	RpcError,
@@ -11,6 +17,7 @@ import {
 	type ContractFunctionRevertedError
 } from 'viem';
 import { revertOf, Web3TransactionError } from '#lib/web3state/index.js';
+import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { BorrowerOperations } from '#lib/internals/abi/BorrowerOperations.js';
 import { TroveManager } from '#lib/internals/abi/TroveManager.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
@@ -199,6 +206,28 @@ function describeRevert(revert: ContractFunctionRevertedError, error: BaseError)
 }
 
 /**
+ * A wallet that can't sign what it is asked to, in the app's words: not
+ * connected, on another chain, or another account. Each is one event with
+ * three finders, which throw their own for it: a flow, as it refuses a step
+ * before the wallet is asked, and wagmi's write a moment later (wagmi's
+ * `Connector…Error`, which the flow throws too), and viem as it sends, where
+ * the wallet turned to another chain in between (`ChainMismatchError`). Until
+ * 2026-12-25 the flow said a sentence the app had told the layer, and wagmi's
+ * and viem's were printed in their own words
+ */
+function describeWallet(error: unknown): string | null {
+	const wrongChain =
+		error instanceof ConnectorChainMismatchError ||
+		(error instanceof BaseError && error.walk((e) => e instanceof ChainMismatchError) !== null);
+	if (wrongChain) return `Wrong network: switch the wallet to ${CHAIN_CONFIG.name} to continue.`;
+	if (error instanceof ConnectorNotConnectedError)
+		return 'Wallet disconnected — reconnect to continue.';
+	if (error instanceof ConnectorAccountNotFoundError)
+		return 'Account changed since this transaction was prepared. Dismiss and start again from the new account.';
+	return null;
+}
+
+/**
  * One readable sentence for a failed transaction or preparation. viem errors
  * carry the calldata, the contract call and a docs link in `message`, which
  * runs to well over a thousand characters; this never returns that. What a
@@ -206,6 +235,8 @@ function describeRevert(revert: ContractFunctionRevertedError, error: BaseError)
  */
 export function describeTxError(error: unknown): string {
 	if (error instanceof Web3TransactionError) return TRANSACTION_MESSAGES[error.reason];
+	const wallet = describeWallet(error);
+	if (wallet) return wallet;
 	if (error instanceof BaseError) {
 		// Only a node's answer comes with the request the app made of it
 		const node = error.walk((e) => e instanceof RpcRequestError);

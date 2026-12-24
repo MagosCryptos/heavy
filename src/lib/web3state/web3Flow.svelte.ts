@@ -11,11 +11,16 @@
 // every flow of an app shares (who signs, how a failure is said) the app
 // tells the layer once: `configure({ flows })`.
 
+import {
+	ConnectorAccountNotFoundError,
+	ConnectorChainMismatchError,
+	ConnectorNotConnectedError
+} from '@wagmi/core';
 import type { Address, Hash } from 'viem';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { chainId as chainNow } from './position.js';
-import { flowSettings, signerSettings } from './config.js';
+import { flowSettings, signerSettings, wagmiConfig, type Web3SignerSettings } from './config.js';
 import { contain, worded } from './contain.js';
 import { drop, type Tag } from './invalidation.js';
 import type { Deferral, SentTransaction } from './mining.js';
@@ -41,12 +46,14 @@ export interface Web3FlowSettings {
 	 * the layer holds no sentence of its own
 	 */
 	messages: {
-		/** A step is refused: the wallet is on another chain than the app reads */
-		wrongNetwork: string;
-		/** A step is refused: no account is connected */
-		disconnected: string;
-		/** A step is refused: the wallet is another account than the flow was made for */
-		accountChanged: string;
+		/**
+		 * A step is refused: the app reads another chain than the one the
+		 * flow's steps were built of. A wallet that is not connected, on another
+		 * chain or another account is refused with wagmi's own error for it
+		 * (`ConnectorNotConnectedError`, `ConnectorChainMismatchError`,
+		 * `ConnectorAccountNotFoundError`), which `describe` words
+		 */
+		appReadsAnotherChain: string;
 		/** The account or the chain changed while a step was in the wallet or being mined */
 		signerChanged: string;
 		/** The transactions the flow was held behind were mined: it is spent */
@@ -507,9 +514,10 @@ export class Web3Flow {
 			} catch (e) {
 				if (stale()) return false;
 
-				// A refusal of its own the flow says as it was told to, a step's
-				// failure as the app describes one
-				let message = e instanceof SignerRefused ? e.message : worded(describe, e);
+				// The one refusal with no error of wagmi's the flow says as it was
+				// told to; a step's failure, and a wallet refused with wagmi's
+				// own error, as the app describes one
+				let message = e instanceof AppReadsAnotherChain ? e.message : worded(describe, e);
 
 				// A step built from a quote reverting in its simulation means the
 				// terms no longer hold. Sending the same ones again would revert
@@ -540,7 +548,11 @@ export class Web3Flow {
 	 * Refuse to send unless the wallet is still the account the flow was made
 	 * for, on the chain its steps were built of, and the app still reads that
 	 * chain, which is the one a step is sent on: to fail with an explanation
-	 * before the wallet ever prompts. A step is a call of one deployment: once
+	 * before the wallet ever prompts. What it refuses a wallet with is wagmi's
+	 * own error for it, the one wagmi's write would throw a moment later; until
+	 * 2026-12-25 it was a sentence the app had told the layer, so a wallet on
+	 * the wrong chain was said one way when the flow found it and another when
+	 * wagmi did. A step is a call of one deployment: once
 	 * the app and the wallet have both turned to another chain, the write
 	 * would be pinned to that one and the wallet would agree (until 2026-12-24
 	 * the wallet's chain was compared with the one the app read by then, so
@@ -548,14 +560,26 @@ export class Web3Flow {
 	 */
 	#assertSigner() {
 		const signer = signerSettings();
-		const { messages } = flowSettings();
-		const chainId = signer.chainId();
-		if (chainNow() !== this.#chain || (chainId !== undefined && chainId !== this.#chain))
-			throw new SignerRefused(messages.wrongNetwork);
+		const built = this.#chain;
+		// No wallet's doing, so the layer's own to say
+		if (built === null || chainNow() !== built)
+			throw new AppReadsAnotherChain(flowSettings().messages.appReadsAnotherChain);
 
+		// The wallet: what wagmi's own write would refuse it with a moment
+		// later (`getConnectorClient`), in its order, so whichever of the two
+		// finds it the app is handed one error for one thing
 		const connected = signer.account()?.toLowerCase();
-		if (!connected) throw new SignerRefused(messages.disconnected);
-		if (connected !== this.account.toLowerCase()) throw new SignerRefused(messages.accountChanged);
+		if (!connected) throw new ConnectorNotConnectedError();
+		const on = signer.chainId();
+		if (on !== undefined && on !== built)
+			throw new ConnectorChainMismatchError({ connectionChainId: built, connectorChainId: on });
+		if (connected !== this.account.toLowerCase()) {
+			// wagmi's names the connector that lacks the account; with none held
+			// by its config nothing is connected, as wagmi's write would say
+			const connector = connectorOf(signer);
+			if (!connector) throw new ConnectorNotConnectedError();
+			throw new ConnectorAccountNotFoundError({ address: this.account, connector });
+		}
 	}
 
 	/**
@@ -593,5 +617,15 @@ export class Web3Flow {
 	}
 }
 
-/** A step the flow refused to send: its message is one the layer was told (`messages`) */
-class SignerRefused extends Error {}
+/**
+ * A step the flow refused to send because the app reads another chain than
+ * the flow's steps were built of: its message is the one the layer was told
+ * (`messages.appReadsAnotherChain`)
+ */
+class AppReadsAnotherChain extends Error {}
+
+/** The connector the wallet is connected through, as the config that holds its connection has it */
+function connectorOf(signer: Web3SignerSettings) {
+	const wagmi = signer.wagmi?.() ?? wagmiConfig();
+	return wagmi.state.connections.get(wagmi.state.current ?? '')?.connector;
+}

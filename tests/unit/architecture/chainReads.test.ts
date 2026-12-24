@@ -64,7 +64,14 @@ const BESIDE_THE_LAYER: Record<string, string[]> = {
 	// Whether the chain holds a transaction of a hash, mined or waiting
 	'src/lib/internals/web3/wallet/safe.ts': ['getTransaction'],
 	// A signature, which the wallet makes
-	'src/lib/internals/recipes/permit.ts': ['signTypedData']
+	'src/lib/internals/recipes/permit.ts': ['signTypedData'],
+	// No function: the classes of wagmi's errors for a wallet that can't sign,
+	// which a failure is told by, to be said in the app's words
+	'src/lib/internals/recipes/errors.ts': [
+		'ConnectorAccountNotFoundError',
+		'ConnectorChainMismatchError',
+		'ConnectorNotConnectedError'
+	]
 };
 
 /**

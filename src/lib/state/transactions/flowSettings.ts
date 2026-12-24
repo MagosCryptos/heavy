@@ -5,7 +5,6 @@
 // chain it sends on is the one the app reads, and the config it reads through
 // the one the layer was told (`state/sources/chainSettings.ts`).
 
-import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { isSafeAccount, readSentTransaction } from '#lib/internals/web3/index.js';
 import type { Web3FlowSettings } from '#lib/web3state/index.js';
 import { describeTxError } from '#lib/internals/recipes/errors.js';
@@ -16,10 +15,11 @@ export const FLOW_SETTINGS: Web3FlowSettings = {
 	describe: describeTxError,
 	describeStart: describeFlowStartError,
 	messages: {
-		wrongNetwork: `Wrong network: switch the wallet to ${CHAIN_CONFIG.name} to continue.`,
-		disconnected: 'Wallet disconnected — reconnect to continue.',
-		accountChanged:
-			'Account changed since this transaction was prepared. Dismiss and start again from the new account.',
+		// A wallet not connected, on another chain or another account is no
+		// sentence here: the flow refuses it with wagmi's own error, which
+		// `describeTxError` words, as it does the same from wagmi's write
+		appReadsAnotherChain:
+			'The app has switched to another network since this transaction was prepared. Dismiss and start again.',
 		signerChanged:
 			'Account or network changed while this transaction was in progress. It was stopped — any transaction already submitted will still complete on-chain.',
 		waitingMined:

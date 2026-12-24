@@ -65,7 +65,13 @@ const TAKEN: Record<string, { runs: string[]; types: string[] }> = {
 		types: []
 	},
 	'@wagmi/core': {
+		// The three errors are wagmi's own for a wallet that can't sign what it
+		// is asked to, which a flow refuses a step with: the ones wagmi's write
+		// would throw a moment later, so the app is handed one class either way
 		runs: [
+			'ConnectorAccountNotFoundError',
+			'ConnectorChainMismatchError',
+			'ConnectorNotConnectedError',
 			'estimateGas',
 			'getBalance',
 			'getBlock',

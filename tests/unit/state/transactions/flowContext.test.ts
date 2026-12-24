@@ -15,7 +15,11 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
 	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
 }));
-vi.mock('@wagmi/core', () => ({
+vi.mock('@wagmi/core', async (importOriginal) => ({
+	// wagmi's own errors, real: a flow refuses a wallet with them, and the app words them by class
+	...(await import('../../../mocks/wagmiAnswers.js')).walletErrorsOf(
+		await importOriginal<typeof import('@wagmi/core')>()
+	),
 	getClient: () => undefined,
 	getBlock: async () => blockAt(1n),
 	// None of the account's transactions waits to be mined

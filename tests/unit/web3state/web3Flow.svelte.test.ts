@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+	BaseError as WagmiError,
+	ConnectorAccountNotFoundError,
+	ConnectorChainMismatchError,
+	ConnectorNotConnectedError,
 	getBlockNumber,
 	getTransactionReceipt,
 	simulateContract,
@@ -40,7 +44,9 @@ vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
 	waitForTransactionReceipt: vi.fn()
 }));
-vi.mock('@wagmi/core', () => ({
+vi.mock('@wagmi/core', async (importOriginal) => ({
+	// The errors a flow refuses a wallet with are wagmi's own, so the real ones
+	...(await importOriginal<typeof import('@wagmi/core')>()),
 	getClient: () => undefined,
 	getBlock: async () => blockAt(1n),
 	getTransactionReceipt: vi.fn(),
@@ -104,6 +110,16 @@ function uncounted() {
 	chain.pending = () => Promise.reject(new Error('rpc down'));
 }
 
+// What a flow refuses a wallet with is wagmi's own error for it, the one
+// wagmi's write would throw a moment later: these are their sentences, as
+// wagmi makes them, said as the test's `describe` says a failure
+const CONNECTOR = { name: 'Test wallet' };
+const NOT_CONNECTED = `Said: ${new ConnectorNotConnectedError().shortMessage}`;
+const onChain = (wallet: number, flow: number) =>
+	`Said: ${new ConnectorChainMismatchError({ connectionChainId: flow, connectorChainId: wallet }).shortMessage}`;
+const NOT_THE_ACCOUNT = `Said: ${new ConnectorAccountNotFoundError({ address: ALICE, connector: CONNECTOR as never }).shortMessage}`;
+const APP_TURNED = 'Told: the app reads another chain';
+
 // Who signs, as the layer is told beside what the flows share
 const SIGNER: Web3SignerSettings = {
 	account: () => signer.account,
@@ -116,16 +132,21 @@ const SIGNER: Web3SignerSettings = {
 
 function tell(more: Partial<Web3FlowSettings> = {}, who: Web3SignerSettings = SIGNER) {
 	configure({
-		wagmi: { getClient: () => ({}) } as never,
+		// The config holds the wallet's connection, which wagmi's error for
+		// another account names the connector of
+		wagmi: {
+			getClient: () => ({}),
+			state: { current: 'wallet', connections: new Map([['wallet', { connector: CONNECTOR }]]) }
+		} as never,
 		signer: who,
 		flows: {
-			describe: (error) => `Said: ${error instanceof Error ? error.message : String(error)}`,
+			// wagmi's own in its one sentence: its message goes on to its version
+			describe: (error) =>
+				`Said: ${error instanceof WagmiError ? error.shortMessage : error instanceof Error ? error.message : String(error)}`,
 			describeStart: (error) => `Could not start: ${(error as Error).message}`,
 			// The layer has no sentence of its own: each is one it was told
 			messages: {
-				wrongNetwork: 'Told: wrong network',
-				disconnected: 'Told: disconnected',
-				accountChanged: 'Told: another account',
+				appReadsAnotherChain: 'Told: the app reads another chain',
 				signerChanged: 'Told: signer changed',
 				waitingMined: 'Told: waiting mined',
 				minedSince: 'Told: mined since',
@@ -446,7 +467,8 @@ describe('Web3Flow: the signer it was made for', () => {
 		expect(await flow.run()).toBe(false);
 
 		expect(deposit.send).not.toHaveBeenCalled();
-		expect(flow.error).toBe('Told: another account');
+		expect(flow.error).toBe(NOT_THE_ACCOUNT);
+		expect(flow.currentStep?.error?.name).toBe('ConnectorAccountNotFoundError');
 		expect(flow.spent).toBe(false);
 	});
 
@@ -458,7 +480,8 @@ describe('Web3Flow: the signer it was made for', () => {
 		await flow.run();
 
 		expect(deposit.send).not.toHaveBeenCalled();
-		expect(flow.error).toBe('Told: wrong network');
+		expect(flow.error).toBe(onChain(5, 1));
+		expect(flow.currentStep?.error?.name).toBe('ConnectorChainMismatchError');
 	});
 
 	// One chain, told once: the one the app reads. Until 2026-12-24 the flow
@@ -476,7 +499,7 @@ describe('Web3Flow: the signer it was made for', () => {
 			const refused = flowOf([second]);
 			await refused.run();
 			expect(second.send).not.toHaveBeenCalled();
-			expect(refused.error).toBe('Told: wrong network');
+			expect(refused.error).toBe(onChain(1, 5));
 		} finally {
 			configure({ chain: { id: () => 1 } });
 		}
@@ -504,7 +527,7 @@ describe('Web3Flow: the signer it was made for', () => {
 			flow.confirm();
 			expect(await running).toBe(false);
 			expect(approve.send).not.toHaveBeenCalled();
-			expect(flow.error).toBe('Told: wrong network');
+			expect(flow.error).toBe(APP_TURNED);
 			expect(flow.spent).toBe(false);
 
 			// Back on its chain the first step goes, and both turn as it is mined
@@ -515,7 +538,7 @@ describe('Web3Flow: the signer it was made for', () => {
 			});
 			await flow.retry();
 			expect([approve.send, deposit.send].map((send) => send.mock.calls.length)).toEqual([1, 0]);
-			expect(flow.error).toBe('Told: wrong network');
+			expect(flow.error).toBe(APP_TURNED);
 
 			// Both back: it goes on from the step it refused
 			turn(1);
@@ -540,7 +563,9 @@ describe('Web3Flow: the signer it was made for', () => {
 
 			expect(await running).toBe(false);
 			expect(deposit.send).not.toHaveBeenCalled();
-			expect(flow.error).toBe('Told: wrong network');
+			// No wallet's doing, so no error of wagmi's: the layer's own, as it was told to say it
+			expect(flow.error).toBe(APP_TURNED);
+			expect(flow.currentStep?.error?.name).toBe('Error');
 		} finally {
 			configure({ chain: { id: () => 1 } });
 		}
@@ -579,7 +604,7 @@ describe('Web3Flow: the signer it was made for', () => {
 			expect(await running).toBe(false);
 			expect(simulateContract).not.toHaveBeenCalled();
 			expect(signAndSend).not.toHaveBeenCalled();
-			expect(flow.error).toBe('Told: wrong network');
+			expect(flow.error).toBe(APP_TURNED);
 			expect(flow.spent).toBe(false);
 
 			// Both back: the step is sent, on the flow's chain
@@ -603,8 +628,8 @@ describe('Web3Flow: the signer it was made for', () => {
 			.mockResolvedValue({} as never);
 		vi.mocked(signAndSend).mockReset().mockResolvedValue(HASH);
 		for (const [turn, said] of [
-			[() => (signer.chainId = 5), 'Told: wrong network'],
-			[() => (signer.account = BOB), 'Told: another account']
+			[() => (signer.chainId = 5), onChain(5, 1)],
+			[() => (signer.account = BOB), NOT_THE_ACCOUNT]
 		] as const) {
 			signer.account = ALICE;
 			signer.chainId = 1;
@@ -638,7 +663,50 @@ describe('Web3Flow: the signer it was made for', () => {
 		await flow.run();
 
 		expect(deposit.send).not.toHaveBeenCalled();
-		expect(flow.error).toBe('Told: disconnected');
+		expect(flow.error).toBe(NOT_CONNECTED);
+		expect(flow.currentStep?.error?.name).toBe('ConnectorNotConnectedError');
+	});
+
+	// wagmi's write checks the connection, then its chain, then its account
+	// (`getConnectorClient`): the flow refuses in that order, so a wallet
+	// wrong in two ways is refused with the error wagmi would throw for it
+	it('refuses a wallet wrong in two ways as wagmi’s write would', async () => {
+		signer.account = null;
+		signer.chainId = 5;
+		const disconnected = flowOf([step('deposit')]);
+		await disconnected.run();
+		expect(disconnected.error).toBe(NOT_CONNECTED);
+
+		signer.account = BOB;
+		const elsewhere = flowOf([step('deposit')]);
+		await elsewhere.run();
+		expect(elsewhere.error).toBe(onChain(5, 1));
+	});
+
+	// The connector wagmi's error names is the one the wallet is connected
+	// through, which the config that holds its connection says: the signer's
+	// own (`signer.wagmi`), not the one the layer reads through
+	it('names the connector of the config that holds the wallet’s connection', async () => {
+		const held = (name: string | null) =>
+			({
+				state: {
+					current: 'wallet',
+					connections: new Map(name ? [['wallet', { connector: { name } }]] : [])
+				}
+			}) as never;
+		tell({}, { ...SIGNER, wagmi: () => held('Wallet stack') });
+		signer.account = BOB;
+		const flow = flowOf([step('deposit')]);
+		await flow.run();
+		expect(flow.error).toBe(
+			`Said: ${new ConnectorAccountNotFoundError({ address: ALICE, connector: { name: 'Wallet stack' } as never }).shortMessage}`
+		);
+
+		// With no connection held there, nothing is connected, as wagmi's write would say
+		tell({}, { ...SIGNER, wagmi: () => held(null) });
+		const unheld = flowOf([step('deposit')]);
+		await unheld.run();
+		expect(unheld.error).toBe(NOT_CONNECTED);
 	});
 
 	it('sends again for the account it was made for, once the wallet is back on it', async () => {
@@ -1243,7 +1311,7 @@ describe('Web3Flow: retried after its wallet gave no answer', () => {
 
 		void flow.retry();
 
-		await vi.waitFor(() => expect(flow.error).toBe('Told: another account'));
+		await vi.waitFor(() => expect(flow.error).toBe(NOT_THE_ACCOUNT));
 		expect(flow.spent).toBe(false);
 		expect(counted).not.toHaveBeenCalled();
 		expect(deposit.send).toHaveBeenCalledTimes(1);

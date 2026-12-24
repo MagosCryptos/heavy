@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeFlowContext } from '../mocks/flowContext.js';
+import { walletErrorsOf } from '../mocks/wagmiAnswers.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
@@ -58,7 +59,9 @@ describe('flowContext retry', () => {
 		}));
 		chainHas = { sent: 0, mined: 0 };
 		counting = Promise.resolve();
-		vi.doMock('@wagmi/core', () => ({
+		vi.doMock('@wagmi/core', async (importOriginal) => ({
+			// wagmi's own errors, real: a flow refuses a wallet with them, and the app words them by class
+			...walletErrorsOf(await importOriginal<typeof import('@wagmi/core')>()),
 			getClient: () => undefined,
 			getBlock: async () => blockAt(1n),
 			// None of the account's transactions waits to be mined, until a test says one does
@@ -90,6 +93,17 @@ describe('flowContext retry', () => {
 			CHAIN_CONFIG: { id: CHAIN_ID, name: 'Ethereum' }
 		}));
 		vi.doMock('#lib/state/index.js', () => ({ wallet: walletMock }) satisfies StateMock);
+		// The wallet stack's config holds the connection, as it does once a
+		// wallet is connected: wagmi's error for another account names its connector
+		vi.doMock('#lib/internals/web3/wallet/walletStack.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/wallet/walletStack.js')>()),
+			loadedWalletConfig: () => ({
+				state: {
+					current: 'wallet',
+					connections: new Map([['wallet', { connector: { name: 'Test wallet' } }]])
+				}
+			})
+		}));
 	});
 
 	it('re-executes the failed step and completes the flow', async () => {
@@ -380,10 +394,11 @@ describe('flowContext retry', () => {
 			expect(second).not.toHaveBeenCalled();
 			expect(flowContext.flow?.status).toBe('error');
 			expect(flowContext.flow?.error).toMatch(/account changed/i);
+			expect(flowContext.flow?.currentStep?.error?.name).toBe('ConnectorAccountNotFoundError');
 		});
 
-		// Said before the wallet is asked. A write of the layer's names its chain,
-		// so viem would refuse this one too, but with an error of its own words
+		// Said before the wallet is asked, with the error wagmi's write would
+		// throw for it a moment later, so the app words one error either way
 		it('refuses to submit on the wrong network', async () => {
 			const flowContext = await importContext();
 			walletMock.chainId = 999;
@@ -395,6 +410,7 @@ describe('flowContext retry', () => {
 			expect(send).not.toHaveBeenCalled();
 			expect(flowContext.flow?.status).toBe('error');
 			expect(flowContext.flow?.error).toMatch(/wrong network/i);
+			expect(flowContext.flow?.currentStep?.error?.name).toBe('ConnectorChainMismatchError');
 		});
 
 		it('refuses to submit once the wallet disconnects', async () => {
@@ -407,6 +423,7 @@ describe('flowContext retry', () => {
 
 			expect(send).not.toHaveBeenCalled();
 			expect(flowContext.flow?.error).toMatch(/disconnected/i);
+			expect(flowContext.flow?.currentStep?.error?.name).toBe('ConnectorNotConnectedError');
 		});
 
 		// Failing at the next step boundary is too quiet when a step is already

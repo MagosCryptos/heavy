@@ -30,9 +30,7 @@ export async function tellSending(
 		flows: {
 			describe: String,
 			messages: {
-				wrongNetwork: '',
-				disconnected: '',
-				accountChanged: '',
+				appReadsAnotherChain: '',
 				signerChanged: '',
 				waitingMined: '',
 				minedSince: '',
