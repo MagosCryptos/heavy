@@ -23,14 +23,16 @@ const EPOCH_START = 1_700_000_000n;
 
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
-	readContracts: async (...args: unknown[]) => succeeded(await readContracts(...args))
+	multicall: async (...args: unknown[]) => succeeded(await readContracts(...args))
 }));
 
 const {

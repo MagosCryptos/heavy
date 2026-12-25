@@ -1,27 +1,31 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getBytecode, type Config } from '@wagmi/core';
+import type { Config } from '@wagmi/core';
+import { getCode } from 'viem/actions';
 import { configure, isPlainAccount } from '#lib/web3state/index.js';
+import { getTestClient, testClientOf } from '../../mocks/testClient.js';
+
+const HEAD = vi.hoisted(() => `0x${'0'.repeat(63)}1` as const);
 
 // Decides whether a write is sent with gas over its estimate, and, for the
 // app, whether a permit is asked for, which only a key's own signature passes
 
 // The code is read by the layer's own read of it, at the block the reads are
-// made at: the head this chain reports is block 1, and with no client to ask
-// it goes out by wagmi's, at that number (chainRouteTable.md)
-vi.mock('@wagmi/core', () => ({
-	getBytecode: vi.fn(),
-	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
-	getClient: () => undefined
+// made at: the head this chain reports is block 1, and it goes out by viem's
+// `getCode` on the chain's client, naming that block's hash (chainRouteTable.md)
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	getCode: vi.fn(),
+	getBlock: async () => ({ number: 1n, hash: HEAD })
 }));
 
 const ADDRESS = '0x1111111111111111111111111111111111111111' as const;
 const CONTRACT_CODE = '0x608060405234801561001057600080fd5b50';
 // 0xef0100 and the address delegated to
 const DELEGATED_CODE = `0xef0100${'22'.repeat(20)}`;
-const READS = { id: 'read-config' } as unknown as Config;
+const READS = { chains: [], getClient: getTestClient } as unknown as Config;
 configure({ wagmi: READS });
 
-const code = vi.mocked(getBytecode);
+const code = vi.mocked(getCode);
 const ask = () => isPlainAccount({ address: ADDRESS, chainId: 1 });
 
 describe('isPlainAccount', () => {
@@ -33,7 +37,11 @@ describe('isPlainAccount', () => {
 		code.mockResolvedValue(held as never);
 
 		expect(await ask()).toBe(true);
-		expect(code).toHaveBeenCalledWith(READS, { address: ADDRESS, chainId: 1, blockNumber: 1n });
+		expect(code).toHaveBeenCalledWith(testClientOf(1), {
+			address: ADDRESS,
+			blockHash: HEAD,
+			requireCanonical: true
+		});
 	});
 
 	it.each([CONTRACT_CODE, `${DELEGATED_CODE}00`, `0x${'60'.repeat(23)}`])(

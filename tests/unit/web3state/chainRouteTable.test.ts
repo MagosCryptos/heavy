@@ -9,29 +9,23 @@ const { sent, PIN } = vi.hoisted(() => ({
 		getBlock: vi.fn(),
 		getClient: vi.fn((): unknown => undefined),
 		readContract: vi.fn(),
-		readContracts: vi.fn(),
 		getBalance: vi.fn(),
 		simulateContract: vi.fn(),
 		getTransactionCount: vi.fn(),
-		getBytecode: vi.fn(),
-		balanceOf: vi.fn(),
-		transactionCountOf: vi.fn(),
-		codeOf: vi.fn(),
+		getCode: vi.fn(),
 		multicall: vi.fn()
 	}
 }));
 
-vi.mock('@wagmi/core', () => sent);
-vi.mock('viem/actions', () => ({
-	getBalance: sent.balanceOf,
-	getTransactionCount: sent.transactionCountOf,
-	getCode: sent.codeOf,
-	multicall: sent.multicall
-}));
+// Every read goes out through one of viem's actions, on the chain's client
+vi.mock('viem/actions', () => {
+	const { getClient: _config, ...actions } = sent;
+	return actions;
+});
 
 import {
 	getBalance,
-	getBytecode,
+	getCode,
 	minedCount,
 	readContract,
 	readContracts,
@@ -64,7 +58,7 @@ import {
  * its request with.
  */
 
-const config = { chains: [] } as unknown as Config;
+const config = { chains: [], getClient: sent.getClient } as unknown as Config;
 configure({ wagmi: config });
 const TOKEN = '0x00000000000000000000000000000000000000aa';
 const ALICE = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
@@ -80,8 +74,7 @@ const CLIENT: Record<Client, unknown> = {
 	'has Multicall3 and batches nothing': {
 		chain: { ...chain, contracts: { multicall3: { address: MULTICALL } } }
 	},
-	'has no Multicall3': { chain },
-	none: undefined
+	'has no Multicall3': { chain }
 };
 
 const balanceOf = (account: `0x${string}`) =>
@@ -140,43 +133,30 @@ function outcomesOf(contracts: unknown[], how: Answered) {
 
 function answer() {
 	sent.getBlock.mockImplementation(async () => PIN);
-	sent.readContract.mockImplementation(async (_config, parameters) => {
-		record("wagmi's readContract", parameters);
+	sent.readContract.mockImplementation(async (_client, parameters) => {
+		record("viem's readContract", parameters);
 		return 5n;
 	});
-	sent.readContracts.mockImplementation(async (_config, parameters) =>
-		record("wagmi's readContracts", parameters).map(() => ({ status: 'success', result: 5n }))
-	);
+	// A batch sent as itself and a request of merged reads: each call's own
+	// outcome, and the block's number where the request asks it
 	sent.multicall.mockImplementation(async (_client, parameters) => {
 		const contracts = record("viem's multicall", parameters);
 		return outcomesOf(contracts, answered[Math.min(log.length, answered.length) - 1]!);
 	});
-	sent.getBalance.mockImplementation(async (_config, parameters) => {
-		record("wagmi's getBalance", parameters);
-		return { decimals: 18, symbol: 'ETH', value: 5n };
-	});
-	sent.balanceOf.mockImplementation(async (_client, parameters) => {
+	sent.getBalance.mockImplementation(async (_client, parameters) => {
 		record("viem's getBalance", parameters);
 		return 5n;
 	});
-	sent.getTransactionCount.mockImplementation(async (_config, parameters) => {
-		record("wagmi's getTransactionCount", parameters);
-		return 5;
-	});
-	sent.transactionCountOf.mockImplementation(async (_client, parameters) => {
+	sent.getTransactionCount.mockImplementation(async (_client, parameters) => {
 		record("viem's getTransactionCount", parameters);
 		return 5;
 	});
-	sent.getBytecode.mockImplementation(async (_config, parameters) => {
-		record("wagmi's getBytecode", parameters);
-		return '0x60';
-	});
-	sent.codeOf.mockImplementation(async (_client, parameters) => {
+	sent.getCode.mockImplementation(async (_client, parameters) => {
 		record("viem's getCode", parameters);
 		return '0x60';
 	});
-	sent.simulateContract.mockImplementation(async (_config, parameters) => {
-		record("wagmi's simulateContract", parameters);
+	sent.simulateContract.mockImplementation(async (_client, parameters) => {
+		record("viem's simulateContract", parameters);
 		return { result: 5n };
 	});
 }
@@ -204,8 +184,8 @@ function make(kind: Kind, block: Record<string, unknown> = {}): Promise<unknown>
 		case 'a count of an account’s mined transactions':
 			return minedCount({ address: ALICE, chainId: 1 });
 		case 'the code at an address':
-			return getBytecode({ address: TOKEN, ...block } as never);
-		// As the app's simulations do: wagmi's needs a connected wallet otherwise
+			return getCode({ address: TOKEN, ...block } as never);
+		// As the app's simulations do
 		case 'a simulation':
 			return simulateRead({
 				...balanceOf(ALICE),
@@ -228,10 +208,13 @@ function wasSent(named: Named): Sent | string {
 					? 'the block it named'
 					: 'another block than it named';
 			}
-			if (blockHash === PIN.hash && requireCanonical === true && blockNumber === undefined)
+			if (
+				blockHash === PIN.hash &&
+				requireCanonical === true &&
+				blockNumber === undefined &&
+				blockTag === undefined
+			)
 				return "the pin's hash, and to refuse a block that left the chain";
-			if (blockNumber === PIN.number && blockHash === undefined && blockTag === undefined)
-				return "the pin's number";
 			return 'no block of the pin';
 		})
 	);
@@ -267,10 +250,10 @@ describe('the table of how a read of the chain goes out', () => {
 	);
 
 	it('has a cell for every client, kind of read and block named', () => {
-		expect(cells.length).toBe(128);
+		expect(cells.length).toBe(96);
 		expect(
 			cells.filter((cell) => expected(cell.client, cell.kind, cell.named) === null).length
-		).toBe(20);
+		).toBe(15);
 	});
 
 	it.each(cells.filter((cell) => expected(cell.client, cell.kind, cell.named) !== null))(
@@ -456,7 +439,7 @@ describe('the table of how a read of the chain goes out', () => {
 	it('is printed as chainRouteTable.md says', async () => {
 		const lines: string[] = [];
 		for (const client of CLIENTS) {
-			lines.push(`## A client that ${client === 'none' ? 'wagmi was not given' : client}\n`);
+			lines.push(`## A client that ${client}\n`);
 			for (const kind of KINDS)
 				for (const named of NAMED) {
 					const sending = expected(client, kind, named);
@@ -469,7 +452,7 @@ describe('the table of how a read of the chain goes out', () => {
 		}
 
 		await expect(
-			`# How a read of the chain goes out\n\nFor every kind of read the layer makes, through every kind of client wagmi can hold for the chain, naming a block of its own or none: the route it takes (\`merged\`: through Multicall3, in the one request of the tick's reads at that block; \`alone\`: a request of its own; \`each alone\`: each call of a batch a request of its own; \`at the number\`; \`as asked\`: sent as it was asked, at the block it names), the function it goes out through, the block it names, and whether the block it was answered at is confirmed. Only a merged read is: Multicall3 is asked, in the same request, which block it was run at. Printed by \`chainRouteTable.test.ts\` from \`chainRouteModel.ts\`.\n\n${lines.join('\n')}`
+			`# How a read of the chain goes out\n\nFor every kind of read the layer makes, through every kind of client wagmi can hold for the chain, naming a block of its own or none: the route it takes (\`merged\`: through Multicall3, in the one request of the tick's reads at that block; \`alone\`: a request of its own; \`each alone\`: each call of a batch a request of its own; \`as asked\`: sent as it was asked, at the block it names), the function it goes out through, the block it names, and whether the block it was answered at is confirmed. Only a merged read is: Multicall3 is asked, in the same request, which block it was run at. Printed by \`chainRouteTable.test.ts\` from \`chainRouteModel.ts\`.\n\n${lines.join('\n')}`
 		).toMatchFileSnapshot('./chainRouteTable.md');
 	});
 });

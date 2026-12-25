@@ -4,6 +4,7 @@ import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import { blockAt } from '../mocks/blocks.js';
+import { testClient } from '../mocks/testClient.js';
 
 /**
  * A run superseded at an await (the modal dismissed, the wallet changed) must
@@ -66,10 +67,7 @@ describe('flowContext: a superseded run', () => {
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: mockWaitForReceipt
-		}));
-		vi.doMock('@wagmi/core', () => ({
-			getClient: () => undefined,
+			waitForTransactionReceipt: mockWaitForReceipt,
 			getBlock: async () => blockAt(1n),
 			// None of the account's transactions waits to be mined
 			getTransactionCount: async () => 0,
@@ -77,7 +75,7 @@ describe('flowContext: a superseded run', () => {
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,
 			readSentTransaction: async () => null,

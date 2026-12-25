@@ -92,14 +92,16 @@ const readContracts = vi.fn(
 		)
 );
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
-	readContracts: (...args: Parameters<typeof readContracts>) => readContracts(...args)
+	multicall: (...args: Parameters<typeof readContracts>) => readContracts(...args)
 }));
 
 const { readLegacyPositions, readLegacyClose, hasLegacyPositions } =

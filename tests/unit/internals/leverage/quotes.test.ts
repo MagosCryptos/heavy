@@ -16,13 +16,13 @@ const readContract = vi.fn();
 const BALANCER_VAULT = '0xBA12222222228d8Ba445958a75a0704d566BF2C8';
 let vaultHolds = 10n ** 30n;
 const vaultReads: { address: string; args: unknown[] }[] = [];
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
 	readContract: async (
 		config: unknown,
 		call: { functionName: string; address: string; args: unknown[] }

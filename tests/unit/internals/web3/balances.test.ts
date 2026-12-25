@@ -12,16 +12,18 @@ const getBalance = vi.fn();
 const readContract = vi.fn();
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
 	getBalance: (...args: unknown[]) => getBalance(...args),
 	readContract: (...args: unknown[]) => readContract(...args),
-	readContracts: (...args: unknown[]) => readContracts(...args)
+	multicall: (...args: unknown[]) => readContracts(...args)
 }));
 
 const {
@@ -43,7 +45,7 @@ describe('single balances', () => {
 	// The wallet menu's ETH and a form's collateral on the ETH branch are one
 	// figure: read once for both, and never two answers on one page
 	it("reads the ETH branch's collateral as the account's ETH, once for both", async () => {
-		getBalance.mockResolvedValue({ value: 3n * WAD });
+		getBalance.mockResolvedValue(3n * WAD);
 
 		expect(await readEthBalance(VIEWED)).toBe(3n * WAD);
 		expect(await readCollateralBalance(0, VIEWED)).toBe(3n * WAD);
@@ -82,7 +84,7 @@ describe('single balances', () => {
 
 	// The ETH branch is opened through the raw-ETH zapper
 	it('reads native ETH as the ETH branch collateral', async () => {
-		getBalance.mockResolvedValue({ value: 3n * WAD });
+		getBalance.mockResolvedValue(3n * WAD);
 
 		expect(await readCollateralBalance(0, VIEWED)).toBe(3n * WAD);
 		expect(getBalance).toHaveBeenCalledWith(
@@ -119,7 +121,7 @@ describe('single balances', () => {
 
 describe('readTokenBalances', () => {
 	it("reads the account's tokens in one multicall, and a failed one is null", async () => {
-		getBalance.mockResolvedValue({ value: 2n * WAD });
+		getBalance.mockResolvedValue(2n * WAD);
 		readContracts.mockResolvedValue([
 			{ status: 'success', result: 3n * WAD },
 			{ status: 'failure', error: new Error('429') },

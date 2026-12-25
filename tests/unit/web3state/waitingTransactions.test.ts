@@ -16,19 +16,19 @@ import { settled } from '../../mocks/settled.js';
  * waitingTable.svelte.test.ts's
  */
 
+const HEAD = vi.hoisted(() => `0x${'0'.repeat(63)}1` as const);
 const ACCOUNT = '0x5555555555555555555555555555555555555555' as const;
 const HASH = ('0x' + 'ab'.repeat(32)) as `0x${string}`;
 
 const getTransactionCount = vi.fn();
 const getTransaction = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
-	getBlock: async () => ({
-		number: 1n,
-		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
-	getClient: () => undefined,
+	getBlock: async () => ({ number: 1n, hash: HEAD }),
 	getTransactionCount: (...args: unknown[]) => getTransactionCount(...args),
 	getTransaction: (...args: unknown[]) => getTransaction(...args)
 }));
@@ -40,12 +40,12 @@ const receiptOf = (hash: `0x${string}`, from: `0x${string}` = ACCOUNT) => ({
 	transactionHash: hash
 });
 
-/** Answer each reading with its count, recording what each was asked as of: a tag, or a block's number */
+/** Answer each reading with its count, recording what each was asked as of: a tag, or a block's hash */
 function counts(answers: { pending: number; mined: number }) {
-	const asked: (string | bigint | undefined)[] = [];
+	const asked: (string | undefined)[] = [];
 	getTransactionCount.mockImplementation(
-		async (_config, { blockTag, blockNumber }: { blockTag?: string; blockNumber?: bigint }) => {
-			asked.push(blockTag ?? blockNumber);
+		async (_client, { blockTag, blockHash }: { blockTag?: string; blockHash?: string }) => {
+			asked.push(blockTag ?? blockHash);
 			return blockTag === 'pending' ? answers.pending : answers.mined;
 		}
 	);
@@ -111,7 +111,7 @@ describe('the count of waiting transactions', () => {
 
 		await ask();
 
-		expect(asked).toEqual(['pending', 1n]);
+		expect(asked).toEqual(['pending', HEAD]);
 	});
 
 	it('throws when a count cannot be read', async () => {
@@ -157,7 +157,7 @@ describe('the count of waiting transactions', () => {
 			noteMinedTransaction(10, receiptOf(HASH));
 			expect(await countWith({ pending: 3, mined: 3 })).toBe(0);
 			const asked = [...getTransactionCount.mock.calls, ...getTransaction.mock.calls];
-			expect(asked.map(([, request]) => request.chainId)).toEqual([10, 10, 10]);
+			expect(asked.map(([client]) => client.chain.id)).toEqual([10, 10, 10]);
 		} finally {
 			configure({ chain });
 		}

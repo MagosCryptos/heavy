@@ -5,6 +5,7 @@ import type { GovernanceState, Initiative } from '#lib/types/index.js';
 import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/internals/web3/wallet/safeMessages.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+import { testClient } from '../../mocks/testClient.js';
 
 // The flow context what is mounted takes: its `start` is a test's to set, and
 // starts nothing otherwise
@@ -128,17 +129,27 @@ describe('ClaimBribesPanel scan', () => {
 		bribeToken = ['TKN', 18];
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
-			...(await importOriginal<typeof import('@wagmi/core')>()),
+			...(await importOriginal<typeof import('@wagmi/core')>())
+		}));
+		// The read config stands in: the app's own holds a client that batches
+		// through Multicall3, and the layer reads through the client its config
+		// holds, so with it every read here would go out merged. This one's
+		// batches nothing, so each read is the viem action replaced below
+		vi.doMock('#lib/internals/web3/config.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/config.js')>()),
+			wagmiConfig: { chains: [], getClient: () => testClient }
+		}));
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			// The initiative's own list holds every total the history names:
 			// the scan asks, in a batch of its own, before a claim names one,
 			// and the token what it is
-			readContracts: async (config: unknown, batch: { contracts: { functionName: string }[] }) => {
+			multicall: async (config: unknown, batch: { contracts: { functionName: string }[] }) => {
 				const asked = batch.contracts[0]?.functionName;
 				return succeeded(
 					asked === 'totalLQTYAllocatedByEpoch'

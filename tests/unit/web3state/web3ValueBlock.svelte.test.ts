@@ -1,5 +1,4 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import type { Config } from '@wagmi/core';
 import { erc20Abi } from 'viem';
 
 // A block's hash is its number again
@@ -12,13 +11,15 @@ const { sent, blockAt } = vi.hoisted(() => {
 		blockAt,
 		sent: {
 			getBlock: vi.fn(async () => blockAt(100n)),
-			getClient: vi.fn(),
 			readContract: vi.fn(async (..._call: unknown[]) => 5n)
 		}
 	};
 });
 
-vi.mock('@wagmi/core', () => sent);
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	...sent
+}));
 
 import {
 	chainMoved,
@@ -30,8 +31,8 @@ import {
 import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { emptyCache, holdRead, show } from '#lib/web3state/testing.svelte.js';
 import { settled } from '../../mocks/settled.js';
+import { testClientOf } from '../../mocks/testClient.js';
 
-const config = {} as Config;
 const TOKEN = '0x00000000000000000000000000000000000000aa' as const;
 const ALICE = '0x00000000000000000000000000000000000000a1' as const;
 const BOB = '0x00000000000000000000000000000000000000b0' as const;
@@ -73,7 +74,7 @@ describe('the block a Web3Value was read at', () => {
 		// Which block of that number: the one its call named
 		expect(value.blockHash).toBe(blockAt(100n).hash);
 		expect(sent.readContract.mock.calls[0]).toMatchObject([
-			config,
+			testClientOf(1),
 			{ blockHash: blockAt(100n).hash }
 		]);
 	});

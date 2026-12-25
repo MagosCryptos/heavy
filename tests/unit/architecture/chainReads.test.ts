@@ -4,7 +4,7 @@ import { sources, withoutComments } from './sources';
 
 /**
  * The app reads the chain through the web3state layer's `readContract`,
- * `readContracts`, `getBalance`, `getBytecode` and `simulateRead`
+ * `readContracts`, `getBalance`, `getCode` and `simulateRead`
  * (`#lib/web3state/index.js`), which answer a call by the call for a block,
  * so two readers that make the same call hold one answer, and make it at the
  * block the other reads are made at. A reader that took wagmi's own, or

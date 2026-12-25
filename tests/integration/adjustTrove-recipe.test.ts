@@ -3,6 +3,7 @@ import type { WriteContract } from '#lib/web3state/index.js';
 import type { AdjustTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
+import { testClient } from '../mocks/testClient.js';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
@@ -43,22 +44,19 @@ describe('AdjustTrove Flow Integration', () => {
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: mockWaitForTransactionReceipt
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: mockWaitForTransactionReceipt,
 			readContract: mockReadContract,
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-			}),
-			getClient: vi.fn()
+			})
 		}));
 
 		// Mock web3 module
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			...placeholderContracts()
 		}));
 	});
@@ -1064,15 +1062,13 @@ describe('AdjustTrove Flow Integration', () => {
 
 				vi.doMock('viem/actions', async (importOriginal) => ({
 					...(await importOriginal<typeof import('viem/actions')>()),
-					waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
-				}));
-				vi.doMock('@wagmi/core', () => ({
+					waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 					readContract: mockReadContract,
 					getBlockNumber: vi.fn().mockResolvedValue(0n)
 				}));
 
 				vi.doMock('#lib/internals/web3/index.js', () => ({
-					wagmiConfig: { chains: [], getClient: () => ({}) },
+					wagmiConfig: { chains: [], getClient: () => testClient },
 					...placeholderContracts()
 				}));
 

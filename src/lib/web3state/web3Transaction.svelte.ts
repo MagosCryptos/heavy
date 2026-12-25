@@ -11,14 +11,10 @@
 // summary to confirm first, and what a failure is said as, are whoever runs
 // them's.
 
-import {
-	wagmiGetTransactionReceipt,
-	type Hash,
-	type ReplacementReason,
-	type TransactionReceipt
-} from './sharedPackages.js';
+import { clientGetTransactionReceipt } from './clientActions.js';
+import type { Hash, ReplacementReason, TransactionReceipt } from './sharedPackages.js';
 import { chainMoved } from './calls.js';
-import { wagmiConfig } from './config.js';
+import { clientOf } from './config.js';
 import { invalidate, type Tag } from './invalidation.js';
 import {
 	awaitMined,
@@ -193,8 +189,8 @@ export class Web3Transaction {
 		// What an earlier run sent, if anything
 		let receipt: TransactionReceipt | null = null;
 		if (this.hash) {
-			const sent = { hash: this.hash, chainId: this.#chain };
-			receipt = await wagmiGetTransactionReceipt(wagmiConfig(), sent).catch(() => null);
+			const sent = { hash: this.hash };
+			receipt = await clientGetTransactionReceipt(clientOf(this.#chain), sent).catch(() => null);
 			if (stopped()) return 'stopped';
 			// Mined while nothing waited for it (its wait failed): the reads
 			// follow it now, unless a wait had them follow it already

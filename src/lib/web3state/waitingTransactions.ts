@@ -7,14 +7,10 @@
 // account's, which a bundler holds, or a multisig's, which its own service
 // does.
 
-import {
-	wagmiGetTransaction,
-	wagmiGetTransactionCount,
-	type Address,
-	type Hash
-} from './sharedPackages.js';
+import { clientGetTransaction, clientGetTransactionCount } from './clientActions.js';
+import type { Address, Hash } from './sharedPackages.js';
 import { minedCount } from './chain.js';
-import { signerSettings, wagmiConfig } from './config.js';
+import { clientOf, signerSettings } from './config.js';
 import { invalidate } from './invalidation.js';
 import { noncesOf } from './nonces.js';
 import { chainId, landedBy } from './position.js';
@@ -34,24 +30,23 @@ import { Web3Value } from './web3Value.svelte.js';
  * at, which holds them. Throws when either reading can't be had.
  */
 async function countWaiting(account: Address): Promise<number> {
-	const wagmi = wagmiConfig();
 	const chain = chainId();
+	const client = clientOf(chain);
 	const nonces = noncesOf(account);
 	const { unread } = nonces;
 	// The pending count first: where the head has to be asked for, a
 	// transaction mined between the two reads then counts in both, rather than
 	// looking like one still waiting
-	const pending = await wagmiGetTransactionCount(wagmi, {
+	const pending = await clientGetTransactionCount(client, {
 		address: account,
-		blockTag: 'pending',
-		chainId: chain
+		blockTag: 'pending'
 	});
 	const read = new Map<Hash, number>();
 	const [{ count: mined, block }] = await Promise.all([
 		minedCount({ address: account, chainId: chain }),
 		...unread.map(async (hash) => {
 			try {
-				read.set(hash, (await wagmiGetTransaction(wagmi, { hash, chainId: chain })).nonce);
+				read.set(hash, (await clientGetTransaction(client, { hash })).nonce);
 			} catch {
 				// Left for the next count
 			}

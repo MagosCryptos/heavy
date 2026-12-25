@@ -9,7 +9,7 @@ import { defineRecipe } from './defineRecipe.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { StakeLqtyRequest, UnstakeLqtyRequest, ClaimStakingRewardsRequest } from './types.js';
-import { getBytecode, isPlainAccount, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { getCode, isPlainAccount, type Web3FlowStepOptions } from '#lib/web3state/index.js';
 import type { Address, UserAllocation } from '#lib/types/index.js';
 import {
 	calculateUnstakingStrategy,
@@ -38,9 +38,9 @@ async function hasUserProxy(account: Address): Promise<boolean> {
 	// after the proxy was deployed is of that block or a later one, where a
 	// node asked for `latest` may still answer from the block before, and the
 	// stake after a first one would be built to deploy it again
-	const bytecode = await getBytecode({ address: proxyAddress });
+	const bytecode = await getCode({ address: proxyAddress });
 
-	// getBytecode returns undefined for an account with no code; a deployed
+	// getCode returns undefined for an account with no code; a deployed
 	// clone returns a non-empty hex string.
 	//
 	// A failed read is deliberately not caught. Guessing either way sends the

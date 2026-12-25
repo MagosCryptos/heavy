@@ -177,7 +177,10 @@ beforeEach(async () => {
 	// Nothing here reads the chain but the block clock, which asks for the
 	// head once a block time and beats for a new block
 	vi.doMock('@wagmi/core', async (importOriginal) => ({
-		...(await importOriginal<typeof import('@wagmi/core')>()),
+		...(await importOriginal<typeof import('@wagmi/core')>())
+	}));
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
 		getBlock: headMovingOn()
 	}));
 	vi.doMock(

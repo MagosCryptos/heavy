@@ -14,7 +14,7 @@ import {
 import { chainHeadSeen } from '#lib/web3state/blockClock.js';
 import {
 	getBalance,
-	getBytecode,
+	getCode,
 	minedCount,
 	readContract,
 	readContracts,
@@ -175,8 +175,8 @@ const transports = {
 	[sepolia.id]: custom(nodeOf(sepolia.id), { retryCount: 0 })
 };
 
-// The real wagmi config of each client the route model names, but for none
-const CONFIG: Record<Exclude<Client, 'none'>, Config> = {
+// The real wagmi config of each client the route model names
+const CONFIG: Record<Client, Config> = {
 	'batches through Multicall3': createConfig({ chains: [mainnet, sepolia], transports }),
 	'has Multicall3 and batches nothing': createConfig({
 		chains: [mainnet, sepolia],
@@ -230,7 +230,7 @@ function make(config: Config, kind: Kind, block: { chainId?: number }): Promise<
 		case 'a count of an account’s mined transactions':
 			return minedCount({ address: ALICE, chainId: block.chainId ?? 1 });
 		case 'the code at an address':
-			return getBytecode({ address: TOKEN, ...block } as never);
+			return getCode({ address: TOKEN, ...block } as never);
 		// As the app's simulations do: wagmi's needs a connected wallet otherwise
 		case 'a simulation':
 			return simulateRead({
@@ -292,7 +292,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 		vi.useRealTimers();
 	});
 
-	const cells = (Object.keys(CONFIG) as Exclude<Client, 'none'>[]).flatMap((client) =>
+	const cells = (Object.keys(CONFIG) as Client[]).flatMap((client) =>
 		KINDS.flatMap((kind) =>
 			NAMED.flatMap((named) => {
 				const sent = expected(client, kind, named);
@@ -302,7 +302,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 	);
 
 	it('has a cell for every client wagmi can hold, kind of read and block named', () => {
-		expect(CLIENTS.length - 1).toBe(Object.keys(CONFIG).length);
+		expect(CLIENTS.length).toBe(Object.keys(CONFIG).length);
 		expect(cells.length).toBe(81);
 	});
 
@@ -384,7 +384,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 				return kind !== 'a count of an account’s mined transactions';
 			return true;
 		};
-		const chainCells = (Object.keys(CONFIG) as Exclude<Client, 'none'>[]).flatMap((client) =>
+		const chainCells = (Object.keys(CONFIG) as Client[]).flatMap((client) =>
 			KINDS.flatMap((kind) =>
 				(Object.keys(HOW) as How[]).flatMap((how) =>
 					applies(how, kind) ? [{ client, kind, how }] : []
@@ -414,7 +414,7 @@ describe('the table of how a read of the chain goes out, on the wire', () => {
 			}
 		);
 
-		it.each(Object.keys(CONFIG) as Exclude<Client, 'none'>[])(
+		it.each(Object.keys(CONFIG) as Client[])(
 			'a client that %s: a batch of two chains asks each chain for its own calls, at its own head',
 			async (client) => {
 				configure({ wagmi: CONFIG[client] });

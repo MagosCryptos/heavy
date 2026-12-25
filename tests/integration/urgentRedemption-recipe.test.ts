@@ -3,6 +3,7 @@ import type { WriteContract } from '#lib/web3state/index.js';
 import type { UrgentRedemptionRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
+import { testClient } from '../mocks/testClient.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -30,22 +31,19 @@ describe('Urgent Redemption Flow Integration', () => {
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			readContract: mockReadContract,
-			readContracts: mockReadContracts,
+			multicall: mockReadContracts,
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-			}),
-			getClient: vi.fn()
+			})
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			...placeholderContracts()
 		}));
 	});

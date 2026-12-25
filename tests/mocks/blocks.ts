@@ -8,6 +8,11 @@ export function blockAt(number: bigint, branch = 0): { number: bigint; hash: Hex
 	return { number, hash: `0x${branch.toString(16)}${number.toString(16).padStart(63, '0')}` };
 }
 
+/** The number of a block `blockAt` made, read back from its hash: for a mocked node asked for a block by hash, as the layer names one */
+export function numberOf(hash: Hex): bigint {
+	return BigInt(`0x${hash.slice(3)}`);
+}
+
 /** That block as the head of the chain the tests read, as the layer is told of one (`chainHeadSeen`) */
 export function headAt(number: bigint, branch = 0): { chainId: number; number: bigint; hash: Hex } {
 	return { chainId: 1, ...blockAt(number, branch) };
@@ -15,7 +20,7 @@ export function headAt(number: bigint, branch = 0): { chainId: number; number: b
 
 /**
  * The head of a chain that moves on a block each block time, by the clock: a
- * mock of wagmi's `getBlock` for a test that drives a value read once a
+ * mock of viem's `getBlock` for a test that drives a value read once a
  * block, which the layer reads again only for a new block
  */
 export async function headByTheClock(): Promise<{ number: bigint; hash: Hex }> {
@@ -24,7 +29,7 @@ export async function headByTheClock(): Promise<{ number: bigint; hash: Hex }> {
 
 /**
  * The head of a chain that has moved on a block each time it is asked for: a
- * stand-in for wagmi's `getBlock`, which the layer asks for the head with, in
+ * stand-in for viem's `getBlock`, which the layer asks for the head with, in
  * a page test whose readers are replaced, so that nothing asks the chain but
  * the block clock, once a block time, which beats only for a new block
  */

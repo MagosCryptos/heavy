@@ -44,13 +44,15 @@ describe('readUserProxyAddress', () => {
 			throw new Error(`unexpected ${functionName}`);
 		});
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
-			...(await importOriginal<typeof import('@wagmi/core')>()),
+			...(await importOriginal<typeof import('@wagmi/core')>())
+		}));
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			readContract: mockReadContract
 		}));
 	});

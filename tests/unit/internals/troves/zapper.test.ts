@@ -40,17 +40,19 @@ describe('zapper receiver checks', () => {
 		mockReadContract = vi.fn();
 
 		vi.doMock('@wagmi/core', () => ({
+			writeContract: vi.fn()
+		}));
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
 			readContract: mockReadContract,
-			readContracts: async (config: unknown, { contracts }: { contracts: Call[] }) =>
+			multicall: async (config: unknown, { contracts }: { contracts: Call[] }) =>
 				succeeded(await Promise.all(contracts.map((call) => mockReadContract(config, call)))),
-			writeContract: vi.fn(),
 			simulateContract: vi.fn(),
 			getBlockNumber: vi.fn(),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-			}),
-			getClient: vi.fn()
+			})
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({

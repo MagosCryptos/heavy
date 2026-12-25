@@ -4,13 +4,15 @@ import {
 	ConnectorAccountNotFoundError,
 	ConnectorChainMismatchError,
 	ConnectorNotConnectedError,
-	getBlockNumber,
-	getTransactionReceipt,
-	simulateContract,
 	writeContract as signAndSend
 } from '@wagmi/core';
 import { BaseError, ContractFunctionRevertedError, parseAbi } from 'viem';
-import { waitForTransactionReceipt } from 'viem/actions';
+import {
+	getBlockNumber,
+	getTransactionReceipt,
+	simulateContract,
+	waitForTransactionReceipt
+} from 'viem/actions';
 import {
 	configure,
 	Web3TermsMovedError,
@@ -27,6 +29,7 @@ import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { valueOfWaiting } from '#lib/web3state/waitingTransactions.js';
 import { settled } from '../../mocks/settled.js';
 import { blockAt } from '../../mocks/blocks.js';
+import { testClient } from '../../mocks/testClient.js';
 
 // One flow with nothing of the app behind it: a signer the test holds, a
 // chain, a describer, and the block clock's beat by hand. What the layer is
@@ -42,21 +45,20 @@ const chain = vi.hoisted(() => ({
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
-	waitForTransactionReceipt: vi.fn()
-}));
-vi.mock('@wagmi/core', async (importOriginal) => ({
-	// The errors a flow refuses a wallet with are wagmi's own, so the real ones
-	...(await importOriginal<typeof import('@wagmi/core')>()),
-	getClient: () => undefined,
+	waitForTransactionReceipt: vi.fn(),
 	getBlock: async () => blockAt(1n),
 	getTransactionReceipt: vi.fn(),
 	getBlockNumber: vi.fn().mockResolvedValue(1n),
 	simulateContract: vi.fn(),
-	writeContract: vi.fn(),
-	getBytecode: vi.fn(),
+	getCode: vi.fn(),
 	getTransaction: vi.fn().mockRejectedValue(new Error('not found')),
 	getTransactionCount: (_config: unknown, { blockTag }: { blockTag: string }) =>
 		blockTag === 'pending' ? chain.pending() : chain.latest()
+}));
+vi.mock('@wagmi/core', async (importOriginal) => ({
+	// The errors a flow refuses a wallet with are wagmi's own, so the real ones
+	...(await importOriginal<typeof import('@wagmi/core')>()),
+	writeContract: vi.fn()
 }));
 vi.mock('#lib/web3state/blockClock.js', () => ({
 	everyBlock: (tick: () => void) => {
@@ -136,7 +138,7 @@ function tell(more: Partial<Web3FlowSettings> = {}, who: Web3SignerSettings = SI
 		// another account names the connector of
 		wagmi: {
 			chains: [],
-			getClient: () => ({}),
+			getClient: () => testClient,
 			state: { current: 'wallet', connections: new Map([['wallet', { connector: CONNECTOR }]]) }
 		} as never,
 		signer: who,

@@ -5,6 +5,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import { BaseError, ContractFunctionRevertedError, HttpRequestError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import { blockAt } from '../../mocks/blocks.js';
+import { testClient } from '../../mocks/testClient.js';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
@@ -30,10 +31,7 @@ const waitForSafe = vi.fn(mocks.waitForSafe);
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
-	waitForTransactionReceipt: () => mocks.waitForReceipt()
-}));
-vi.mock('@wagmi/core', () => ({
-	getClient: () => undefined,
+	waitForTransactionReceipt: () => mocks.waitForReceipt(),
 	getBlock: async () => blockAt(1n),
 	// What the account has sent, and what of it is mined
 	getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) => {
@@ -42,11 +40,13 @@ vi.mock('@wagmi/core', () => ({
 	},
 	getTransactionReceipt: vi.fn(),
 	simulateContract: (...args: unknown[]) => mocks.simulate(...args),
-	writeContract: vi.fn(),
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
+vi.mock('@wagmi/core', () => ({
+	writeContract: vi.fn()
+}));
 vi.mock('#lib/internals/web3/index.js', () => ({
-	wagmiConfig: { chains: [], getClient: () => ({}) },
+	wagmiConfig: { chains: [], getClient: () => testClient },
 	waitForSafeTransaction: (...args: Parameters<typeof mocks.waitForSafe>) => waitForSafe(...args),
 	isSafeAccount: async () => mocks.safe,
 	readSentTransaction: async () => null,

@@ -17,7 +17,7 @@ import { askHeadAnew, chainId, minedFloor, type Block } from './position.js';
 import { inThisTurn, thisTurn } from './turn.js';
 import { Web3ReadError } from './web3ReadError.js';
 
-/** How one call of a batch ended, as wagmi's `readContracts` reports it */
+/** How one call of a batch ended, as viem's `multicall` reports it where failures are allowed */
 export type CallOutcome<T> = { status: 'success'; result: T } | { status: 'failure'; error: Error };
 
 // An answer, or the request for one in progress: when it was asked for, in

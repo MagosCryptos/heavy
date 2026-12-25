@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { BranchId } from '#lib/types/index.js';
+import { testClient } from '../../../mocks/testClient.js';
 
 const OWNER = '0x1111111111111111111111111111111111111111' as const;
 const STRANGER = '0x2222222222222222222222222222222222222222' as const;
@@ -47,24 +48,23 @@ describe('trove ownership', () => {
 
 		mockReadContract = vi.fn();
 
+		vi.doMock('@wagmi/core', () => ({
+			writeContract: vi.fn()
+		}));
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: vi.fn()
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: vi.fn(),
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
-			readContract: mockReadContract,
-			writeContract: vi.fn()
+			readContract: mockReadContract
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 				address: `0x${contractName}${branchId}` as `0x${string}`,
 				abi: []

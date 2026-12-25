@@ -30,8 +30,6 @@ const HEAD = {
 } as const;
 
 const wagmi = vi.hoisted(() => ({
-	getBlockNumber: async () => 1n,
-	getClient: () => undefined,
 	getBlock: vi.fn(),
 	readContracts: vi.fn(),
 	signTypedData: vi.fn(),
@@ -39,7 +37,14 @@ const wagmi = vi.hoisted(() => ({
 	// the permit's deadline is counted from it
 	blockTime: vi.fn()
 }));
-vi.mock('@wagmi/core', () => wagmi);
+// The signature is the wallet's, asked through wagmi; the token's name and the
+// owner's nonce are read by the layer, through viem's actions
+vi.mock('@wagmi/core', () => ({ signTypedData: wagmi.signTypedData }));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	getBlock: wagmi.getBlock,
+	multicall: wagmi.readContracts
+}));
 vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: { id: 'read' },
 	CHAIN_CONFIG: { id: 1 },

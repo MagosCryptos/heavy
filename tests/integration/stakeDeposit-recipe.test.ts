@@ -13,6 +13,7 @@ import {
 	placeholderContracts,
 	realAbi
 } from '../mocks/realAbis.js';
+import { testClient } from '../mocks/testClient.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const GOVERNANCE = '0x807def5e7d057df05c796f4bc75c3fe82bd6eee1' as Address;
@@ -43,7 +44,7 @@ let mockSignPermit: ReturnType<typeof vi.fn>;
 let mockWrite: ReturnType<typeof vi.fn>;
 let writeContract: WriteContract;
 let mockReadContract: ReturnType<typeof vi.fn>;
-let mockGetBytecode: ReturnType<typeof vi.fn>;
+let mockGetCode: ReturnType<typeof vi.fn>;
 
 async function buildSteps(amount = 100n * 10n ** 18n) {
 	const { getStakeLqtySteps } = await import('#lib/internals/recipes/stake.js');
@@ -72,26 +73,23 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 				if (params.functionName === 'allowance') return 2n ** 255n;
 				throw new Error(`unexpected read: ${params.functionName}`);
 			});
-		mockGetBytecode = vi.fn();
+		mockGetCode = vi.fn();
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			readContract: mockReadContract,
-			readContracts: vi.fn(),
-			getBytecode: mockGetBytecode
+			multicall: vi.fn(),
+			getCode: mockGetCode
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			...placeholderContracts(),
 			getProtocolContract: vi.fn((name: string) => ({
 				address: name === 'Governance' ? GOVERNANCE : contractAddress(name),
@@ -130,7 +128,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		// probe that calls a method on it reverts and reads as "not deployed" —
 		// the deploy step it then adds reverts with UserProxyAlreadyDeployed and
 		// blocks every subsequent step, including the stake itself.
-		mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+		mockGetCode.mockResolvedValue(CLONE_BYTECODE);
 
 		const steps = await buildSteps();
 
@@ -139,7 +137,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 	it('deploys a proxy for an account that has never staked', async () => {
 		// wagmi returns undefined (not '0x') for an address with no code
-		mockGetBytecode.mockResolvedValue(undefined);
+		mockGetCode.mockResolvedValue(undefined);
 
 		const steps = await buildSteps();
 
@@ -147,7 +145,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 	});
 
 	it('treats empty bytecode as an undeployed proxy', async () => {
-		mockGetBytecode.mockResolvedValue('0x');
+		mockGetCode.mockResolvedValue('0x');
 
 		const steps = await buildSteps();
 
@@ -155,15 +153,19 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 	});
 
 	it('checks bytecode rather than calling a method on the proxy, at the block the reads are made at', async () => {
-		mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+		mockGetCode.mockResolvedValue(CLONE_BYTECODE);
 
 		await buildSteps();
 
 		// The head this test's chain reports is block 1: asked for `latest`, a
 		// node may answer from before the transaction that deployed the proxy
-		expect(mockGetBytecode).toHaveBeenCalledWith(
+		expect(mockGetCode).toHaveBeenCalledWith(
 			expect.anything(),
-			expect.objectContaining({ address: PROXY, chainId: 1, blockNumber: 1n })
+			expect.objectContaining({
+				address: PROXY,
+				blockHash: '0x0000000000000000000000000000000000000000000000000000000000000001',
+				requireCanonical: true
+			})
 		);
 		// Nothing may be called *on* the proxy: a clone answers none of it
 		for (const call of mockReadContract.mock.calls) {
@@ -174,7 +176,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 	it('refuses to build the flow when the bytecode read fails', async () => {
 		// Guessing either way costs the user a reverting transaction, so the
 		// failure must surface instead of picking a branch.
-		mockGetBytecode.mockRejectedValue(new Error('RPC unavailable'));
+		mockGetCode.mockRejectedValue(new Error('RPC unavailable'));
 
 		await expect(buildSteps()).rejects.toThrow('RPC unavailable');
 		expect(mockWrite).not.toHaveBeenCalled();
@@ -185,7 +187,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		// address would collect the approval. The flow computes the address and
 		// won't build on a different one.
 		reportedProxy = ROGUE;
-		mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+		mockGetCode.mockResolvedValue(CLONE_BYTECODE);
 
 		await expect(buildSteps()).rejects.toThrow(USER_PROXY_MISMATCH_MESSAGE);
 		expect(mockReadContract.mock.calls.map((c) => c[1].functionName)).not.toContain('allowance');
@@ -198,7 +200,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 	});
 
 	it('approves LQTY to the computed proxy for a contract account', async () => {
-		mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+		mockGetCode.mockResolvedValue(CLONE_BYTECODE);
 		mockReadContract.mockImplementation(
 			async (_config: unknown, params: { functionName: string }) => {
 				if (params.functionName === 'deriveUserProxyAddress') return reportedProxy;
@@ -229,7 +231,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 		it('signs and stakes in one step for a plain account, with no approval or proxy deploy', async () => {
 			plainAccount = true;
-			mockGetBytecode.mockResolvedValue(undefined);
+			mockGetCode.mockResolvedValue(undefined);
 			noAllowance();
 
 			const steps = await buildSteps(250n * 10n ** 18n);
@@ -257,7 +259,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 		it('sends nothing when the wallet refuses to sign', async () => {
 			plainAccount = true;
-			mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+			mockGetCode.mockResolvedValue(CLONE_BYTECODE);
 			noAllowance();
 			mockSignPermit.mockRejectedValue(new Error('Rejected'));
 
@@ -268,7 +270,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 		it('deploys, approves and stakes for a Safe or other contract account', async () => {
 			plainAccount = false;
-			mockGetBytecode.mockResolvedValue(undefined);
+			mockGetCode.mockResolvedValue(undefined);
 			noAllowance();
 
 			const steps = await buildSteps();
@@ -279,7 +281,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		// the writeContract mock: a wrong name or argument fails here
 		it('sends the deploy, the approval and the stake as three calls for a contract account', async () => {
 			plainAccount = false;
-			mockGetBytecode.mockResolvedValue(undefined);
+			mockGetCode.mockResolvedValue(undefined);
 			noAllowance();
 
 			const steps = await buildSteps(250n * 10n ** 18n);
@@ -297,7 +299,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		it("approves in a transaction once the wallet couldn't sign a permit", async () => {
 			plainAccount = true;
 			signsPermits = false;
-			mockGetBytecode.mockResolvedValue(CLONE_BYTECODE);
+			mockGetCode.mockResolvedValue(CLONE_BYTECODE);
 			noAllowance();
 
 			const steps = await buildSteps();
@@ -306,7 +308,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 
 		it('asks for no permit when the allowance already covers the stake', async () => {
 			plainAccount = true;
-			mockGetBytecode.mockResolvedValue(undefined);
+			mockGetCode.mockResolvedValue(undefined);
 
 			const steps = await buildSteps();
 			expect(steps.map((s) => s.id)).toEqual(['deployProxy', 'stake']);

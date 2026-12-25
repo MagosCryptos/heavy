@@ -2,7 +2,10 @@ import { describe, it, expect, vi } from 'vitest';
 
 // The utils module imports wagmi/web3 for fetchRedeemableTroves (tested in
 // the integration suite); stub them so the pure math imports cleanly
-vi.mock('@wagmi/core', () => ({ readContract: vi.fn() }));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	readContract: vi.fn()
+}));
 vi.mock('#lib/internals/web3/index.js', () => ({ wagmiConfig: {}, getProtocolContract: vi.fn() }));
 
 import {

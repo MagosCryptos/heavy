@@ -14,14 +14,16 @@ const WAD = 10n ** 18n;
 
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
-	readContracts: async (...args: unknown[]) => succeeded(await readContracts(...args))
+	multicall: async (...args: unknown[]) => succeeded(await readContracts(...args))
 }));
 
 const findOwnerTroves = vi.fn();

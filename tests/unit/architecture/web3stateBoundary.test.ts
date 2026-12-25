@@ -25,6 +25,12 @@ const PACKAGES = ['svelte', 'viem', '@wagmi/core'];
 const SHARED = `${LAYER}/sharedPackages.ts`;
 
 /**
+ * The one file of the layer that takes viem's actions, and asks each of the
+ * chain's client as viem's own actions ask one another (`getAction`)
+ */
+const CLIENT_ACTIONS = `${LAYER}/clientActions.ts`;
+
+/**
  * What `source` hands on from packages, name by name: each as the package
  * has it, as it is handed on, and whether only its type
  */
@@ -169,6 +175,24 @@ describe('the web3state layer and the app', () => {
 		expect(twice(handed.map(({ as }) => as))).toEqual([]);
 		expect(twice(handed.map(({ from, name }) => `${from}: ${name}`))).toEqual([]);
 		expect(outsideTheLayer(readFileSync(SHARED, 'utf8'))).toEqual([]);
+	});
+
+	// Called directly, an action of viem's goes past a client's own of that
+	// name (`client.extend`), which viem's own actions never do
+	it('asks viem’s actions of the client in one file: no other file of the layer takes one', () => {
+		const actions = handedOn(readFileSync(SHARED, 'utf8'))
+			.filter(({ from }) => from === 'viem/actions')
+			.map(({ as }) => as);
+		expect(actions.length).toBeGreaterThan(0);
+		const takers = sources(LAYER)
+			.filter((file) => file !== SHARED)
+			.filter((file) =>
+				takenFromShared(readFileSync(file, 'utf8')).some((name) => actions.includes(name))
+			);
+		expect(takers).toEqual([CLIENT_ACTIONS]);
+		expect(takenFromShared(readFileSync(CLIENT_ACTIONS, 'utf8'))).toEqual(
+			expect.arrayContaining([...actions, 'getAction'])
+		);
 	});
 
 	// One nothing uses any longer is no longer what the layer takes

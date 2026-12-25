@@ -15,26 +15,24 @@ const mockWaitForTransactionReceipt = vi.fn();
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
-	waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args)
-}));
-vi.mock('@wagmi/core', () => ({
+	waitForTransactionReceipt: (...args: unknown[]) => mockWaitForTransactionReceipt(...args),
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	getBlockNumber: vi.fn().mockResolvedValue(0n),
 	getBlock: vi.fn().mockResolvedValue({
 		number: 0n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
-	getClient: vi.fn()
+	})
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: { chains: [], getClient: () => ({}) },
+	wagmiConfig: { chains: [], getClient: () => testClient },
 	...placeholderContracts()
 }));
 
 // Import after mocks
 import { approvalSteps } from '#lib/internals/recipes/approvals.js';
+import { testClient } from '../../../mocks/testClient.js';
 
 const ACCOUNT = contractAddress('Account');
 // What the calls name, valid addresses since the write is encoded

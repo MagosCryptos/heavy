@@ -3,23 +3,24 @@ import { readFileSync } from 'fs';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DataTag } from '#lib/types/index.js';
 import { sources } from '../../architecture/sources.js';
+import { testClient } from '../../../mocks/testClient.js';
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
-	waitForTransactionReceipt: vi.fn()
-}));
-vi.mock('@wagmi/core', () => ({
+	waitForTransactionReceipt: vi.fn(),
 	readContract: vi.fn(),
-	writeContract: vi.fn(),
 	simulateContract: vi.fn(),
 	getBlockNumber: vi.fn()
+}));
+vi.mock('@wagmi/core', () => ({
+	writeContract: vi.fn()
 }));
 
 vi.mock('#lib/internals/web3/index.js', async () => {
 	const { placeholderContracts } = await import('../../../mocks/realAbis.js');
 	return {
 		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-		wagmiConfig: { chains: [], getClient: () => ({}) },
+		wagmiConfig: { chains: [], getClient: () => testClient },
 		getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
 		...placeholderContracts()
 	};

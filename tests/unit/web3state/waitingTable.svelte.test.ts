@@ -6,7 +6,7 @@ import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { noteMinedTransaction } from '#lib/web3state/nonces.js';
 import { headPushed, minedFloor } from '#lib/web3state/position.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
-import { blockAt } from '../../mocks/blocks.js';
+import { blockAt, numberOf } from '../../mocks/blocks.js';
 import { tellSending } from '../../mocks/sending.js';
 import {
 	answers,
@@ -60,13 +60,17 @@ const chain = vi.hoisted(() => ({
 	nonces: new Map<string, number>()
 }));
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
-	getClient: () => undefined,
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => chain.head,
 	getTransactionCount: async (
 		_config: unknown,
-		asked: { address: string; blockTag?: 'pending'; blockNumber?: bigint }
-	) => chain.ask(asked.address, asked.blockTag ?? asked.blockNumber),
+		asked: { address: string; blockTag?: 'pending'; blockHash?: `0x${string}` }
+	) =>
+		// A count at a block names its hash, in which a block of the test's says its number
+		chain.ask(asked.address, asked.blockTag ?? (asked.blockHash && numberOf(asked.blockHash))),
 	getTransaction: async (_config: unknown, { hash }: { hash: string }) => ({
 		nonce: chain.nonces.get(hash)!
 	})

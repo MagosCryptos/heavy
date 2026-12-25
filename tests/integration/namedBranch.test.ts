@@ -85,15 +85,15 @@ const writeContract = standInWriteContract(async (call: Call) => {
 	return `0x${'ab'.repeat(32)}`;
 });
 
-vi.mock('@wagmi/core', async () => {
+vi.mock('viem/actions', async (importOriginal) => {
 	const { succeeded } = await import('../mocks/wagmiAnswers.js');
 	return {
-		readContract: async (_config: unknown, call: Call) => answer(call),
-		readContracts: async (_config: unknown, { contracts }: { contracts: Call[] }) =>
+		...(await importOriginal<typeof import('viem/actions')>()),
+		readContract: async (_client: unknown, call: Call) => answer(call),
+		multicall: async (_client: unknown, { contracts }: { contracts: Call[] }) =>
 			succeeded(contracts.map(answer)),
 		getBlockNumber: vi.fn().mockResolvedValue(0n),
-		getBlock: vi.fn().mockResolvedValue({ number: 0n, hash: `0x${'01'.repeat(32)}` }),
-		getClient: vi.fn()
+		getBlock: vi.fn().mockResolvedValue({ number: 0n, hash: `0x${'01'.repeat(32)}` })
 	};
 });
 

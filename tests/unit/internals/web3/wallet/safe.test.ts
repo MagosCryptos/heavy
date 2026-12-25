@@ -19,14 +19,21 @@ vi.mock('#lib/internals/web3/config.js', () => ({
 // The head the web3state layer reads at, which the read of the Safe names
 const HEAD = { number: 1n, hash: `0x${'0'.repeat(63)}1` } as const;
 const chainMock = vi.hoisted(() => ({
-	getBytecode: vi.fn(),
+	getCode: vi.fn(),
 	// Multicall3's aggregate3, read as a call of the layer's
 	readContract: vi.fn(),
 	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
-	getClient: () => undefined,
 	getTransaction: vi.fn()
 }));
-vi.mock('@wagmi/core', () => chainMock);
+// What the Safe module asks wagmi itself, beside the layer: a transaction by its hash
+vi.mock('@wagmi/core', () => ({ getTransaction: chainMock.getTransaction }));
+// What the layer reads through, on the client of the config the setup told it
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	getCode: chainMock.getCode,
+	readContract: chainMock.readContract,
+	getBlock: chainMock.getBlock
+}));
 
 const SAFE_ADDRESS = '0x1234567890123456789012345678901234567890' as const;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
@@ -96,7 +103,7 @@ describe('Safe support', () => {
 
 	describe('isSafeAccount', () => {
 		beforeEach(() => {
-			chainMock.getBytecode.mockReset();
+			chainMock.getCode.mockReset();
 			chainMock.readContract.mockReset();
 		});
 
@@ -106,9 +113,9 @@ describe('Safe support', () => {
 		}
 
 		it('takes an account with no code for an ordinary wallet, without calling it', async () => {
-			chainMock.getBytecode.mockResolvedValue(undefined);
+			chainMock.getCode.mockResolvedValue(undefined);
 			expect(await isSafeAccount()).toBe(false);
-			expect(chainMock.getBytecode).toHaveBeenCalledWith(
+			expect(chainMock.getCode).toHaveBeenCalledWith(
 				expect.anything(),
 				expect.objectContaining({ address: SAFE_ADDRESS })
 			);
@@ -117,13 +124,13 @@ describe('Safe support', () => {
 
 		// It signs its own transactions; its delegate's code may even be a Safe's
 		it('takes an EIP-7702 delegated EOA for an ordinary wallet', async () => {
-			chainMock.getBytecode.mockResolvedValue(DELEGATED_EOA_CODE);
+			chainMock.getCode.mockResolvedValue(DELEGATED_EOA_CODE);
 			expect(await isSafeAccount()).toBe(false);
 			expect(chainMock.readContract).not.toHaveBeenCalled();
 		});
 
 		it("asks the account's code for its threshold, owners and version through Multicall3", async () => {
-			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.getCode.mockResolvedValue(SAFE_PROXY_CODE);
 			chainMock.readContract.mockResolvedValue(
 				aggregate3(threshold(2n), owners([OWNER_A, OWNER_B]))
 			);
@@ -156,7 +163,7 @@ describe('Safe support', () => {
 		it.each(['0.0.2', '0.1.0', '1.0.0'])(
 			'refuses a Safe of version %s, which never says that it executed',
 			async (old) => {
-				chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+				chainMock.getCode.mockResolvedValue(SAFE_PROXY_CODE);
 				chainMock.readContract.mockResolvedValue(
 					aggregate3(threshold(1n), owners([OWNER_A]), version(old))
 				);
@@ -172,7 +179,7 @@ describe('Safe support', () => {
 			['none', reverting(version('1.0.0'))],
 			['nothing readable', empty]
 		])('takes a Safe whose version is %s', async (_which, said) => {
-			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.getCode.mockResolvedValue(SAFE_PROXY_CODE);
 			chainMock.readContract.mockResolvedValue(aggregate3(threshold(1n), owners([OWNER_A]), said));
 			expect(await isSafeAccount()).toBe(true);
 		});
@@ -185,7 +192,7 @@ describe('Safe support', () => {
 			['the threshold is zero', aggregate3(threshold(0n), owners([OWNER_A]))],
 			['the threshold exceeds the owners', aggregate3(threshold(2n), owners([OWNER_A]))]
 		])('takes a contract for an ordinary wallet when %s', async (_case, answer) => {
-			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.getCode.mockResolvedValue(SAFE_PROXY_CODE);
 			chainMock.readContract.mockResolvedValue(answer);
 			expect(await isSafeAccount()).toBe(false);
 		});
@@ -193,27 +200,27 @@ describe('Safe support', () => {
 		// viem reports an internal RPC error as a revert, so a revert of the
 		// call itself must not read as "not a Safe"
 		it('throws when the Multicall3 call fails, instead of guessing', async () => {
-			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.getCode.mockResolvedValue(SAFE_PROXY_CODE);
 			chainMock.readContract.mockRejectedValue(new Error('internal error'));
 			await expect(isSafeAccount()).rejects.toThrow(SAFE_CHECK_FAILED_MESSAGE);
 		});
 
 		it("throws when the account's code can't be read", async () => {
-			chainMock.getBytecode.mockRejectedValue(new Error('fetch failed'));
+			chainMock.getCode.mockRejectedValue(new Error('fetch failed'));
 			await expect(isSafeAccount()).rejects.toThrow(SAFE_CHECK_FAILED_MESSAGE);
 		});
 
 		// Nothing could follow its proposals to the transactions that execute them
 		it('refuses a Safe when no Safe Transaction Service is set up', async () => {
 			state.url = '';
-			chainMock.getBytecode.mockResolvedValue(SAFE_PROXY_CODE);
+			chainMock.getCode.mockResolvedValue(SAFE_PROXY_CODE);
 			chainMock.readContract.mockResolvedValue(aggregate3(threshold(1n), owners([OWNER_A])));
 			await expect(isSafeAccount()).rejects.toThrow(SAFE_UNSUPPORTED_MESSAGE);
 		});
 
 		it('still takes an ordinary wallet for one with no Safe Transaction Service', async () => {
 			state.url = '';
-			chainMock.getBytecode.mockResolvedValue(undefined);
+			chainMock.getCode.mockResolvedValue(undefined);
 			expect(await isSafeAccount()).toBe(false);
 		});
 	});

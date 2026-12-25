@@ -5,6 +5,7 @@ import { settled } from '../mocks/settled.js';
 import { headAt } from '../mocks/blocks.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
+import { testClient } from '../mocks/testClient.js';
 
 /**
  * A flow started while the account has transactions waiting to be mined is
@@ -93,21 +94,18 @@ describe('flowContext with transactions waiting to be mined', () => {
 			...(await importOriginal<typeof import('viem/actions')>()),
 			waitForTransactionReceipt: vi
 				.fn()
-				.mockResolvedValue({ status: 'success', from: ACCOUNT, transactionHash: TX_HASH })
-		}));
-		vi.doMock('@wagmi/core', () => ({
+				.mockResolvedValue({ status: 'success', from: ACCOUNT, transactionHash: TX_HASH }),
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			getTransactionReceipt: vi.fn(),
 			getTransactionCount,
 			getTransaction: async () => ({ nonce: SENT })
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			isSafeAccount: async () => false,
 			readSentTransaction: async () => null
 		}));

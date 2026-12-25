@@ -7,7 +7,7 @@
 // (`configure`), and they are read as they are used, so the order of imports
 // doesn't matter.
 
-import type { Abi, Address, Config } from './sharedPackages.js';
+import type { Abi, Address, Client, Config } from './sharedPackages.js';
 import type { Web3ChainSettings } from './position.js';
 import type { Web3FlowSettings } from './web3Flow.svelte.js';
 
@@ -113,6 +113,17 @@ export function blockTimeOf(chainId: number): number {
 		config.wagmi?.chains.find((chain) => chain.id === chainId)?.blockTime ??
 		ETHEREUM_BLOCK_TIME_MS
 	);
+}
+
+/**
+ * The client `chainId` is reached through: the one the wagmi config the layer
+ * was told holds for it, which every read of the chain, every simulation and
+ * every wait for a receipt goes out through. A chain the config was not given
+ * has none, and wagmi's config says so with its own error
+ * (`ChainNotConfiguredError`).
+ */
+export function clientOf(chainId: number): Client {
+	return wagmiConfig().getClient({ chainId } as never);
 }
 
 /** The wagmi config the layer was told, once it has been */

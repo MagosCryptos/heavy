@@ -25,7 +25,7 @@ export async function readLqtyBalance(account: Address): Promise<bigint> {
 
 /** An account's ETH */
 export async function readEthBalance(account: Address): Promise<bigint> {
-	return (await getBalance({ address: account })).value;
+	return getBalance({ address: account });
 }
 
 /**
@@ -70,7 +70,7 @@ export async function readTokenBalances(account: Address): Promise<
 	const read = (result: (typeof tokens)[number]) =>
 		result.status === 'success' ? result.result : null;
 	return [
-		{ symbol: 'ETH', name: 'Ethereum', balance: native.value },
+		{ symbol: 'ETH', name: 'Ethereum', balance: native },
 		{ symbol: 'wstETH', name: 'Lido Staked ETH', balance: read(tokens[0]) },
 		{ symbol: 'rETH', name: 'Rocket Pool ETH', balance: read(tokens[1]) },
 		{ symbol: 'BOLD', name: 'BOLD Stablecoin', balance: read(tokens[2]) },

@@ -4,16 +4,15 @@
 // next one is sent. A Web3Transaction (web3Transaction.svelte.ts) is these in
 // order.
 
-import {
-	viemWaitForTransactionReceipt,
-	wagmiGetBlockNumber,
-	type Address,
-	type Hash,
-	type Hex,
-	type ReplacementReason,
-	type TransactionReceipt
+import { clientGetBlockNumber, clientWaitForTransactionReceipt } from './clientActions.js';
+import type {
+	Address,
+	Hash,
+	Hex,
+	ReplacementReason,
+	TransactionReceipt
 } from './sharedPackages.js';
-import { blockTimeOf, wagmiConfig } from './config.js';
+import { blockTimeOf, clientOf } from './config.js';
 import { chainId, minedAt, minedFloor } from './position.js';
 import { Web3TransactionError } from './web3TransactionError.js';
 
@@ -135,26 +134,23 @@ export async function awaitMined(chain: number, hash: Hash, sent: SentTransactio
 	// Assigned from a callback: a plain variable would be narrowed to null
 	const seen: { replacement: Replacement | null } = { replacement: null };
 	try {
-		const receipt = await viemWaitForTransactionReceipt(
-			wagmiConfig().getClient({ chainId: chain }),
-			{
-				hash,
-				confirmations: 1,
-				timeout: WAIT_WITHOUT_LIMIT,
-				...(sent && {
-					replacement: {
-						from: sent.from,
-						nonce: sent.nonce,
-						to: sent.to,
-						input: sent.input,
-						value: sent.value
-					}
-				}),
-				onReplaced: (r) => {
-					seen.replacement = { reason: r.reason, hash: r.transaction.hash };
+		const receipt = await clientWaitForTransactionReceipt(clientOf(chain), {
+			hash,
+			confirmations: 1,
+			timeout: WAIT_WITHOUT_LIMIT,
+			...(sent && {
+				replacement: {
+					from: sent.from,
+					nonce: sent.nonce,
+					to: sent.to,
+					input: sent.input,
+					value: sent.value
 				}
+			}),
+			onReplaced: (r) => {
+				seen.replacement = { reason: r.reason, hash: r.transaction.hash };
 			}
-		);
+		});
 		return { receipt, replacement: seen.replacement };
 	} catch (cause) {
 		throw new Web3TransactionError('unconfirmed', { cause });
@@ -276,7 +272,7 @@ export async function readsReachMinedBlock(): Promise<void> {
 	if (!mined) return;
 	const deadline = Date.now() + blockTimeOf(chain);
 	for (;;) {
-		const head = await wagmiGetBlockNumber(wagmiConfig(), { chainId: chain, cacheTime: 0 });
+		const head = await clientGetBlockNumber(clientOf(chain), { cacheTime: 0 });
 		if (head >= mined.number) return;
 		if (Date.now() >= deadline) throw new Web3TransactionError('readsBehind');
 		await new Promise((resolve) => setTimeout(resolve, HEAD_POLL_MS));

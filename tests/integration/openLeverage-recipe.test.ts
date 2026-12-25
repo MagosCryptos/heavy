@@ -49,14 +49,14 @@ describe('Open Leverage Flow', () => {
 		writeContract = standInWriteContract(mockWriteContract);
 		mockFindFreeOwnerIndex = vi.fn().mockResolvedValue(0);
 
-		vi.doMock('@wagmi/core', () => ({
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
 			readContract: mockReadContract,
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-			}),
-			getClient: vi.fn()
+			})
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({

@@ -13,28 +13,35 @@ import { config as settings } from '#lib/web3state/config.js';
 import { isSimulationRevert, writeContractOn, type WriteContract } from '#lib/web3state/write.js';
 import { nodeFailure } from '../../mocks/rpcFailures.js';
 import { tellSending } from '../../mocks/sending.js';
+import { getTestClient, testClientOf } from '../../mocks/testClient.js';
+
+const HEAD = vi.hoisted(() => `0x${'0'.repeat(63)}1` as const);
 
 const mockSimulateContract = vi.fn();
 const mockWriteContract = vi.fn();
 const mockEstimateGas = vi.fn();
-const mockGetBytecode = vi.fn();
+const mockGetCode = vi.fn();
 
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	// wagmi's own error classes: the layer refuses with one
 	...(await import('../../mocks/wagmiAnswers.js')).walletErrorsOf(await importOriginal()),
+	writeContract: (...args: unknown[]) => mockWriteContract(...args)
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
-	writeContract: (...args: unknown[]) => mockWriteContract(...args),
 	estimateGas: (...args: unknown[]) => mockEstimateGas(...args),
-	getBytecode: (...args: unknown[]) => mockGetBytecode(...args),
+	getCode: (...args: unknown[]) => mockGetCode(...args),
 	// The sender's code is read at the block the reads are made at: block 1
-	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
-	getClient: () => undefined
+	getBlock: async () => ({ number: 1n, hash: HEAD })
 }));
 
 // The write of a transaction on chain 1, as it hands one to its `send`
 const writeContract: WriteContract = (call, options) => writeContractOn(1)(call, options);
 
-const READS = { mock: 'config' } as unknown as Config;
+// The config the layer reads through: its client of a chain is what the
+// simulation, the sender's code and the gas estimate go out through
+const READS = { mock: 'config', chains: [], getClient: getTestClient } as unknown as Config;
 // The config that holds the wallet's connection, null until it loads
 let walletConfig: Config | null = null;
 
@@ -77,7 +84,7 @@ describe('writeContract', () => {
 		mockWriteContract.mockReset().mockResolvedValue(HASH);
 		mockEstimateGas.mockReset().mockResolvedValue(200_000n);
 		// No code: an account that signs with its own key
-		mockGetBytecode.mockReset().mockResolvedValue(undefined);
+		mockGetCode.mockReset().mockResolvedValue(undefined);
 	});
 
 	it('simulates from the sending account, then submits the same parameters', async () => {
@@ -85,15 +92,15 @@ describe('writeContract', () => {
 
 		await expect(writeContract(p)).resolves.toBe(HASH);
 
-		const [, simulated] = mockSimulateContract.mock.calls[0]!;
+		const [through, simulated] = mockSimulateContract.mock.calls[0]!;
+		expect(through).toBe(testClientOf(1));
 		expect(simulated).toMatchObject({
 			address: VAULT_ADDRESS,
 			account: ACCOUNT,
-			chainId: 1,
 			functionName: 'close',
 			args: [123n]
 		});
-		expect(mockWriteContract).toHaveBeenCalledWith({ mock: 'config' }, { ...p, gas: 300_000n });
+		expect(mockWriteContract).toHaveBeenCalledWith(READS, { ...p, gas: 300_000n });
 		expect(mockSimulateContract.mock.invocationCallOrder[0]).toBeLessThan(
 			mockWriteContract.mock.invocationCallOrder[0]!
 		);
@@ -149,7 +156,7 @@ describe('writeContract', () => {
 
 		await writeContract(unnamed);
 
-		expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
+		expect(mockSimulateContract.mock.calls[0]![0]).toBe(testClientOf(1));
 		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 	});
 
@@ -167,11 +174,14 @@ describe('writeContract', () => {
 		try {
 			await writeContractOn(10)(params());
 
+			// What is asked of the chain goes out through that chain's client,
+			// and the wallet is asked to write on it
 			expect(
-				[mockSimulateContract, mockGetBytecode, mockEstimateGas, mockWriteContract].map(
-					(asked) => asked.mock.calls[0]![1].chainId
+				[mockSimulateContract, mockGetCode, mockEstimateGas].map(
+					(asked) => asked.mock.calls[0]![0].chain.id
 				)
-			).toEqual([10, 10, 10, 10]);
+			).toEqual([10, 10, 10]);
+			expect(mockWriteContract.mock.calls[0]![1].chainId).toBe(10);
 		} finally {
 			configure({ chain: { id: () => 1 } });
 		}
@@ -180,7 +190,8 @@ describe('writeContract', () => {
 	it('does not let a write name another chain', async () => {
 		await writeContract({ ...params(), chainId: 137 } as unknown as ReturnType<typeof params>);
 
-		expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
+		expect(mockSimulateContract.mock.calls[0]![0]).toBe(testClientOf(1));
+		expect(mockSimulateContract.mock.calls[0]![1]).not.toHaveProperty('chainId');
 		expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ chainId: 1 });
 	});
 
@@ -191,7 +202,7 @@ describe('writeContract', () => {
 
 		await writeContract(params());
 
-		expect(mockSimulateContract.mock.calls[0]![0]).toEqual({ mock: 'config' });
+		expect(mockSimulateContract.mock.calls[0]![0]).toBe(testClientOf(1));
 		expect(mockWriteContract.mock.calls[0]![0]).toEqual({ mock: 'wallet' });
 	});
 
@@ -311,10 +322,10 @@ describe('writeContract', () => {
 		it('sends the estimate and 100k more, from the sending account', async () => {
 			await writeContract(params());
 
+			expect(mockEstimateGas.mock.calls[0]![0]).toBe(testClientOf(1));
 			expect(mockEstimateGas.mock.calls[0]![1]).toMatchObject({
 				account: ACCOUNT,
-				to: VAULT_ADDRESS,
-				chainId: 1
+				to: VAULT_ADDRESS
 			});
 			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(300_000n);
 		});
@@ -325,13 +336,13 @@ describe('writeContract', () => {
 			await writeContract({ ...params(), chainId: 5, value: 7n } as never);
 
 			expect(mockEstimateGas).toHaveBeenCalledWith(
-				READS,
-				expect.objectContaining({ to: VAULT_ADDRESS, account: ACCOUNT, value: 7n, chainId: 1 })
+				testClientOf(1),
+				expect.objectContaining({ to: VAULT_ADDRESS, account: ACCOUNT, value: 7n })
 			);
-			expect(mockGetBytecode).toHaveBeenCalledWith(READS, {
+			expect(mockGetCode).toHaveBeenCalledWith(testClientOf(1), {
 				address: ACCOUNT,
-				chainId: 1,
-				blockNumber: 1n
+				blockHash: HEAD,
+				requireCanonical: true
 			});
 		});
 
@@ -386,7 +397,7 @@ describe('writeContract', () => {
 
 		// A multisig or another contract account has its gas worked out by its own service
 		it('leaves it to the wallet for an account with code', async () => {
-			mockGetBytecode.mockResolvedValue('0x60806040');
+			mockGetCode.mockResolvedValue('0x60806040');
 
 			await writeContract(params());
 

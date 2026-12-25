@@ -8,6 +8,7 @@ import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DataTag } from '#lib/types/index.js';
 import type { WriteContract } from '#lib/web3state/index.js';
 import { blockAt } from '../mocks/blocks.js';
+import { testClient } from '../mocks/testClient.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -53,16 +54,16 @@ describe('flowContext retry', () => {
 		mockSimulateContract = vi.fn().mockResolvedValue({ result: undefined, request: {} });
 		mockWriteContract = vi.fn().mockResolvedValue(MOCK_TX_HASH);
 
-		vi.doMock('viem/actions', async (importOriginal) => ({
-			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: mockWaitForTransactionReceipt
-		}));
 		chainHas = { sent: 0, mined: 0 };
 		counting = Promise.resolve();
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			// wagmi's own errors, real: a flow refuses a wallet with them, and the app words them by class
 			...walletErrorsOf(await importOriginal<typeof import('@wagmi/core')>()),
-			getClient: () => undefined,
+			writeContract: mockWriteContract
+		}));
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: mockWaitForTransactionReceipt,
 			getBlock: async () => blockAt(1n),
 			// None of the account's transactions waits to be mined, until a test says one does
 			getTransactionCount: async (_config: unknown, { blockTag }: { blockTag: string }) => {
@@ -71,7 +72,6 @@ describe('flowContext retry', () => {
 			},
 			getTransactionReceipt: mockGetTransactionReceipt,
 			simulateContract: mockSimulateContract,
-			writeContract: mockWriteContract,
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
 		const listeners = new Set<() => void>();
@@ -86,7 +86,7 @@ describe('flowContext retry', () => {
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,

@@ -7,6 +7,7 @@ import {
 } from '#lib/internals/governance/userProxy.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
+import { testClient } from '../../mocks/testClient.js';
 
 // The flow context what is mounted takes: its `start` is a test's to set, and
 // starts nothing otherwise
@@ -107,18 +108,28 @@ describe('stake claim page', () => {
 		);
 
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
-			...(await importOriginal<typeof import('@wagmi/core')>()),
+			...(await importOriginal<typeof import('@wagmi/core')>())
+		}));
+		// The read config stands in: the app's own holds a client that batches
+		// through Multicall3, and the layer reads through the client its config
+		// holds, so with it every read here would go out merged. This one's
+		// batches nothing, so each read is the viem action replaced below
+		vi.doMock('#lib/internals/web3/config.js', async (importOriginal) => ({
+			...(await importOriginal<typeof import('#lib/internals/web3/config.js')>()),
+			wagmiConfig: { chains: [], getClient: () => testClient }
+		}));
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			readContract: vi.fn(async (_config, contract) => answer(contract)),
-			readContracts: vi.fn(async (_config, { contracts }) => succeeded(contracts.map(answer))),
+			multicall: vi.fn(async (_config, { contracts }) => succeeded(contracts.map(answer))),
 			getBalance: vi.fn(async (_config, { address }) => {
 				if (failReads) throw new Error('429 Too Many Requests');
-				return { value: address === PROXY ? proxyEth : 0n };
+				return address === PROXY ? proxyEth : 0n;
 			})
 		}));
 	});
@@ -171,7 +182,7 @@ describe('stake claim page', () => {
 		async () => {
 			const target = await mountPage();
 			await vi.waitFor(() => expect(claimButton(target).disabled).toBe(false));
-			const { readContracts } = await import('@wagmi/core');
+			const { multicall: readContracts } = await import('viem/actions');
 			vi.mocked(readContracts).mockClear();
 			vi.mocked(readContracts).mockReturnValue(new Promise(() => {}));
 

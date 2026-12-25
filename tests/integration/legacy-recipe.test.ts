@@ -37,15 +37,17 @@ vi.mock('#lib/internals/legacy/positions.js', async (importOriginal) => ({
 // hand it: the call, checked against its ABI, goes to the test's mock
 const writeContract = standInWriteContract(mockWriteContract);
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
 	readContract: async () => allowance,
-	readContracts: async () => reads
+	multicall: async () => reads
 }));
 
 const flows = await import('#lib/internals/recipes/legacy.js');

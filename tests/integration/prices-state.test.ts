@@ -9,11 +9,11 @@ import { settled } from '../mocks/settled.js';
 const mockReadContract = vi.fn();
 const mockSimulateContract = vi.fn();
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	// A block each block time: what is read once a block is read again for a new one
 	getBlock: () => headByTheClock(),
-	getClient: () => undefined,
 	readContract: (...args: unknown[]) => mockReadContract(...args),
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args)
 }));

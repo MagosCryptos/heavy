@@ -58,18 +58,17 @@ describe('isWethBranch', () => {
 			PUBLIC_COLL_2_CONTRACT_COLL_TOKEN: WETH
 		}));
 		const balances = {
-			getBalance: vi.fn(async () => ({ value: 7n })),
+			getBalance: vi.fn(async () => 7n),
 			readContract: vi.fn(async () => 3n)
 		};
-		vi.doMock('@wagmi/core', async (importOriginal) => ({
-			...(await importOriginal<typeof import('@wagmi/core')>()),
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			...balances,
 			getBlockNumber: async () => 1n,
 			getBlock: async () => ({
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-			}),
-			getClient: () => undefined,
-			...balances
+			})
 		}));
 		const { isWethBranch } = await import('#lib/internals/web3/env.js');
 		const { readCollateralBalance } = await import('#lib/internals/web3/balances.js');

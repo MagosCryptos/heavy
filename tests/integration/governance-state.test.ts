@@ -7,13 +7,13 @@ import { settled } from '../mocks/settled.js';
 const mockReadContract = vi.fn();
 const mockReadContracts = vi.fn();
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	// A block each block time: what is read once a block is read again for a new one
 	getBlock: () => headByTheClock(),
-	getClient: () => undefined,
 	readContract: (...args: unknown[]) => mockReadContract(...args),
-	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+	multicall: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
 // The chain's time, which moves on with the clock but stands where a test puts

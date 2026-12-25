@@ -5,6 +5,7 @@ import { Governance as GovernanceAbi } from '../../src/lib/internals/abi/Governa
 import type { UnstakeLqtyRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import { standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
+import { testClient } from '../mocks/testClient.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const MOCK_TX_HASH =
@@ -24,7 +25,7 @@ let mockWriteContract: ReturnType<typeof vi.fn>;
 // What a step's `send` is handed here in place of the one its transaction would
 // hand it: the call, checked against its ABI, goes to the test's mock
 let writeContract: WriteContract;
-let mockGetBytecode: ReturnType<typeof vi.fn>;
+let mockGetCode: ReturnType<typeof vi.fn>;
 let mockGraphqlRequest: ReturnType<typeof vi.fn>;
 
 // userStates return: [unallocatedLQTY, unallocatedOffset, allocatedLQTY, allocatedOffset]
@@ -97,29 +98,26 @@ describe('Unstake LQTY Flow Integration', () => {
 		writeContract = standInWriteContract(mockWriteContract);
 		// Default: the staking proxy already exists (a returning staker), and the
 		// account signs with its own key: it has no code
-		mockGetBytecode = vi.fn(async (_config: unknown, { address }: { address: Address }) =>
+		mockGetCode = vi.fn(async (_config: unknown, { address }: { address: Address }) =>
 			address === MOCK_ACCOUNT ? undefined : '0x363d3d37363d34f0'
 		);
 		mockGraphqlRequest = vi.fn();
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			readContract: mockReadContract,
-			readContracts: mockReadContracts,
+			multicall: mockReadContracts,
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: vi.fn(),
-			getBytecode: mockGetBytecode
+			getCode: mockGetCode
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			...placeholderContracts()
 		}));
 

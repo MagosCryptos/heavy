@@ -4,13 +4,13 @@ const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 
 const mockReadContract = vi.fn();
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
 	readContract: (...args: unknown[]) => mockReadContract(...args)
 }));
 

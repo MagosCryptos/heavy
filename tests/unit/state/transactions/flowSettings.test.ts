@@ -17,15 +17,21 @@ import { tellLayerSettings } from '../../../mocks/flowContext.js';
 const wagmi = vi.hoisted(() => ({ simulateContract: vi.fn(), writeContract: vi.fn() }));
 const stack = vi.hoisted(() => ({ config: null as object | null }));
 
+// The wallet is asked through wagmi, on the config that holds its connection
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
-	...wagmi,
-	getBytecode: async () => undefined,
+	writeContract: wagmi.writeContract
+}));
+// What is asked of the chain goes out through viem's actions, on the client
+// the read config holds for the chain
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	simulateContract: wagmi.simulateContract,
+	getCode: async () => undefined,
 	estimateGas: async () => 200_000n,
 	// The sender's code is read at the block the reads are made at, which the
-	// layer asks for; with no client it goes out by the `getBytecode` above
-	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` }),
-	getClient: () => undefined
+	// layer asks for
+	getBlock: async () => ({ number: 1n, hash: `0x${'0'.repeat(63)}1` })
 }));
 vi.mock('#lib/internals/web3/wallet/walletStack.js', async (importOriginal) => ({
 	...(await importOriginal<typeof import('#lib/internals/web3/wallet/walletStack.js')>()),
@@ -70,7 +76,9 @@ describe('FLOW_SETTINGS', () => {
 
 		await send();
 
-		expect(wagmi.simulateContract.mock.calls[0]![0]).toBe(wagmiConfig);
+		expect(wagmi.simulateContract.mock.calls[0]![0]).toBe(
+			wagmiConfig.getClient({ chainId: CHAIN_CONFIG.id })
+		);
 		expect(wagmi.writeContract.mock.calls[0]![0]).toBe(stack.config);
 		expect(wagmi.writeContract.mock.calls[0]![1]).toMatchObject({ chainId: CHAIN_CONFIG.id });
 	});

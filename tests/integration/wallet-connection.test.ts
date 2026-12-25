@@ -12,6 +12,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { settled } from '../mocks/settled.js';
+import { testClient } from '../mocks/testClient.js';
 
 // Use vi.hoisted to define mock state before mocks are hoisted
 const { mockAccountState, accountCallbacks, resetMockState } = vi.hoisted(() => {
@@ -56,11 +57,12 @@ const { stack, walletLoad } = vi.hoisted(() => ({
 
 // Mock the web3 module
 vi.mock('#lib/internals/web3/index.js', () => ({
-	wagmiConfig: { _testId: 'read-config' }, // Identifiable config object
+	// The config the layer reads through: its client is what the balance is asked through
+	wagmiConfig: { _testId: 'read-config', chains: [], getClient: () => testClient },
 	// The real reader, on the mocked wagmi below
 	readEthBalance: async (address: `0x${string}`) => {
 		const { getBalance } = await import('#lib/web3state/index.js');
-		return (await getBalance({ address })).value;
+		return getBalance({ address });
 	},
 	// What the token balances are made from, which nothing here shows
 	// (tests/unit/state/account/walletBalances.test.ts)
@@ -105,12 +107,6 @@ async function loadWalletShown() {
 
 // Mock @wagmi/core
 vi.mock('@wagmi/core', () => ({
-	getBlockNumber: async () => 1n,
-	getBlock: async () => ({
-		number: 1n,
-		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
-	getClient: () => undefined,
 	getAccount: vi.fn(() => mockAccountState.current),
 	watchAccount: vi.fn((_config, options) => {
 		// Store the callback so we can trigger it in tests
@@ -121,8 +117,16 @@ vi.mock('@wagmi/core', () => ({
 			if (index > -1) accountCallbacks.splice(index, 1);
 		};
 	}),
-	disconnect: vi.fn(() => Promise.resolve()),
-	getBalance: vi.fn(() => Promise.resolve({ value: 1000000000000000000n })) // 1 ETH
+	disconnect: vi.fn(() => Promise.resolve())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	getBlockNumber: async () => 1n,
+	getBlock: async () => ({
+		number: 1n,
+		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+	}),
+	getBalance: vi.fn(() => Promise.resolve(1000000000000000000n)) // 1 ETH
 }));
 
 // Helper to simulate wallet connection (what AppKit does internally)
@@ -230,7 +234,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('fetches the ETH balance after connection, for the menu that shows it', async () => {
 			vi.resetModules();
-			const { getBalance } = await import('@wagmi/core');
+			const { getBalance } = await import('viem/actions');
 			const wallet = await loadWalletShown();
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
@@ -243,7 +247,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('reads no balance without an account', async () => {
 			vi.resetModules();
-			const { getBalance } = await import('@wagmi/core');
+			const { getBalance } = await import('viem/actions');
 			const wallet = await loadWalletShown();
 			vi.mocked(getBalance).mockClear();
 
@@ -255,7 +259,7 @@ describe('Wallet Connection Integration', () => {
 
 		it('shows no balance when a later read of it fails', async () => {
 			vi.resetModules();
-			const { getBalance } = await import('@wagmi/core');
+			const { getBalance } = await import('viem/actions');
 			const wallet = await loadWalletShown();
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');
 			await new Promise((resolve) => setTimeout(resolve, 50));
@@ -469,14 +473,14 @@ describe('Wallet Connection Integration', () => {
 			vi.resetModules();
 			const A = '0x1111111111111111111111111111111111111111';
 			const B = '0x2222222222222222222222222222222222222222';
-			const { getBalance } = await import('@wagmi/core');
+			const { getBalance } = await import('viem/actions');
 			const balanceMock = vi.mocked(getBalance);
 			const defaultBalance = balanceMock.getMockImplementation()!;
-			let releaseA!: (value: { value: bigint }) => void;
+			let releaseA!: (value: bigint) => void;
 			balanceMock.mockImplementation(((_config: unknown, { address }: { address: string }) =>
 				address === A
 					? new Promise((resolve) => (releaseA = resolve))
-					: Promise.resolve({ value: 2n })) as unknown as typeof getBalance);
+					: Promise.resolve(2n)) as unknown as typeof getBalance);
 			try {
 				const wallet = await loadWalletShown();
 
@@ -484,7 +488,7 @@ describe('Wallet Connection Integration', () => {
 				await new Promise((resolve) => setTimeout(resolve, 10));
 				simulateWalletConnect(B);
 				await new Promise((resolve) => setTimeout(resolve, 10));
-				releaseA({ value: 1n });
+				releaseA(1n);
 				await new Promise((resolve) => setTimeout(resolve, 10));
 
 				expect(wallet.ethBalance).toBe(2n);
@@ -499,14 +503,14 @@ describe('Wallet Connection Integration', () => {
 			vi.resetModules();
 			const A = '0x1111111111111111111111111111111111111111';
 			const B = '0x2222222222222222222222222222222222222222';
-			const { getBalance } = await import('@wagmi/core');
+			const { getBalance } = await import('viem/actions');
 			const balanceMock = vi.mocked(getBalance);
 			const defaultBalance = balanceMock.getMockImplementation()!;
-			let releaseB!: (value: { value: bigint }) => void;
+			let releaseB!: (value: bigint) => void;
 			balanceMock.mockImplementation(((_config: unknown, { address }: { address: string }) =>
 				address === B
 					? new Promise((resolve) => (releaseB = resolve))
-					: Promise.resolve({ value: 1n })) as unknown as typeof getBalance);
+					: Promise.resolve(1n)) as unknown as typeof getBalance);
 			try {
 				const wallet = await loadWalletShown();
 				simulateWalletConnect(A);
@@ -517,7 +521,7 @@ describe('Wallet Connection Integration', () => {
 				await new Promise((resolve) => setTimeout(resolve, 10));
 				expect(wallet.ethBalance).toBeUndefined();
 
-				releaseB({ value: 2n });
+				releaseB(2n);
 				await new Promise((resolve) => setTimeout(resolve, 10));
 				expect(wallet.ethBalance).toBe(2n);
 			} finally {
@@ -619,8 +623,8 @@ describe('Wallet Connection Integration', () => {
 
 		it('shows no more ETH than there is', async () => {
 			vi.resetModules();
-			const { getBalance } = await import('@wagmi/core');
-			vi.mocked(getBalance).mockResolvedValueOnce({ value: 1_999_960n * 10n ** 12n } as never);
+			const { getBalance } = await import('viem/actions');
+			vi.mocked(getBalance).mockResolvedValueOnce((1_999_960n * 10n ** 12n) as never);
 			const wallet = await loadWalletShown();
 
 			simulateWalletConnect('0x1234567890abcdef1234567890abcdef12345678');

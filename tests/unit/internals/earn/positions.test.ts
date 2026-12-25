@@ -9,14 +9,16 @@ const VIEWED = '0x2222222222222222222222222222222222222222' as const;
 
 const readContracts = vi.fn();
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
-	readContracts: (...args: unknown[]) => readContracts(...args)
+	multicall: (...args: unknown[]) => readContracts(...args)
 }));
 
 const { readEarnPositions } = await import('#lib/internals/earn/positions.js');

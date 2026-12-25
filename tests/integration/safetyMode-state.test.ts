@@ -6,12 +6,12 @@ import { settled } from '../mocks/settled.js';
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	// A block each block time: what is read once a block is read again for a new one
 	getBlock: () => headByTheClock(),
-	getClient: () => undefined,
-	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+	multicall: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
 // Mock web3 module

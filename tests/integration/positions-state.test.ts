@@ -4,14 +4,14 @@ import { settled } from '../mocks/settled.js';
 // Mock readContracts from wagmi
 const mockReadContracts = vi.fn();
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
-	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+	multicall: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
 // The wallet state object, with an address the state object's source tracks: made after

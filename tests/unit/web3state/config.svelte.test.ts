@@ -4,6 +4,7 @@ import { chainHeadSeen, everyBlock, Web3Value } from '#lib/web3state/index.js';
 import { blockTimeOf, config, configure } from '#lib/web3state/config.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 import { headAt } from '../../mocks/blocks.js';
+import { testClient } from '../../mocks/testClient.js';
 
 // The layer holds no timing of the app's: each is passed in, and read as it is used
 describe('what the app tells the web3state layer', () => {
@@ -50,7 +51,7 @@ describe('what the app tells the web3state layer', () => {
 	// chain, beside a config whose chains could each say theirs
 	describe('the block time', () => {
 		const listing = (...chains: { id: number; blockTime?: number }[]) =>
-			({ chains, getClient: () => undefined }) as never;
+			({ chains, getClient: () => testClient }) as never;
 
 		it('beats at the block time the chain the app reads says of itself', async () => {
 			configure({ wagmi: listing({ id: 1, blockTime: 2_000 }) });

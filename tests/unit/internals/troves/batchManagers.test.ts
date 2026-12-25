@@ -7,14 +7,14 @@ const OTHER = '0x2222222222222222222222222222222222222222' as const;
 const NOBODY = '0x3333333333333333333333333333333333333333' as const;
 
 const readContracts = vi.fn();
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
-	readContracts: (...args: unknown[]) => readContracts(...args)
+	multicall: (...args: unknown[]) => readContracts(...args)
 }));
 vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},

@@ -6,6 +6,7 @@ import type {
 	RemoveFromBatchRequest
 } from '#lib/internals/recipes/types.js';
 import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
+import { testClient } from '../mocks/testClient.js';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_BATCH_MANAGER = '0x9999999999999999999999999999999999999999' as const;
@@ -88,21 +89,18 @@ describe('BatchDelegation Flow Integration', () => {
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			readContract: mockReadContract,
 			getBlockNumber: vi.fn().mockResolvedValue(0n),
 			getBlock: vi.fn().mockResolvedValue({
 				number: 0n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-			}),
-			getClient: vi.fn()
+			})
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			getBranch: vi.fn((branchId: number) => ({ id: branchId, symbol: 'WSTETH' })),
 			...placeholderContracts()
 		}));

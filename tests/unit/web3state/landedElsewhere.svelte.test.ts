@@ -29,8 +29,10 @@ const chain = vi.hoisted(() => ({
 	mined: (block: bigint) => (block >= 101n ? 6 : 5)
 }));
 vi.mock('@wagmi/core', async (importOriginal) => ({
-	...(await importOriginal<typeof import('@wagmi/core')>()),
-	getClient: () => undefined,
+	...(await importOriginal<typeof import('@wagmi/core')>())
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlock: async () => blockAt(chain.head),
 	getTransactionCount: async (
 		_config: unknown,

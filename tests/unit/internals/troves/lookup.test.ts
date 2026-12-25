@@ -16,15 +16,15 @@ beforeEach(() => {
 	statuses = [0, 0, 0];
 	owners = [null, null, null];
 	ownerReads = [];
-	vi.doMock('@wagmi/core', () => ({
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
 		getBlockNumber: async () => 1n,
 		getBlock: async () => ({
 			number: 1n,
 			hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 		}),
-		getClient: () => undefined,
 		readContract: vi.fn(),
-		readContracts: vi.fn(
+		multicall: vi.fn(
 			async (_config, { contracts }: { contracts: { address: string; functionName: string }[] }) =>
 				succeeded(
 					contracts.map(({ address, functionName }) => {

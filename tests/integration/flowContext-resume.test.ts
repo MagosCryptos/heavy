@@ -9,6 +9,7 @@ import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
 } from '#lib/internals/web3/wallet/safeExecution.js';
+import { testClient } from '../mocks/testClient.js';
 
 /**
  * What a retry does with the hashes a step stored, one case per row of the
@@ -59,14 +60,13 @@ beforeEach(() => {
 	mockWaitForSafe = vi.fn().mockResolvedValue(MINED_HASH);
 	mockIsSafeAccount = vi.fn().mockResolvedValue(true);
 
-	vi.doMock('viem/actions', async (importOriginal) => ({
-		...(await importOriginal<typeof import('viem/actions')>()),
-		waitForTransactionReceipt: mockWaitForReceipt
-	}));
 	vi.doMock('@wagmi/core', async (importOriginal) => ({
 		// wagmi's own errors, real: a flow refuses a wallet with them, and the app words them by class
-		...walletErrorsOf(await importOriginal<typeof import('@wagmi/core')>()),
-		getClient: () => undefined,
+		...walletErrorsOf(await importOriginal<typeof import('@wagmi/core')>())
+	}));
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
+		waitForTransactionReceipt: mockWaitForReceipt,
 		getBlock: async () => blockAt(1n),
 		// None of the account's transactions waits to be mined
 		getTransactionCount: async () => 0,
@@ -76,7 +76,7 @@ beforeEach(() => {
 		getBlockNumber: vi.fn().mockResolvedValue(1n)
 	}));
 	vi.doMock('#lib/internals/web3/index.js', () => ({
-		wagmiConfig: { chains: [], getClient: () => ({}) },
+		wagmiConfig: { chains: [], getClient: () => testClient },
 		waitForSafeTransaction: mockWaitForSafe,
 		isSafeAccount: mockIsSafeAccount,
 		readSentTransaction: async () => null,

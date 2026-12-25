@@ -3,6 +3,7 @@ import { erc20Abi } from 'viem';
 import { makeFlowContext } from '../mocks/flowContext.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
+import { testClient } from '../mocks/testClient.js';
 
 /**
  * A flow acts on the chain as it is: what its steps are built from, and what
@@ -26,9 +27,7 @@ describe('flowContext and what the chain answered before the flow', () => {
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
 			// None of the account's transactions waits to be mined
 			getTransactionCount: async () => 0,
 			getBlockNumber: async () => 1n,
@@ -36,12 +35,11 @@ describe('flowContext and what the chain answered before the flow', () => {
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			getTransactionReceipt: vi.fn(),
 			readContract: ask
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,

@@ -4,6 +4,7 @@ import { walletErrorsOf } from '../mocks/wagmiAnswers.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
+import { testClient } from '../mocks/testClient.js';
 
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const MINED_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
@@ -69,13 +70,13 @@ describe('flowContext Safe/multisig support', () => {
 			}
 		};
 
-		vi.doMock('viem/actions', async (importOriginal) => ({
-			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: mockWaitForReceipt
-		}));
 		vi.doMock('@wagmi/core', async (importOriginal) => ({
 			// wagmi's own errors, real: a flow refuses a wallet with them, and the app words them by class
-			...walletErrorsOf(await importOriginal<typeof import('@wagmi/core')>()),
+			...walletErrorsOf(await importOriginal<typeof import('@wagmi/core')>())
+		}));
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
+			waitForTransactionReceipt: mockWaitForReceipt,
 			// None of the account's transactions waits to be mined
 			getTransactionCount: async () => 0,
 			getBlockNumber: async () => 1n,
@@ -83,11 +84,10 @@ describe('flowContext Safe/multisig support', () => {
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			getTransactionReceipt: mockGetReceipt
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,
 			readSentTransaction: async () => null,

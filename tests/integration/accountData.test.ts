@@ -23,21 +23,23 @@ const { account, accountCallbacks } = vi.hoisted(() => ({
 
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@wagmi/core')>()),
-	getBlockNumber: async () => 1n,
-	getBlock: async () => ({
-		number: 1n,
-		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-	}),
-	getClient: () => undefined,
 	getAccount: vi.fn(() => account.current),
 	watchAccount: vi.fn((_config, options) => {
 		accountCallbacks.push(options.onChange);
 		return () => {};
 	}),
-	disconnect: vi.fn(),
+	disconnect: vi.fn()
+}));
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	getBlockNumber: async () => 1n,
+	getBlock: async () => ({
+		number: 1n,
+		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+	}),
 	getBalance: vi.fn(() => new Promise(() => {})),
 	readContract: vi.fn(() => new Promise(() => {})),
-	readContracts: vi.fn(() => new Promise(() => {}))
+	multicall: vi.fn(() => new Promise(() => {}))
 }));
 
 // What the account's positions are read from

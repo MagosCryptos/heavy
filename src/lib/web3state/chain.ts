@@ -1,9 +1,11 @@
-// Reads of the chain, in wagmi's own shapes without its config (the layer is
-// told one, once: config.ts), answered by the call: the same
+// Reads of the chain, in viem's own shapes without its client (the layer is
+// told a wagmi config, once, and reads through the client it holds for the
+// chain: config.ts), and with the chain to read named beside the call where
+// it is not the one the app reads (`chainId`). Answered by the call: the same
 // call made again before the chain has moved (calls.ts: a block, a
 // transaction, the start of a flow) is answered by what the first one read,
 // or joins its request. This is the layer's function interface: a reader
-// calls these where it would call wagmi's, so the value a page shows
+// calls these where it would call viem's, so the value a page shows
 // (`Web3Value`) and a flow that calls the reader itself hold the same answer.
 //
 // A call is everything it names (`callKey`): its contract's address, its
@@ -30,40 +32,38 @@
 // further requests, without saying which call went in which.
 
 import {
+	clientGetBalance,
+	clientGetCode,
+	clientGetTransactionCount,
+	clientMulticall,
+	clientReadContract,
+	clientSimulateContract
+} from './clientActions.js';
+import {
 	BaseError,
 	getAbiItem,
-	viemGetBalance,
-	viemGetCode,
-	viemGetTransactionCount,
-	viemMulticall,
-	wagmiGetBalance,
-	wagmiGetBytecode,
-	wagmiGetClient,
-	wagmiGetTransactionCount,
-	wagmiReadContract,
-	wagmiReadContracts,
-	wagmiSimulateContract,
 	type Abi,
 	type AbiParameter,
+	type Account,
 	type Address,
-	type Config,
+	type Chain,
+	type Client,
 	type ContractFunctionArgs,
 	type ContractFunctionName,
 	type ContractFunctionParameters,
 	type GetBalanceParameters,
-	type GetBalanceReturnType,
-	type GetBytecodeParameters,
-	type GetBytecodeReturnType,
+	type GetCodeParameters,
+	type GetCodeReturnType,
 	type Hex,
+	type MulticallParameters,
+	type MulticallReturnType,
 	type ReadContractParameters,
 	type ReadContractReturnType,
-	type ReadContractsParameters,
-	type ReadContractsReturnType,
 	type SimulateContractParameters,
 	type SimulateContractReturnType
 } from './sharedPackages.js';
 import { shareCalls, type CallOutcome } from './calls.js';
-import { config as settings, wagmiConfig } from './config.js';
+import { clientOf, config as settings } from './config.js';
 import { blockLeft, chainId as chainNow, pinFor, type Block, type Pin } from './position.js';
 import { revertOf } from './revert.js';
 import { Web3ReadError } from './web3ReadError.js';
@@ -93,11 +93,25 @@ interface CallScope {
 	chainId?: number;
 }
 
+/** The chain a read is of, where it is not the one the app reads: named beside what viem's own takes */
+interface OnChain {
+	chainId?: number | undefined;
+}
+
 // The chain a call is made on: the one it names, or the one the app reads
-// now. Named in what is sent as it is in the key, so the answer kept for a
-// chain is that chain's, whichever one wagmi's config is turned to
-function onChain<Scope extends { chainId?: number }>(scope: Scope): Scope & { chainId: number } {
+// now. It is in the key, so the answer kept for a chain is that chain's, and
+// it says which client the call goes out through
+function onChain<Scope extends { chainId?: number | undefined }>(
+	scope: Scope
+): Scope & { chainId: number } {
 	return { ...scope, chainId: scope.chainId ?? chainNow() };
+}
+
+// What is handed to viem of a call or a batch's scope: all of it but the
+// chain, which said the client and is no parameter of viem's
+function sent<Named extends object>(named: Named): Omit<Named, 'chainId'> {
+	const { chainId: _chain, ...rest } = named as Named & { chainId?: number };
+	return rest;
 }
 
 // The pin a call is made at; none for one that names its own block
@@ -159,20 +173,28 @@ interface AtBlock {
 // The Multicall3 a chain's calls are merged through: the client they go out
 // through, and its address
 interface Merging {
-	client: NonNullable<ReturnType<typeof wagmiGetClient>>;
+	client: Client;
 	chainId: number;
 	address: Address;
 }
 
 // What a chain's client says of Multicall3: `merging`, where it batches calls
-// through it, and `none`, where the chain has none to send a batch through.
-// With no client to ask (a chain wagmi was not given) neither is said
-function multicallOf(config: Config, chainId: number) {
-	const client = wagmiGetClient(config, { chainId } as Parameters<typeof wagmiGetClient>[1]);
-	const address: Address | undefined = client?.chain?.contracts?.multicall3?.address;
+// through it, and `none`, where there is none to send a batch through: the
+// chain has none, or had none yet at the block a batch names by its number.
+// viem's `multicall` refuses such a batch before it sends anything (the only
+// thing it throws for where failures are allowed), and wagmi's `readContracts`,
+// which sent a batch until the layer read through viem alone, then read each
+// call by itself: the second case was wagmi's to handle, and is the layer's now
+function multicallOf(client: Client, chainId: number, blockNumber?: bigint) {
+	const multicall3 = client.chain?.contracts?.multicall3;
+	const address: Address | undefined = multicall3?.address;
 	const merging: Merging | null =
-		client?.batch?.multicall && address ? { client, chainId, address } : null;
-	return { client, merging, none: client !== undefined && address === undefined };
+		client.batch?.multicall && address ? { client, chainId, address } : null;
+	const deployedLater =
+		blockNumber !== undefined &&
+		multicall3?.blockCreated !== undefined &&
+		blockNumber < BigInt(multicall3.blockCreated);
+	return { merging, none: address === undefined || deployedLater };
 }
 
 // How a read made at the pin goes out. One function says it for every kind
@@ -182,12 +204,12 @@ function multicallOf(config: Config, chainId: number) {
 //   it, in one request with every such read of the tick at the block;
 // - `alone`: a request of its own, which names the block's hash;
 // - `each alone`: a batch on a chain with no Multicall3, each of its calls a
-//   request of its own that names the hash (wagmi sends such a batch one
-//   call at a time itself, and drops the hash as it does);
-// - `at the number`: a balance, an account's count of transactions, or the
-//   code at an address, with no client to read through, by wagmi's own read,
-//   which names a block by its number or a tag and drops a hash.
-type Route = 'merged' | 'alone' | 'each alone' | 'at the number';
+//   request of its own that names the hash.
+// Until the layer read through viem alone there was a fourth, `at the
+// number`, for a chain with no client to read through, by wagmi's own reads:
+// a real wagmi config has a client for every chain it was given and throws
+// for any other, so only a test's stand-in ever took it.
+type Route = 'merged' | 'alone' | 'each alone';
 
 const GET_BLOCK_NUMBER = [
 	{
@@ -277,14 +299,14 @@ async function sendMerged(
 	const confirms = settings.chain.confirmsBlock?.(chainId) !== false;
 	// Through a client that batches nothing, or viem would merge this request
 	// with another, and as one request whatever its size
-	const ended = (await viemMulticall({ ...client, batch: undefined }, {
+	const ended = (await clientMulticall({ ...client, batch: undefined }, {
 		...at,
 		allowFailure: true,
 		batchSize: 0,
 		contracts: confirms
 			? [{ abi: GET_BLOCK_NUMBER, address, functionName: 'getBlockNumber' }, ...calls]
 			: calls
-	} as Parameters<typeof viemMulticall>[1])) as CallOutcome<unknown>[];
+	} as Parameters<typeof clientMulticall>[1])) as CallOutcome<unknown>[];
 	if (!confirms) return ended;
 	const [said, ...answers] = ended;
 	if (said?.status !== 'success')
@@ -338,10 +360,10 @@ const outcomeOf = <T>(sent: Promise<T>): Promise<CallOutcome<T>> =>
 	);
 
 // A batch sent call by call, each naming the block `at` says, or the one the
-// batch names itself: on a chain with no Multicall3 wagmi's `readContracts`
-// falls back to single reads and drops a hash
+// batch names itself: on a chain with no Multicall3 there is nothing to send
+// it through as one
 function eachAlone(
-	config: Config,
+	client: Client,
 	scope: CallScope & { chainId: number },
 	contracts: readonly ContractFunctionParameters[],
 	at: AtBlock | Record<string, never>
@@ -349,9 +371,9 @@ function eachAlone(
 	return Promise.all(
 		contracts.map((contract) =>
 			outcomeOf(
-				wagmiReadContract(config, {
-					...scope,
-					...contract,
+				clientReadContract(client, {
+					...sent(scope),
+					...sent(contract),
 					...at
 				} as unknown as ReadContractParameters)
 			)
@@ -359,24 +381,20 @@ function eachAlone(
 	);
 }
 
-// A batch sent as itself, through wagmi's `readContracts`, each call with its
-// own outcome. The chain is named on each call: that is where wagmi reads a
-// batch's chain, and one named beside the calls it drops for the chain its
-// config is turned to
+// A batch sent as itself, through viem's `multicall` on the chain's client,
+// each call with its own outcome
 function batchAlone(
-	config: Config,
-	{ chainId, ...scope }: CallScope & { chainId: number },
+	client: Client,
+	scope: CallScope & { chainId: number },
 	contracts: readonly ContractFunctionParameters[],
 	at: AtBlock | Record<string, never>
 ): Promise<CallOutcome<unknown>[]> {
-	return wagmiReadContracts(config, {
-		...scope,
+	return clientMulticall(client, {
+		...sent(scope),
 		...at,
 		allowFailure: true,
-		contracts: contracts.map((contract) => ({ ...contract, chainId }))
-	} as ReadContractsParameters<readonly ContractFunctionParameters[], boolean, Config>) as Promise<
-		CallOutcome<unknown>[]
-	>;
+		contracts: contracts.map(sent)
+	} as unknown as MulticallParameters) as Promise<CallOutcome<unknown>[]>;
 }
 
 // What a read of one call hands on: its call's answer, or its failure
@@ -387,11 +405,14 @@ function onlyAnswer([outcome]: readonly CallOutcome<unknown>[]): unknown {
 
 /** The route `read` takes at the pin, and how it is sent there */
 function routed(
-	config: Config,
+	client: Client,
 	read: Read
-): { route: Route; send: (at: AtBlock, block: Block) => Promise<unknown> } {
+): {
+	route: Route;
+	send: (at: AtBlock, block: Block) => Promise<unknown>;
+} {
 	const { chainId } = read;
-	const { client, merging, none } = multicallOf(config, chainId);
+	const { merging, none } = multicallOf(client, chainId);
 	// `answer` is what the read makes of how its calls ended
 	const merged = (
 		through: Merging,
@@ -408,37 +429,24 @@ function routed(
 	switch (read.kind) {
 		case 'call': {
 			const { call } = read;
-			if (merging && mergeable(call)) return merged(merging, [call], onlyAnswer);
+			if (merging && mergeable(call)) return merged(merging, [sent(call)], onlyAnswer);
 			return {
 				route: 'alone',
 				send: (at) =>
-					wagmiReadContract(config, { ...call, ...at } as unknown as ReadContractParameters)
+					clientReadContract(client, { ...sent(call), ...at } as unknown as ReadContractParameters)
 			};
 		}
 		case 'batch': {
 			const { scope, contracts } = read;
 			if (none) {
-				return { route: 'each alone', send: (at) => eachAlone(config, scope, contracts, at) };
+				return { route: 'each alone', send: (at) => eachAlone(client, scope, contracts, at) };
 			}
 			if (merging && mergeable(scope, ...contracts))
-				return merged(merging, contracts, (outcomes) => outcomes);
-			return { route: 'alone', send: (at) => batchAlone(config, scope, contracts, at) };
+				return merged(merging, contracts.map(sent), (outcomes) => outcomes);
+			return { route: 'alone', send: (at) => batchAlone(client, scope, contracts, at) };
 		}
 		case 'balance': {
 			const { address } = read;
-			if (!client) {
-				return {
-					route: 'at the number',
-					send: (_at, block) =>
-						wagmiGetBalance(config, { address, chainId, blockNumber: block.number })
-				};
-			}
-			const { nativeCurrency } = config.chains.find((each) => each.id === chainId) ?? client.chain;
-			const balance = (value: bigint): GetBalanceReturnType => ({
-				decimals: nativeCurrency.decimals,
-				symbol: nativeCurrency.symbol,
-				value
-			});
 			if (merging) {
 				// As viem reads a balance where it batches: Multicall3's own
 				const contract = {
@@ -447,46 +455,32 @@ function routed(
 					functionName: 'getEthBalance',
 					args: [address]
 				};
-				return merged(merging, [contract], (outcomes) => balance(onlyAnswer(outcomes) as bigint));
+				return merged(merging, [contract], onlyAnswer);
 			}
 			return {
 				route: 'alone',
-				send: async (at) =>
-					balance(
-						await viemGetBalance(client, { address, ...at } as Parameters<typeof viemGetBalance>[1])
-					)
+				send: (at) => clientGetBalance(client, { address, ...at } as GetBalanceParameters)
 			};
 		}
 		case 'nonce': {
 			// No contract can say it, so no other call carries it
 			const { address } = read;
-			if (!client) {
-				return {
-					route: 'at the number',
-					send: (_at, block) =>
-						wagmiGetTransactionCount(config, { address, chainId, blockNumber: block.number })
-				};
-			}
-			return { route: 'alone', send: (at) => viemGetTransactionCount(client, { address, ...at }) };
+			return {
+				route: 'alone',
+				send: (at) => clientGetTransactionCount(client, { address, ...at })
+			};
 		}
 		case 'code': {
 			// Multicall3 has no call that says it, so it is a request of its own
 			const { address } = read;
-			if (!client) {
-				return {
-					route: 'at the number',
-					send: (_at, block) =>
-						wagmiGetBytecode(config, { address, chainId, blockNumber: block.number })
-				};
-			}
-			return { route: 'alone', send: (at) => viemGetCode(client, { address, ...at }) };
+			return { route: 'alone', send: (at) => clientGetCode(client, { address, ...at }) };
 		}
 		case 'simulation':
 			return {
 				route: 'alone',
 				send: (at) =>
-					wagmiSimulateContract(config, { ...read.call, ...at } as Parameters<
-						typeof wagmiSimulateContract
+					clientSimulateContract(client, { ...sent(read.call), ...at } as unknown as Parameters<
+						typeof clientSimulateContract
 					>[1])
 			};
 	}
@@ -494,13 +488,13 @@ function routed(
 
 // Sends `read` at `pin`'s block, or `asAsked` with no pin: it names a block of its own
 async function sendAt<T>(
-	config: Config,
+	client: Client,
 	pin: Pin | null,
 	read: Read,
 	asAsked: () => Promise<T>,
 	failures?: (ended: T) => unknown[]
 ): Promise<T> {
-	return pin ? sendAtBlock(config, await pin.block, read, failures) : asAsked();
+	return pin ? sendAtBlock(client, await pin.block, read, failures) : asAsked();
 }
 
 /**
@@ -516,13 +510,13 @@ async function sendAt<T>(
  * have on its own.
  */
 async function sendAtBlock<T>(
-	config: Config,
+	client: Client,
 	block: Block,
 	read: Read,
 	failures: (ended: T) => unknown[] = () => []
 ): Promise<T> {
 	const at: AtBlock = { blockHash: block.hash, requireCanonical: true };
-	const { send } = routed(config, read);
+	const { send } = routed(client, read);
 	for (let waits = 0; ; waits++) {
 		let failed: unknown[];
 		let ended: { value: T } | { thrown: unknown };
@@ -591,9 +585,7 @@ function functionOf(call: { abi?: unknown; functionName: string; args?: unknown 
  * the call once its address, function and arguments are taken, not of a list
  * of fields the layer knows, so a field it has never heard of tells two calls
  * apart as well. Of the ABI it holds the function as declared (`functionOf`).
- * Who makes the call is their address; a connector is no part of it, since
- * wagmi goes by one only where no account is named, and such a simulation is
- * answered by no other (`simulateRead`). Until
+ * Who makes the call is their address. Until
  * 2026-12-24 the key was six named fields, so a call with a state override, a
  * block override, a data suffix or the code of a contract not deployed was
  * answered with what the call without it had read, and a function with what
@@ -605,11 +597,7 @@ function callKey(
 	pin: Pin | null
 ) {
 	const { abi: _abi, address, functionName: _name, args, ...own } = call;
-	const {
-		account,
-		connector: _connector,
-		...named
-	} = { ...batch, ...own } as { account?: unknown; connector?: unknown };
+	const { account, ...named } = { ...batch, ...own } as { account?: unknown };
 	const sender =
 		typeof account === 'object' && account !== null && 'address' in account
 			? account.address
@@ -617,27 +605,48 @@ function callKey(
 	return ['call', address, functionOf(call), args ?? [], named, { sender, pin: pin?.serial }];
 }
 
-/** wagmi's `readContract` without its config, answered by the call */
+/**
+ * The client a read of `chainId` goes out through, looked up as the read is
+ * made, so it is the one of the config told by then, and handed over when the
+ * read is sent. A chain the config was not given fails the read, as whatever
+ * else fails one does: a read hands back a promise, and whoever made it is
+ * thrown nothing
+ */
+function clientAsRead(chainId: number): () => Client {
+	try {
+		const client = clientOf(chainId);
+		return () => client;
+	} catch (error) {
+		return () => {
+			throw error;
+		};
+	}
+}
+
+/** viem's `readContract` without its client, on the chain it names or the one the app reads, answered by the call */
 export function readContract<
 	const abi extends Abi | readonly unknown[],
 	functionName extends ContractFunctionName<abi, 'pure' | 'view'>,
 	const args extends ContractFunctionArgs<abi, 'pure' | 'view', functionName>
 >(
-	parameters: ReadContractParameters<abi, functionName, args, Config>
+	parameters: ReadContractParameters<abi, functionName, args> & OnChain
 ): Promise<ReadContractReturnType<abi, functionName, args>> {
 	type Answer = ReadContractReturnType<abi, functionName, args>;
-	const config = wagmiConfig();
 	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
+	const client = clientAsRead(call.chainId);
 	const pin = pinOf(call);
 	const [answer] = shareCalls<Answer>([callKey(call, undefined, pin)], async () => [
 		{
 			status: 'success',
 			result: await sendAt<Answer>(
-				config,
+				client(),
 				pin,
 				{ kind: 'call', chainId: call.chainId, call },
 				() =>
-					wagmiReadContract(config, call as unknown as ReadContractParameters) as Promise<Answer>
+					clientReadContract(
+						client(),
+						sent(call) as unknown as ReadContractParameters
+					) as Promise<Answer>
 			)
 		}
 	]);
@@ -645,18 +654,24 @@ export function readContract<
 }
 
 /**
- * wagmi's `readContracts` without its config, each call answered on its own: the calls nothing
- * has answered go out in one batch, and the rest are answered by what is
- * held. A reader that allows no failure is thrown that of its first call
- * that failed.
+ * viem's `multicall` by its parameters and its answers, without its client,
+ * and the layer's own by name, since it may go out merged with the tick's
+ * other reads, as itself, or call by call. Each call is answered on its own: the calls nothing has answered go out in one
+ * batch, and the rest are answered by what is held. A call may name a chain
+ * of its own (`chainId`), as the batch may for all of them. A reader that
+ * allows no failure is thrown that of its first call that failed.
  */
 export async function readContracts<
-	const contracts extends readonly ContractFunctionParameters[],
+	const contracts extends readonly unknown[],
 	allowFailure extends boolean = true
 >(
-	parameters: ReadContractsParameters<contracts, allowFailure, Config>
-): Promise<ReadContractsReturnType<contracts, allowFailure>> {
-	const config = wagmiConfig();
+	parameters: MulticallParameters<
+		contracts,
+		allowFailure,
+		{ optional: true; properties: OnChain }
+	> &
+		OnChain
+): Promise<MulticallReturnType<contracts, allowFailure>> {
 	const {
 		contracts: all,
 		allowFailure = true,
@@ -665,14 +680,20 @@ export async function readContracts<
 		contracts: readonly (ContractFunctionParameters & { chainId?: number })[];
 		allowFailure?: boolean;
 	} & CallScope;
-	// Each call is of a chain of its own, as in wagmi's batch: the one it
-	// names, else the one the batch names, else the one the app reads. Each
-	// chain has its pin, and with no call to make no head is asked for
-	const chains = new Map<number, { scope: CallScope & { chainId: number }; pin: Pin | null }>();
+	// Each call is of a chain of its own: the one it names, else the one the
+	// batch names, else the one the app reads. Each chain has its pin, and
+	// with no call to make no head is asked for
+	const chains = new Map<
+		number,
+		{ scope: CallScope & { chainId: number }; pin: Pin | null; client: Client }
+	>();
 	const calls = all.map((call) => {
 		const scope = onChain({ ...named, chainId: call.chainId ?? named.chainId });
 		let chain = chains.get(scope.chainId);
-		if (!chain) chains.set(scope.chainId, (chain = { scope, pin: pinOf(scope) }));
+		if (!chain) {
+			chain = { scope, pin: pinOf(scope), client: clientOf(scope.chainId) };
+			chains.set(scope.chainId, chain);
+		}
 		return { call, chain };
 	});
 	const answers = shareCalls<unknown>(
@@ -685,20 +706,20 @@ export async function readContracts<
 			const outcomes: CallOutcome<unknown>[] = [];
 			await Promise.all(
 				[...chains.values()].map(async (chain) => {
-					const { scope, pin } = chain;
+					const { scope, pin, client } = chain;
 					const places = unanswered.flatMap((index, place) =>
 						calls[index]!.chain === chain ? [place] : []
 					);
 					if (places.length === 0) return;
 					const contracts = places.map((place) => all[unanswered[place]!]!);
 					const ended = await sendAt<CallOutcome<unknown>[]>(
-						config,
+						client,
 						pin,
 						{ kind: 'batch', chainId: scope.chainId, scope, contracts },
 						() =>
-							multicallOf(config, scope.chainId).none
-								? eachAlone(config, scope, contracts, {})
-								: batchAlone(config, scope, contracts, {}),
+							multicallOf(client, scope.chainId, scope.blockNumber).none
+								? eachAlone(client, scope, contracts, {})
+								: batchAlone(client, scope, contracts, {}),
 						(each) => each.flatMap((one) => (one.status === 'failure' ? [one.error] : []))
 					).catch((thrown: unknown) => {
 						// The request failed, which is what each of its calls failed with
@@ -726,28 +747,23 @@ export async function readContracts<
 				)
 			)
 		: await Promise.all(answers);
-	return results as ReadContractsReturnType<contracts, allowFailure>;
+	return results as MulticallReturnType<contracts, allowFailure>;
 }
 
-/** wagmi's `getBalance` without its config, answered by the address */
-export function getBalance(
-	parameters: GetBalanceParameters<Config>
-): Promise<GetBalanceReturnType> {
-	const config = wagmiConfig();
+/** viem's `getBalance` without its client: what the address holds, in wei, answered by the address */
+export function getBalance(parameters: GetBalanceParameters & OnChain): Promise<bigint> {
 	const asked = onChain(parameters as GetBalanceParameters & CallScope);
+	const client = clientAsRead(asked.chainId);
 	const pin = pinOf(asked);
 	const { address, ...named } = asked;
 	const { chainId } = asked;
-	const [answer] = shareCalls<GetBalanceReturnType>(
+	const [answer] = shareCalls<bigint>(
 		[['balance', address, named, { pin: pin?.serial }]],
 		async () => [
 			{
 				status: 'success',
-				result: await sendAt<GetBalanceReturnType>(
-					config,
-					pin,
-					{ kind: 'balance', chainId, address },
-					() => wagmiGetBalance(config, asked as GetBalanceParameters)
+				result: await sendAt<bigint>(client(), pin, { kind: 'balance', chainId, address }, () =>
+					clientGetBalance(client(), sent(asked) as GetBalanceParameters)
 				)
 			}
 		]
@@ -756,29 +772,27 @@ export function getBalance(
 }
 
 /**
- * wagmi's `getBytecode` without its config, answered by the address: the code
- * at it, or undefined with none, at the block the reads are made at. So what
- * a transaction deployed is there for whoever reads after it, where a node
- * asked for `latest` may still answer from the block before.
+ * viem's `getCode` without its client, answered by the address: the code at it, or undefined with none, at the
+ * block the reads are made at. So what a transaction deployed is there for
+ * whoever reads after it, where a node asked for `latest` may still answer
+ * from the block before.
  */
-export function getBytecode(
-	parameters: GetBytecodeParameters<Config>
-): Promise<GetBytecodeReturnType> {
-	const config = wagmiConfig();
-	const asked = onChain(parameters as GetBytecodeParameters & CallScope);
+export function getCode(parameters: GetCodeParameters & OnChain): Promise<GetCodeReturnType> {
+	const asked = onChain(parameters as GetCodeParameters & CallScope);
+	const client = clientAsRead(asked.chainId);
 	const pin = pinOf(asked);
 	const { address, ...named } = asked;
 	const { chainId } = asked;
-	const [answer] = shareCalls<GetBytecodeReturnType>(
+	const [answer] = shareCalls<GetCodeReturnType>(
 		[['code', address, named, { pin: pin?.serial }]],
 		async () => [
 			{
 				status: 'success',
-				result: await sendAt<GetBytecodeReturnType>(
-					config,
+				result: await sendAt<GetCodeReturnType>(
+					client(),
 					pin,
 					{ kind: 'code', chainId, address },
-					() => wagmiGetBytecode(config, asked as GetBytecodeParameters)
+					() => clientGetCode(client(), sent(asked) as GetCodeParameters)
 				)
 			}
 		]
@@ -801,49 +815,68 @@ export async function minedCount({
 }): Promise<{ count: number; block: Block }> {
 	const block = await pinFor(chainId).block;
 	return {
-		count: await sendAtBlock<number>(wagmiConfig(), block, { kind: 'nonce', chainId, address }),
+		count: await sendAtBlock<number>(clientOf(chainId), block, { kind: 'nonce', chainId, address }),
 		block
 	};
 }
 
 /**
  * A read that has to be made as a simulation, since the function it calls is
- * not a view (one that writes as it answers, and is never sent):
- * wagmi's `simulateContract` without its config, answered by the call and
- * whoever it is made as. One that names no account is made as whoever the
- * wallet is connected as, which wagmi asks the connector as it sends: no key
- * can say who that is, so such a simulation is sent for each who asks and
- * answers nobody else (until 2026-12-24 it answered whoever asked the same
- * within the block, as whoever was connected by then). Never the simulation
- * before a send, which must see the chain as it is: that one is wagmi's own.
+ * not a view (one that writes as it answers, and is never sent): viem's
+ * `simulateContract` without its client, answered by the call and whoever it
+ * is made as. One that names no account is made as whoever signs, where the
+ * layer was told who and an account is connected (`configure({ signer })`),
+ * and as nobody otherwise: the account is part of the call either way, so
+ * whoever asks the same within the block is answered by it. Never the
+ * simulation before a send, which must see the chain as it is: that one is
+ * the write's own (write.ts).
  */
 export function simulateRead<
 	const abi extends Abi | readonly unknown[],
 	functionName extends ContractFunctionName<abi, 'nonpayable' | 'payable'>,
-	const args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>,
-	chainId extends Config['chains'][number]['id'] | undefined = undefined
+	const args extends ContractFunctionArgs<abi, 'nonpayable' | 'payable', functionName>
 >(
-	parameters: SimulateContractParameters<abi, functionName, args, Config, chainId>
-): Promise<SimulateContractReturnType<abi, functionName, args, Config, chainId>> {
-	type Answer = SimulateContractReturnType<abi, functionName, args, Config, chainId>;
-	const config = wagmiConfig();
-	const call = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
+	parameters: SimulateContractParameters<
+		abi,
+		functionName,
+		args,
+		Chain | undefined,
+		Chain | undefined,
+		Account | Address | undefined
+	> &
+		OnChain
+): Promise<
+	SimulateContractReturnType<abi, functionName, args, Chain | undefined, Account | undefined>
+> {
+	type Answer = SimulateContractReturnType<
+		abi,
+		functionName,
+		args,
+		Chain | undefined,
+		Account | undefined
+	>;
+	const named = onChain(parameters as unknown as ContractFunctionParameters & CallScope);
+	const account = named.account ?? settings.signer?.account() ?? undefined;
+	const call = account === undefined ? named : { ...named, account };
+	const client = clientAsRead(call.chainId);
 	const pin = pinOf(call);
-	const send = () =>
-		sendAt<Answer>(
-			config,
-			pin,
-			{ kind: 'simulation', chainId: call.chainId, call },
-			() =>
-				wagmiSimulateContract(
-					config,
-					call as Parameters<typeof wagmiSimulateContract>[1]
-				) as unknown as Promise<Answer>
-		);
-	if (!call.account) return send();
 	const [answer] = shareCalls<Answer>(
 		[['simulate', ...callKey(call, undefined, pin)]],
-		async () => [{ status: 'success', result: await send() }]
+		async () => [
+			{
+				status: 'success',
+				result: await sendAt<Answer>(
+					client(),
+					pin,
+					{ kind: 'simulation', chainId: call.chainId, call },
+					() =>
+						clientSimulateContract(
+							client(),
+							sent(call) as unknown as Parameters<typeof clientSimulateContract>[1]
+						) as unknown as Promise<Answer>
+				)
+			}
+		]
 	);
 	return answer!;
 }

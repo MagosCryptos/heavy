@@ -35,9 +35,9 @@ beforeEach(() => {
 	getBlockNumber = vi.fn().mockResolvedValue(0n);
 	vi.doMock('viem/actions', async (importOriginal) => ({
 		...(await importOriginal<typeof import('viem/actions')>()),
-		waitForTransactionReceipt
+		waitForTransactionReceipt,
+		getBlockNumber
 	}));
-	vi.doMock('@wagmi/core', () => ({ getBlockNumber }));
 });
 
 afterEach(() => {
@@ -299,7 +299,7 @@ describe('readsReachMinedBlock', () => {
 		await waiting;
 
 		expect(getBlockNumber).toHaveBeenCalledTimes(3);
-		expect(getBlockNumber).toHaveBeenCalledWith(wagmi, { chainId: 1, cacheTime: 0 });
+		expect(getBlockNumber).toHaveBeenCalledWith(CLIENT, { cacheTime: 0 });
 	});
 
 	// The block is a chain's: one mined on another chain holds nothing here
@@ -319,6 +319,32 @@ describe('readsReachMinedBlock', () => {
 		await readsReachMinedBlock();
 
 		expect(getBlockNumber).not.toHaveBeenCalled();
+		configure({ chain: before });
+	});
+
+	// The head is the chain's own: asked of another chain's node, the reads
+	// would be let by, or held, by a block that is none of theirs
+	it('asks the node of the chain the transaction was mined on', async () => {
+		const { noteMinedBlock, readsReachMinedBlock } = await load();
+		const { config, configure } = await import('#lib/web3state/config.js');
+		const before = config.chain;
+		const clientOn = (chainId: number) => ({ ...CLIENT, chainId });
+		configure({
+			chain: { id: () => 10 },
+			wagmi: {
+				...wagmi,
+				getClient: ({ chainId }: { chainId: number }) => clientOn(chainId)
+			} as never
+		});
+		noteMinedBlock(10, {
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
+		getBlockNumber.mockResolvedValue(100n);
+
+		await readsReachMinedBlock();
+
+		expect(getBlockNumber.mock.calls.map(([client]) => client)).toEqual([clientOn(10)]);
 		configure({ chain: before });
 	});
 

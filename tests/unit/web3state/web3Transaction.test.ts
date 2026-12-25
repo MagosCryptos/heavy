@@ -70,9 +70,7 @@ beforeEach(() => {
 	getBlockNumber = vi.fn().mockResolvedValue(0n);
 	vi.doMock('viem/actions', async (importOriginal) => ({
 		...(await importOriginal<typeof import('viem/actions')>()),
-		waitForTransactionReceipt
-	}));
-	vi.doMock('@wagmi/core', () => ({
+		waitForTransactionReceipt,
 		getTransactionReceipt,
 		getBlockNumber
 	}));
@@ -841,13 +839,10 @@ describe('the reads that follow a transaction', () => {
 		const readContract = vi.fn().mockResolvedValue(5n);
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt,
 			getTransactionReceipt,
 			getBlockNumber,
 			getBlock: async () => ({ number: 104n, hash: hashOf(104n) }),
-			getClient: () => undefined,
 			readContract
 		}));
 		const loaded = await load();
@@ -1327,12 +1322,21 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 	// the app had turned to, and its receipt was asked of the one before
 	it('writes on the chain its receipt is asked of, though its send waits and the app turns to another first', async () => {
 		const simulateContract = vi.fn().mockResolvedValue({});
+		const estimateGas = vi.fn().mockResolvedValue(21_000n);
 		const writeContract = vi.fn().mockResolvedValue(HASH);
 		vi.doMock('@wagmi/core', () => ({
+			writeContract
+		}));
+		vi.doMock('viem/actions', async (importOriginal) => ({
+			...(await importOriginal<typeof import('viem/actions')>()),
 			getTransactionReceipt,
 			getBlockNumber,
 			simulateContract,
-			writeContract
+			// Who signs has no code, so the write is sent with gas over its estimate
+			getBlock: async () => ({ number: 104n, hash: `0x${'0'.repeat(62)}68` }),
+			getCode: async () => undefined,
+			estimateGas,
+			waitForTransactionReceipt
 		}));
 		const { app, clients, known } = await between();
 		const { configure } = await import('#lib/web3state/config.js');
@@ -1370,10 +1374,13 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 		waited.resolve();
 		await run;
 
-		expect(
-			[simulateContract, writeContract].map((asked) => asked.mock.calls[0]![1].chainId)
-		).toEqual([1, 1]);
-		expect(clients).toEqual([1]);
+		// The simulation and the gas estimate go out through the client of the
+		// chain the transaction is of, as its code and its receipt are asked,
+		// and the wallet is asked to write on that chain
+		expect(writeContract.mock.calls[0]![1].chainId).toBe(1);
+		expect(simulateContract).toHaveBeenCalledTimes(1);
+		expect(estimateGas).toHaveBeenCalledTimes(1);
+		expect(new Set(clients)).toEqual(new Set([1]));
 		expect(known()).toEqual([
 			{ floor: 9_000n, nonces: [HASH] },
 			{ floor: null, nonces: [] }
@@ -1392,14 +1399,15 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 
 		app.chain = 10;
 		await expect(transaction.run()).rejects.toMatchObject({ reason: 'reverted' });
-		expect(getTransactionReceipt.mock.calls.map(([, asked]) => asked)).toEqual([
-			{ hash: HASH, chainId: 1 }
-		]);
-		expect(clients).toEqual([1, 1]);
+		// The receipt is looked for through the client of the chain it was sent on
+		expect(getTransactionReceipt.mock.calls.map(([, asked]) => asked)).toEqual([{ hash: HASH }]);
+		expect(clients).toEqual([1, 1, 1]);
 
 		getTransactionReceipt.mockResolvedValueOnce({ ...receipt, status: 'reverted', logs: [] });
 		await transaction.run();
 		expect(send).toHaveBeenCalledTimes(2);
-		expect(clients).toEqual([1, 1, 10]);
+		// What was sent on chain 1 is looked for and waited for there, each
+		// through that chain's client, and only the one sent anew is of chain 10
+		expect(clients).toEqual([1, 1, 1, 1, 10]);
 	});
 });

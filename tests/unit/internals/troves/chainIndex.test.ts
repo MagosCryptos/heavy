@@ -92,17 +92,17 @@ beforeEach(() => {
 	chain = [emptyBranch(), emptyBranch(), emptyBranch()];
 	reads = [];
 	failOwnerOf = new Set();
-	vi.doMock('@wagmi/core', () => ({
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
 		getBlockNumber: async () => 1n,
 		getBlock: async () => ({
 			number: 1n,
 			hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 		}),
-		getClient: () => undefined,
 		readContract: vi.fn(async (_config, { address, functionName, args }) =>
 			call(address, functionName, args)
 		),
-		readContracts: vi.fn(async (_config, { contracts, allowFailure = true }) =>
+		multicall: vi.fn(async (_config, { contracts, allowFailure = true }) =>
 			contracts.map(
 				({
 					address,

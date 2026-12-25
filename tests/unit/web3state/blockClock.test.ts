@@ -4,6 +4,7 @@ import { floorOf, minedAt, pinFor } from '#lib/web3state/position.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import { blockAt, headAt } from '../../mocks/blocks.js';
 import { config, configure, blockTimeOf } from '#lib/web3state/config.js';
+import { testClient } from '../../mocks/testClient.js';
 
 // How the head is asked for is the test's own: the real one asks a node
 // (head.ts), through the config the layer was told
@@ -71,7 +72,7 @@ describe('the block clock', () => {
 		configure({
 			wagmi: {
 				chains: [{ id: 1 }, { id: 10, blockTime: 2_000 }],
-				getClient: () => undefined
+				getClient: () => testClient
 			} as never,
 			chain: { id: () => reading }
 		});
@@ -314,7 +315,7 @@ describe('the block clock', () => {
 		it('asks for the head once none was pushed for a block’s time of the chain', async () => {
 			const told = config.wagmi;
 			configure({
-				wagmi: { chains: [{ id: 1, blockTime: 2_000 }], getClient: () => undefined } as never
+				wagmi: { chains: [{ id: 1, blockTime: 2_000 }], getClient: () => testClient } as never
 			});
 			try {
 				const tick = vi.fn();

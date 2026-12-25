@@ -17,25 +17,20 @@ import { contractAddress } from '../../../mocks/realAbis.js';
 // Mock wagmi
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),
-	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' })
+	waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
+	readContract: vi.fn(),
+	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
 // What a step's `send` is handed here in place of the one its transaction would
 // hand it: the call, checked against its ABI, goes to the test's mock
 const mockWriteContract = vi.fn(async (..._asked: unknown[]) => '0xmockhash' as `0x${string}`);
 const writeContract = standInWriteContract(mockWriteContract);
 
-vi.mock('@wagmi/core', async () => {
-	return {
-		readContract: vi.fn(),
-		getBlockNumber: vi.fn().mockResolvedValue(0n)
-	};
-});
-
 vi.mock('#lib/internals/web3/index.js', async () => {
 	const { placeholderContracts } = await import('../../../mocks/realAbis.js');
 	return {
 		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-		wagmiConfig: { chains: [], getClient: () => ({}) },
+		wagmiConfig: { chains: [], getClient: () => testClient },
 		getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
 		...placeholderContracts()
 	};
@@ -62,6 +57,7 @@ import {
 	claimBribesRecipe
 } from '#lib/internals/recipes/index.js';
 import { recipeTitle } from '#lib/internals/recipes/defineRecipe.js';
+import { testClient } from '../../../mocks/testClient.js';
 
 describe('Transaction Flow Definitions', () => {
 	describe('openBorrowRecipe', () => {
@@ -403,7 +399,7 @@ describe('Transaction Flow Steps', () => {
 		// provideToSP moves the BOLD with sendToPool, which checks no allowance,
 		// so a deposit from an account that approved nothing is one transaction
 		it('deposits to the branch stability pool with no approval', async () => {
-			const { readContract } = await import('@wagmi/core');
+			const { readContract } = await import('viem/actions');
 			vi.mocked(readContract).mockResolvedValue(0n);
 			const { getEarnDepositSteps } = await import('#lib/internals/recipes/earnDeposit.js');
 

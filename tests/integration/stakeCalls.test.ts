@@ -10,16 +10,20 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
  */
 
 const sent = vi.hoisted(() => ({
-	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
 	readContract: vi.fn(),
 	readContracts: vi.fn()
 }));
-vi.mock('@wagmi/core', () => sent);
+// The layer reads through viem's actions: a batch goes out as its `multicall`
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
+	getBlock: sent.getBlock,
+	readContract: sent.readContract,
+	multicall: sent.readContracts
+}));
 vi.mock('#lib/internals/web3/index.js', () => ({
 	wagmiConfig: {},
 	getProtocolContract: () => ({ abi: [], address: '0x00000000000000000000000000000000000000aa' })

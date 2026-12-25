@@ -3,11 +3,10 @@
 // transaction alone hands out (`WriteContract`): nothing outside the layer has
 // one that is no transaction's
 
+import { clientEstimateGas, clientSimulateContract } from './clientActions.js';
 import {
 	ConnectorNotConnectedError,
 	encodeFunctionData,
-	wagmiEstimateGas,
-	wagmiSimulateContract,
 	wagmiWriteContract,
 	type Abi,
 	type Address,
@@ -17,7 +16,7 @@ import {
 	type Hash,
 	type WriteContractParameters
 } from './sharedPackages.js';
-import { config, signerSettings, wagmiConfig } from './config.js';
+import { clientOf, config, signerSettings, wagmiConfig } from './config.js';
 import { isPlainAccount } from './plainAccount.js';
 import { revertOf } from './revert.js';
 
@@ -81,18 +80,16 @@ async function gasWithHeadroom(
 	},
 	minimum: bigint
 ): Promise<bigint | undefined> {
-	const wagmi = wagmiConfig();
 	const { account, chainId: chain } = parameters;
 	const sender = typeof account === 'string' ? account : account?.address;
 	if (!sender) return undefined;
 	try {
 		if (!(await isPlainAccount({ address: sender, chainId: chain }))) return undefined;
-		const estimate = await wagmiEstimateGas(wagmi, {
+		const estimate = await clientEstimateGas(clientOf(chain), {
 			account: sender,
 			to: parameters.address,
 			data: encodeFunctionData(parameters),
-			value: parameters.value,
-			chainId: chain
+			value: parameters.value
 		});
 		// What the app said every write gets (`configure({ gasHeadroom })`; a
 		// quarter or 100k unless it did), or what this call asked for at least
@@ -162,10 +159,13 @@ export function writeContractOn(chain: number): WriteContract {
 		const parameters = { ...named, account, chainId: chain } as typeof named;
 
 		try {
-			await wagmiSimulateContract(wagmi, {
-				...parameters,
+			// On the chain's client, as every read is: the chain said which,
+			// and is no parameter of viem's
+			const { chainId: _chain, ...call } = parameters;
+			await clientSimulateContract(clientOf(chain), {
+				...call,
 				abi: withErrors(parameters.abi as Abi, errors)
-			} as Parameters<typeof wagmiSimulateContract>[1]);
+			} as unknown as Parameters<typeof clientSimulateContract>[1]);
 		} catch (error) {
 			if (revertOf(error)) simulationReverts.add(error as Error);
 			throw error;

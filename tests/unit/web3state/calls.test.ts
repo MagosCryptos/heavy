@@ -9,6 +9,7 @@ import {
 import { drop, invalidate } from '#lib/web3state/invalidation.js';
 import { blockTimeOf, config, configure } from '#lib/web3state/config.js';
 import { collect } from '../../mocks/collector.js';
+import { testClient } from '../../mocks/testClient.js';
 
 // The timings the layer was told (tests/setup.ts)
 const BLOCK_TIME_MS = blockTimeOf(1);
@@ -83,7 +84,7 @@ describe('what the chain answered a call with', () => {
 		const told = config.wagmi;
 		beforeEach(() =>
 			configure({
-				wagmi: { chains: [{ id: 1, blockTime: 2_000 }], getClient: () => undefined } as never
+				wagmi: { chains: [{ id: 1, blockTime: 2_000 }], getClient: () => testClient } as never
 			})
 		);
 		afterEach(() => configure({ wagmi: told }));

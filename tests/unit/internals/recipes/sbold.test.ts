@@ -43,14 +43,16 @@ function mockModules(sboldAddress: string) {
 		PUBLIC_CONTRACT_SBOLD: sboldAddress
 	}));
 	vi.doMock('@wagmi/core', async (importOriginal) => ({
-		...(await importOriginal<typeof import('@wagmi/core')>()),
+		...(await importOriginal<typeof import('@wagmi/core')>())
+	}));
+	vi.doMock('viem/actions', async (importOriginal) => ({
+		...(await importOriginal<typeof import('viem/actions')>()),
 		readContract: mockReadContract,
 		getBlockNumber: vi.fn().mockResolvedValue(0n),
 		getBlock: vi.fn().mockResolvedValue({
 			number: 0n,
 			hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
-		}),
-		getClient: vi.fn()
+		})
 	}));
 }
 

@@ -20,14 +20,14 @@ vi.mock('#lib/internals/graphql/index.js', async (importOriginal) => {
 // multicall, not a query.
 const mockReadContracts = vi.fn();
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('viem/actions', async (importOriginal) => ({
+	...(await importOriginal<typeof import('viem/actions')>()),
 	getBlockNumber: async () => 1n,
 	getBlock: async () => ({
 		number: 1n,
 		hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 	}),
-	getClient: () => undefined,
-	readContracts: (...args: unknown[]) => mockReadContracts(...args)
+	multicall: (...args: unknown[]) => mockReadContracts(...args)
 }));
 
 vi.mock('#lib/internals/web3/index.js', () => ({

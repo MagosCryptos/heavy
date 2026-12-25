@@ -3,6 +3,7 @@ import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
+import { testClient } from '../mocks/testClient.js';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -51,9 +52,7 @@ describe('flowContext — replaced transactions', () => {
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args)
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			// None of the account's transactions waits to be mined
 			getTransactionCount: async () => 0,
 			getBlockNumber: async () => 1n,
@@ -61,7 +60,6 @@ describe('flowContext — replaced transactions', () => {
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
 
@@ -77,7 +75,7 @@ describe('flowContext — replaced transactions', () => {
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,
@@ -171,9 +169,7 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
-			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args)
-		}));
-		vi.doMock('@wagmi/core', () => ({
+			waitForTransactionReceipt: (...args: never[]) => mockWaitForTransactionReceipt(...args),
 			// None of the account's transactions waits to be mined
 			getTransactionCount: async () => 0,
 			getBlockNumber: async () => 1n,
@@ -181,7 +177,6 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 				number: 1n,
 				hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
 			}),
-			getClient: () => undefined,
 			getTransactionReceipt: mockGetTransactionReceipt
 		}));
 
@@ -197,7 +192,7 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { chains: [], getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => testClient },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,

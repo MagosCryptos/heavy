@@ -3,15 +3,16 @@ import type { Config } from '@wagmi/core';
 
 // The layer is told as the root layout tells it when the app starts, each
 // time it is loaded: a test that resets the modules loads it anew, and that
-// one is told too. The config is one no chain answers through: a test
-// replaces wagmi's functions, which are handed it, or tells the layer a
-// config of its own (`configure({ wagmi })`)
+// one is told too. The config is one no chain answers through: it holds a
+// stand-in client for each chain, which the viem actions a test replaces are
+// handed, or the test tells the layer a config of its own (`configure({ wagmi })`)
 vi.mock('#lib/web3state/config.js', async (importOriginal) => {
 	const layer = await importOriginal<typeof import('#lib/web3state/config.js')>();
 	const { WEB3STATE_TIMINGS } = await import('#lib/utils/timing.js');
+	const { getTestClient } = await import('./mocks/testClient.js');
 	layer.configure({
 		...WEB3STATE_TIMINGS,
-		wagmi: { chains: [], getClient: () => undefined } as unknown as Config
+		wagmi: { chains: [], getClient: getTestClient } as unknown as Config
 	});
 	return layer;
 });
@@ -30,7 +31,7 @@ globalThis.fetch = (input) => {
 // What a test read is not cached for the next test.
 // Only that: the state objects live for the whole file, as for the life of a page.
 // The layer is loaded here, not as this file is: loaded before a test file's
-// mocks are made, what of it reaches the chain would keep the real wagmi
+// mocks are made, what of it reaches the chain would keep the real viem
 afterEach(async () => {
 	const { emptyCache } = await import('#lib/web3state/testing.svelte.js');
 	emptyCache();

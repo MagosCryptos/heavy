@@ -45,5 +45,5 @@ export async function readStakingRewards(account: Address): Promise<StakingRewar
 		getBalance({ address: proxy })
 	]);
 
-	return { lusd: pendingLusd + proxyLusd, eth: pendingEth + proxyEth.value, staked: stake > 0n };
+	return { lusd: pendingLusd + proxyLusd, eth: pendingEth + proxyEth, staked: stake > 0n };
 }
