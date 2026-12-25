@@ -3,7 +3,8 @@ import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
-import { headMovingOn } from '../../mocks/blocks.js';
+import { headAt, headMovingOn } from '../../mocks/blocks.js';
+import { settled } from '../../mocks/settled.js';
 
 /**
  * The account page: balances and every position, for the connected wallet
@@ -616,23 +617,17 @@ describe('account page: the connected wallet', () => {
 // A liquidation or a redemption, someone else's transaction, stayed off the
 // page until it was left
 describe('account page: while it is open', () => {
-	let polls: { tick: () => void; ms: number; stopped: boolean }[];
-
-	beforeEach(() => {
-		polls = [];
-		vi.doMock('#lib/web3state/poll.js', () => ({
-			poll: (tick: () => void, ms: number) => {
-				const entry = { tick, ms, stopped: false };
-				polls.push(entry);
-				return () => (entry.stopped = true);
-			}
-		}));
-	});
+	// A block lands: its head is pushed to the layer the page was loaded
+	// with, as the app's subscription to new heads pushes one, and the
+	// layer's own clock beats for it. Later than any head the mocked chain
+	// says, so it is always a new block
+	let pushed = 1_000_000n;
+	const aBlockLands = async () =>
+		(await import('#lib/web3state/index.js')).chainHeadSeen(headAt(++pushed));
 
 	it(
 		'reads the loans, deposits and claimable collateral again once a block, and stops when it is left',
 		async () => {
-			const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 			// What the first read listed, which a read again is given: the
 			// subgraph is asked once for the account
 			const listing = { account: OWN.toLowerCase(), source: 'chain', targets: [] };
@@ -651,8 +646,7 @@ describe('account page: while it is open', () => {
 				);
 			const [loans, deposits, surplus, stake] = reads();
 
-			expect(polls.map((p) => p.ms)).toEqual([BLOCK_TIME_MS]);
-			polls[0]!.tick();
+			await aBlockLands();
 			// The stake too: a value made from a reader is read once a block
 			await vi.waitFor(() =>
 				expect(reads()).toEqual([loans! + 1, deposits! + 1, surplus! + 3, stake! + 1])
@@ -660,9 +654,14 @@ describe('account page: while it is open', () => {
 
 			expect(readAccountTroves).toHaveBeenLastCalledWith(OWN, listing);
 
-			// A showing ends a moment after the page that showed is gone
+			// A showing ends a moment after the page that showed is gone: the
+			// next block reads nothing
 			cleanup?.();
-			await vi.waitFor(() => expect(polls[0]!.stopped).toBe(true));
+			await settled();
+			const left = reads();
+			await aBlockLands();
+			await settled();
+			expect(reads()).toEqual(left);
 		},
 		MOUNT_TEST_TIMEOUT
 	);
@@ -678,7 +677,7 @@ describe('account page: while it is open', () => {
 			readEarnPositions.mockReturnValue(new Promise(() => {}));
 			getCollateralSurplus.mockReturnValue(new Promise(() => {}));
 			readTokenBalances.mockReturnValue(new Promise(() => {}));
-			polls[0]!.tick();
+			await aBlockLands();
 			await vi.waitFor(() => expect(readEarnPositions.mock.calls.length).toBeGreaterThan(1));
 			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBeGreaterThan(1));
 
@@ -698,7 +697,7 @@ describe('account page: while it is open', () => {
 			);
 
 			readEarnPositions.mockReturnValue(new Promise(() => {}));
-			polls[0]!.tick();
+			await aBlockLands();
 			await vi.waitFor(() => expect(readEarnPositions.mock.calls.length).toBeGreaterThan(1));
 
 			expect(target.textContent).toContain('The stability pool deposits couldn');

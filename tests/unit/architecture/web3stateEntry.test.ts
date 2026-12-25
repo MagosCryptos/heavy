@@ -31,13 +31,11 @@ const BEHIND_THE_DOORS: Record<string, string[]> = {
 	// How the layer is told again each time it is loaded: a mock of the file
 	// that holds what it was told, which configures the real one (`vi.resetModules`
 	// hands a test a layer nobody has told anything)
-	'tests/setup.ts': ['config.js'],
-	// The layer's timers and its beat, replaced to be run by hand, and to see
-	// one stopped. To be driven by the clock a test fakes and by heads it
-	// pushes (`chainHeadSeen`) before the layer is taken out
-	'tests/integration/troves-state.test.ts': ['blockClock.js', 'poll.js'],
-	'tests/integration/flowContext-waiting.test.ts': ['poll.js'],
-	'tests/components/routes/account.test.ts': ['poll.js']
+	'tests/setup.ts': ['config.js']
+	// Until 2026-12-25 three tests replaced the layer's timers and its beat
+	// (`poll.js`, `blockClock.js`) to run a tick by hand and to see one
+	// stopped. They have a block land (`chainHeadSeen`, the index's) and
+	// assert that nothing more is read
 };
 
 /** The files of `layer` that the text of `file` imports, loads or replaces, by path */

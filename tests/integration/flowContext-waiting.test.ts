@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import { settled } from '../mocks/settled.js';
+import { headAt } from '../mocks/blocks.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
 
@@ -30,15 +31,19 @@ function waiting(count: number) {
 	);
 }
 let everythingRead: ReturnType<typeof vi.fn<() => void>>;
-// The recheck the held flow schedules, run by hand
-let recheck: (() => void) | null;
-let stopRechecking: ReturnType<typeof vi.fn>;
+// A held flow counts again once a block: a test has a block land, pushed as
+// the app's subscription to new heads pushes one, and the layer's own clock
+// beats for it. Its timer never fires in a test this short
+let head: bigint;
+let aBlockLands: () => void;
 
 async function importContext() {
 	const flowContext = await makeFlowContext();
 	// What a value that names a tag registers: only a landing, of which nothing
 	// is known, has it read again in these tests
 	(await import('#lib/web3state/testing.svelte.js')).onInvalidate('legacy', everythingRead);
+	const { chainHeadSeen } = await import('#lib/web3state/index.js');
+	aBlockLands = () => chainHeadSeen(headAt(++head));
 	return flowContext;
 }
 
@@ -57,11 +62,18 @@ async function startHeld(
 	return { send, started };
 }
 
-/** Run one recheck, and let its count land */
-async function runRecheck() {
-	expect(recheck).not.toBeNull();
-	recheck!();
+/** A block lands, and the count it has a held flow make lands too */
+async function aBlockLater() {
+	aBlockLands();
 	await settled();
+}
+
+/** Whether a block that lands now has anything counted: a flow no longer held counts nothing */
+async function countsAtTheNextBlock() {
+	await settled();
+	getTransactionCount.mockClear();
+	await aBlockLater();
+	return getTransactionCount.mock.calls.length > 0;
 }
 
 describe('flowContext with transactions waiting to be mined', () => {
@@ -74,8 +86,8 @@ describe('flowContext with transactions waiting to be mined', () => {
 		getTransactionCount = vi.fn();
 		waiting(1);
 		everythingRead = vi.fn<() => void>();
-		recheck = null;
-		stopRechecking = vi.fn();
+		// The chain's head as the mocked wagmi says it
+		head = 1n;
 
 		vi.doMock('viem/actions', async (importOriginal) => ({
 			...(await importOriginal<typeof import('viem/actions')>()),
@@ -113,12 +125,6 @@ describe('flowContext with transactions waiting to be mined', () => {
 					}
 				}) satisfies StateMock
 		);
-		vi.doMock('#lib/web3state/poll.js', () => ({
-			poll: (tick: () => void) => {
-				recheck = tick;
-				return stopRechecking;
-			}
-		}));
 	});
 
 	it('holds the flow, and sends nothing, while one is waiting', async () => {
@@ -133,7 +139,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		expect(send).not.toHaveBeenCalled();
 	});
 
-	it('sends anyway on confirm, and stops rechecking', async () => {
+	it('sends anyway on confirm, and counts no more', async () => {
 		const flowContext = await importContext();
 		const { send, started } = await startHeld(flowContext);
 
@@ -142,7 +148,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		expect(await started).toBe(true);
 		expect(send).toHaveBeenCalledTimes(1);
 		expect(flowContext.flow?.status).toBe('success');
-		expect(stopRechecking).toHaveBeenCalled();
+		expect(await countsAtTheNextBlock()).toBe(false);
 	});
 
 	it('goes on to the review after Send anyway, and sends on its Confirm', async () => {
@@ -165,7 +171,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		const { send, started } = await startHeld(flowContext);
 
 		waiting(0);
-		await runRecheck();
+		await aBlockLater();
 
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();
@@ -173,7 +179,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		expect(flowContext.flow?.spent).toBe(true);
 		expect(flowContext.flow?.error).toContain('Start again');
 		expect(everythingRead).toHaveBeenCalledTimes(1);
-		expect(stopRechecking).toHaveBeenCalled();
+		expect(await countsAtTheNextBlock()).toBe(false);
 
 		// Retry would send the steps built before it
 		await flowContext.retry();
@@ -188,7 +194,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		getTransactionCount.mockImplementation(async (_config, { blockTag }) =>
 			blockTag === 'pending' ? SENT + 1 : SENT - 1
 		);
-		await runRecheck();
+		await aBlockLater();
 
 		expect(flowContext.flow?.status === 'held').toBe(true);
 		expect(flowContext.flow?.waiting).toBe(2);
@@ -202,7 +208,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 
 		getTransactionCount.mockRejectedValue(new Error('RPC down'));
 		const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
-		await runRecheck();
+		await aBlockLater();
 		logged.mockRestore();
 
 		expect(flowContext.flow?.status === 'held').toBe(true);
@@ -218,7 +224,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		let land: () => void = () => {};
 		const landed = new Promise<number>((resolve) => (land = () => resolve(SENT)));
 		getTransactionCount.mockImplementation(() => landed);
-		recheck!();
+		aBlockLands();
 		flowContext.confirm();
 		land();
 
@@ -228,7 +234,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		expect(flowContext.flow?.spent).toBe(false);
 	});
 
-	it('sends nothing, and stops rechecking, when the held flow is cancelled', async () => {
+	it('sends nothing, and counts no more, when the held flow is cancelled', async () => {
 		const flowContext = await importContext();
 		const { send, started } = await startHeld(flowContext);
 
@@ -237,7 +243,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		expect(await started).toBe(false);
 		expect(send).not.toHaveBeenCalled();
 		expect(flowContext.flow).toBeNull();
-		expect(stopRechecking).toHaveBeenCalled();
+		expect(await countsAtTheNextBlock()).toBe(false);
 	});
 
 	// The transactions it was held behind are the old account's
@@ -260,7 +266,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 		await flowContext.startFlow(request, makeRecipe([{ id: 's1', label: 'Deposit', send }]));
 
 		expect(send).toHaveBeenCalledTimes(1);
-		expect(recheck).toBeNull();
+		expect(await countsAtTheNextBlock()).toBe(false);
 	});
 
 	// The count is a warning: one that fails, with none made before, is none

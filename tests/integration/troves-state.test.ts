@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { invalidate } from '#lib/web3state/index.js';
+import { chainHeadSeen, invalidate } from '#lib/web3state/index.js';
 import { troves } from '#lib/state/loans/troves.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -7,6 +7,7 @@ import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/inde
 import { parse, print } from 'graphql';
 import { flushSync } from 'svelte';
 import { settled } from '../mocks/settled.js';
+import { headAt } from '../mocks/blocks.js';
 import { show } from '#lib/web3state/testing.svelte.js';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 
@@ -89,19 +90,11 @@ const mockFindTroveById = vi.fn();
 vi.mock('#lib/internals/troves/lookup.js', () => ({
 	findTroveById: (...args: unknown[]) => mockFindTroveById(...args)
 }));
-// No timer of its own runs: a test ticks the block clock by hand
-vi.mock('#lib/web3state/poll.js', () => ({ poll: () => vi.fn() }));
-// What is read once a block is on the block clock's beat
-const blockTicks: { tick: () => void; stop: ReturnType<typeof vi.fn> }[] = [];
-vi.mock('#lib/web3state/blockClock.js', () => ({
-	everyBlock: (tick: () => void) => {
-		const stop = vi.fn();
-		blockTicks.push({ tick, stop });
-		return stop;
-	},
-	// What the test kit empties after each test: this clock keeps no beat
-	forgetBeats: () => {}
-}));
+// What is read once a block is read as a block lands: a test has the chain's
+// head pushed, as the app's subscription to new heads does, and the layer's
+// own clock beats for it. Its timer never fires in a test this short
+let head = 100n;
+const aBlockLands = () => chainHeadSeen(headAt(++head));
 
 function latestTroveData(entireDebt: bigint, entireColl: bigint) {
 	return {
@@ -495,19 +488,20 @@ describe('troves', () => {
 			);
 			await loadLoans([mockTrove]);
 
-			const watched = blockTicks.at(-1)!;
-
 			// Redeemed meanwhile
 			mockGetLatestTroveData.mockResolvedValue(
 				latestTroveData(4_000000000000000000000n, 2000000000000000000n)
 			);
-			watched.tick();
+			aBlockLands();
 			await vi.waitFor(() => expect(troves.troves[0]!.debt).toBe(4_000000000000000000000n));
 			expect(troves.troves[0]!.deposit).toBe(2000000000000000000n);
 
 			leave();
 			await settled();
-			expect(watched.stop).toHaveBeenCalledTimes(1);
+			mockGetLatestTroveData.mockClear();
+			aBlockLands();
+			await settled();
+			expect(mockGetLatestTroveData).not.toHaveBeenCalled();
 		});
 
 		// Each tick replaced the read still running, so on a slow RPC no live
@@ -517,7 +511,6 @@ describe('troves', () => {
 				latestTroveData(10_000000000000000000000n, 5000000000000000000n)
 			);
 			await loadLoans([mockTrove]);
-			const watched = blockTicks.at(-1)!;
 			mockGetLatestTroveData.mockClear();
 			let land!: () => void;
 			mockGetLatestTroveData.mockReturnValueOnce(
@@ -526,10 +519,10 @@ describe('troves', () => {
 				})
 			);
 
-			watched.tick();
+			aBlockLands();
 			await vi.waitFor(() => expect(mockGetLatestTroveData).toHaveBeenCalledTimes(1));
 			// The next block comes while it is still out
-			watched.tick();
+			aBlockLands();
 			land();
 
 			await vi.waitFor(() => expect(troves.troves[0]!.debt).toBe(4_000000000000000000000n));
@@ -1220,7 +1213,7 @@ describe('troves: listing from the chain when the subgraph fails', () => {
 		expect(troves.activeTroves[0]!.debt).toBe(9000n * 10n ** 18n);
 
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
-		blockTicks.at(-1)!.tick();
+		aBlockLands();
 
 		await vi.waitFor(() => expect(troves.activeTroves[0]!.debt).toBe(7000n * 10n ** 18n));
 	});
@@ -1231,7 +1224,7 @@ describe('troves: listing from the chain when the subgraph fails', () => {
 		list(OWNER);
 		await settled();
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(7000n * 10n ** 18n, 3n * 10n ** 18n));
-		blockTicks.at(-1)!.tick();
+		aBlockLands();
 		await vi.waitFor(() => expect(troves.activeTroves[0]!.debt).toBe(7000n * 10n ** 18n));
 
 		mockGetLatestTroveData.mockResolvedValue(latestTroveData(5000n * 10n ** 18n, 3n * 10n ** 18n));
@@ -1439,7 +1432,6 @@ describe('GraphQL integration', () => {
 
 		// The subgraph's listing, and a walk of the chain for what it lacks
 		it('lists the loans and checks the chain once while a page shows them, however many blocks pass', async () => {
-			const onTheBeatBefore = blockTicks.length;
 			mockGetLatestTroveData.mockResolvedValue(latestTroveData(10_000n, 5n));
 			await loadLoans([mockTrove]);
 			const [listings, checks] = [
@@ -1451,7 +1443,7 @@ describe('GraphQL integration', () => {
 			mockGetLatestTroveData.mockClear();
 
 			for (let block = 0; block < 3; block++) {
-				for (const { tick } of blockTicks.slice(onTheBeatBefore)) tick();
+				aBlockLands();
 				await settled();
 			}
 
