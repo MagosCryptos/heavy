@@ -98,6 +98,26 @@ export function buildLoanView(trove: Loan, price: number | undefined): LoanView 
 	};
 }
 
+/**
+ * A loan as a `PositionCard` shows it, for every page that lists loans: the
+ * page adds where the card leads. A redemption is said on the card, since the
+ * risk beside it is low then (the debt was repaid), while the rate of a loan
+ * left under the minimum debt is locked until its owner acts.
+ */
+export function loanCard(trove: Loan, price: number | undefined) {
+	const view = buildLoanView(trove, price);
+	return {
+		type: 'borrow' as const,
+		collateralSymbol: view.collateralSymbol,
+		collateralAmount: view.collateralAmount,
+		debtAmount: view.debtAmount,
+		interestRate: view.interestRate,
+		ltv: view.ltv,
+		riskLevel: view.riskLevel,
+		tag: trove.isZombie ? 'Redeemed below minimum' : trove.status === 'redeemed' ? 'Redeemed' : null
+	};
+}
+
 /** The loans still open: active, or partly redeemed. A closed or liquidated one is history. */
 export function liveLoans(troves: Loan[]): Loan[] {
 	return troves.filter((trove) => isLiveTroveStatus(trove.status));

@@ -380,6 +380,26 @@ describe('dashboard loan cards', () => {
 		MOUNT_TEST_TIMEOUT
 	);
 
+	// It showed a green "Low" risk alone, while the loan's rate was locked
+	it(
+		'says a loan was redeemed, and whether below the minimum',
+		async () => {
+			price = 2000;
+			activeTroves = [
+				{ ...trove, id: '1:1', troveId: '1', status: 'redeemed', isZombie: true },
+				{ ...trove, id: '1:2', troveId: '2', status: 'redeemed' },
+				{ ...trove, id: '1:3', troveId: '3' }
+			];
+			const target = await mountPage();
+
+			const tags = [...target.querySelectorAll('.position-card')]
+				.filter((card) => card.textContent?.includes('Borrow Position'))
+				.map((card) => card.querySelector('.tag')?.textContent ?? null);
+			expect(tags).toEqual(['Redeemed below minimum', 'Redeemed', null]);
+		},
+		MOUNT_TEST_TIMEOUT
+	);
+
 	// A lastGoodPrice fallback looked the same as the oracle's current price
 	it(
 		'marks a price that is the last one recorded, not the oracle’s current one',

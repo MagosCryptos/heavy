@@ -15,7 +15,7 @@
 	import { viewedAccount } from '#lib/state/account/viewedAccount.svelte.js';
 	import { payoutSymbol } from '#lib/state/deployment/deployment.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';
-	import { buildLoanView, liveLoans } from '#lib/state/loans/loanView.js';
+	import { liveLoans, loanCard } from '#lib/state/loans/loanView.js';
 	import {
 		getAllTroveExplorerLinks,
 		getTroveNftExplorerUrl
@@ -84,22 +84,12 @@
 	}
 
 	const loanCards = $derived(
-		liveLoans(troveList).map((t) => {
-			const view = buildLoanView(t, prices.getPrice(t.collateralSymbol as CollateralSymbol));
-			return {
-				key: `${t.collateralIndex}:${t.troveId}`,
-				type: 'borrow' as const,
-				collateralSymbol: t.collateralSymbol,
-				collateralAmount: view.collateralAmount,
-				debtAmount: view.debtAmount,
-				interestRate: view.interestRate,
-				ltv: view.ltv,
-				riskLevel: view.riskLevel,
-				tag: t.isZombie ? 'Redeemed below minimum' : t.status === 'redeemed' ? 'Redeemed' : null,
-				href: loanHref(t),
-				external: !isOwn
-			};
-		})
+		liveLoans(troveList).map((t) => ({
+			key: `${t.collateralIndex}:${t.troveId}`,
+			...loanCard(t, prices.getPrice(t.collateralSymbol as CollateralSymbol)),
+			href: loanHref(t),
+			external: !isOwn
+		}))
 	);
 
 	// A deposit liquidations used up can still hold gains to claim

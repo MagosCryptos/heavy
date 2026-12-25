@@ -25,7 +25,7 @@
 	} from '#lib/state/index.js';
 	import { isSboldEnabled, isYboldEnabled, yboldLink } from '#lib/state/deployment/deployment.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
-	import { buildLoanView } from '#lib/state/loans/loanView.js';
+	import { loanCard } from '#lib/state/loans/loanView.js';
 	import { formatNumber, formatTvl, formatCompact } from '#lib/utils/format.js';
 	import { maxLtvLabel } from '#lib/state/loans/positionAssessment.js';
 	import { findBranch, payoutSymbol } from '#lib/state/deployment/deployment.js';
@@ -45,19 +45,10 @@
 	// Map troves to borrow position cards. Without a price, LTV and risk show
 	// as unknown rather than as 0% and a guess.
 	const borrowPositionCards = $derived(
-		troves.activeTroves.map((t) => {
-			const view = buildLoanView(t, prices.getPrice(t.collateralSymbol as CollateralSymbol));
-			return {
-				type: 'borrow' as const,
-				collateralSymbol: t.collateralSymbol,
-				collateralAmount: view.collateralAmount,
-				debtAmount: view.debtAmount,
-				interestRate: view.interestRate,
-				ltv: view.ltv,
-				riskLevel: view.riskLevel,
-				href: resolve('loan/colldebt/') + `?coll=${t.collateralIndex}&trove=${t.troveId}`
-			};
-		})
+		troves.activeTroves.map((t) => ({
+			...loanCard(t, prices.getPrice(t.collateralSymbol as CollateralSymbol)),
+			href: resolve('loan/colldebt/') + `?coll=${t.collateralIndex}&trove=${t.troveId}`
+		}))
 	);
 
 	// Map earn positions to PositionCard format. A deposit liquidations used
