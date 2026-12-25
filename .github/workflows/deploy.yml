@@ -46,12 +46,13 @@ jobs:
           PUBLIC_WALLET_CONNECT_PROJECT_ID: ${{ secrets.PUBLIC_WALLET_CONNECT_PROJECT_ID }}
           PUBLIC_SUBGRAPH_URL: ${{ secrets.PUBLIC_SUBGRAPH_URL }}
         run: |
-          for name in PUBLIC_WALLET_CONNECT_PROJECT_ID PUBLIC_SUBGRAPH_URL; do
-            if [ -z "${!name}" ]; then
-              echo "::error::The repository secret $name is not set (README, Deploying)"
-              exit 1
-            fi
-          done
+          if [ -z "$PUBLIC_WALLET_CONNECT_PROJECT_ID" ]; then
+            echo "::error::The repository secret PUBLIC_WALLET_CONNECT_PROJECT_ID is not set: no wallet could connect (README, Deploying)"
+            exit 1
+          fi
+          if [ -z "$PUBLIC_SUBGRAPH_URL" ]; then
+            echo "::warning::The repository secret PUBLIC_SUBGRAPH_URL is not set: the site runs on chain reads, with a banner (README, Deploying)"
+          fi
           bun run build
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

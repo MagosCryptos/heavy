@@ -49,10 +49,10 @@ Heavy has no server: every page reads the wallet, the RPC and the subgraph from 
 
 ### GitHub Pages: bold.magoscryptos.dev
 
-`.github/workflows/deploy.yml` checks, tests and builds each push to `main`, and publishes it to GitHub Pages at https://bold.magoscryptos.dev. It builds from `.env.example`, with two values taken from the repository's secrets (Settings, Secrets and variables, Actions). Without either, it stops before publishing:
+`.github/workflows/deploy.yml` checks, tests and builds each push to `main`, and publishes it to GitHub Pages at https://bold.magoscryptos.dev. It builds from `.env.example`, with two values taken from the repository's secrets (Settings, Secrets and variables, Actions):
 
-- `PUBLIC_WALLET_CONNECT_PROJECT_ID`: the Reown project, with the site's domain on its allowlist.
-- `PUBLIC_SUBGRAPH_URL`: the gateway URL, with a key restricted to the site's domain. The key can be read in the published JavaScript.
+- `PUBLIC_WALLET_CONNECT_PROJECT_ID`: the Reown project, with the site's domain on its allowlist. Without it nothing is published, since no wallet could connect.
+- `PUBLIC_SUBGRAPH_URL`: the gateway URL, with a key restricted to the site's domain. The key can be read in the published JavaScript. Without it the site runs on chain reads, and a banner says the data is degraded.
 
 The domain needs a DNS record, `CNAME` from `bold` to `magoscryptos.github.io`, and is set in the repository's Pages settings.
 
