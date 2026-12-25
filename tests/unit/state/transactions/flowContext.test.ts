@@ -30,7 +30,7 @@ vi.mock('@wagmi/core', async (importOriginal) => ({
 
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: { getClient: () => ({}) },
+	wagmiConfig: { chains: [], getClient: () => ({}) },
 	waitForSafeTransaction: vi.fn(),
 	// EOA by default — Safe behavior is exercised in flowContext-safe.test.ts.
 	isSafeAccount: vi.fn().mockResolvedValue(false),

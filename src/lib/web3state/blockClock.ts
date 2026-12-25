@@ -14,13 +14,21 @@
 // again on the beat, and what checks the RPC checks it.
 
 import { blockPassed, chainMoved } from './calls.js';
-import { config } from './config.js';
+import { blockTimeOf } from './config.js';
 import { contain } from './contain.js';
 import { poll } from './poll.js';
 import { askHeadNow, chainId, floorOf, headPushed, type Block } from './position.js';
 
 const ticks = new Set<() => void>();
+// The timer, and the block time it runs at: the chain's the app read as it
+// was started, or as it last ticked
 let stopTimer: (() => void) | undefined;
+let timerMs: number | undefined;
+
+function startTimer() {
+	timerMs = blockTimeOf(chainId());
+	stopTimer = poll(onTimer, timerMs);
+}
 // When a head of each chain was last pushed, in ms
 const pushedAt = new Map<number, number>();
 // The hash of the block each chain was last beaten for
@@ -59,10 +67,17 @@ function blindBeat() {
 // Where no head was pushed for a block's time, the head is asked for
 function onTimer() {
 	const chain = chainId();
+	// The app has turned to a chain of another block time, or was told
+	// another: the timer goes by it from this tick on. Until 2026-12-25 it
+	// kept the one it was started with
+	if (stopTimer && blockTimeOf(chain) !== timerMs) {
+		stopTimer();
+		startTimer();
+	}
 	// Learnt while nothing beat for it: pushed while the tab was hidden,
 	// asked for by a read, or the block a transaction was mined in
 	if (newBlock(chain)) return;
-	if (Date.now() - (pushedAt.get(chain) ?? -Infinity) < config.blockTimeMs) return;
+	if (Date.now() - (pushedAt.get(chain) ?? -Infinity) < blockTimeOf(chain)) return;
 	askHeadNow(chain).then(
 		() => void newBlock(chain),
 		() => blindBeat()
@@ -78,7 +93,7 @@ function onTimer() {
 export function everyBlock(tick: () => void): () => void {
 	const entry = () => tick();
 	ticks.add(entry);
-	stopTimer ??= poll(onTimer, config.blockTimeMs);
+	if (!stopTimer) startTimer();
 	return () => {
 		if (!ticks.delete(entry) || ticks.size > 0) return;
 		stopTimer?.();

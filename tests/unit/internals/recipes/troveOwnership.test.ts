@@ -64,7 +64,7 @@ describe('trove ownership', () => {
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			getBranchContract: vi.fn((branchId: number, contractName: string) => ({
 				address: `0x${contractName}${branchId}` as `0x${string}`,
 				abi: []

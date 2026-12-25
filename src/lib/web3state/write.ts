@@ -66,15 +66,6 @@ export function isSimulationRevert(error: unknown): boolean {
 	return typeof error === 'object' && error !== null && simulationReverts.has(error);
 }
 
-// What a write gets over its gas estimate: the larger of these two. Its gas
-// can grow between the estimate and the block it lands in, as others'
-// transactions change what it walks (an insert into a sorted list on mainnet
-// cost 29k more for each entry landed beside it, and 381k more once both its
-// neighbours had moved), and wallets add little or nothing to a request
-// without gas (MetaMask nothing on a custom RPC: both measured 2026-11-28)
-const GAS_MIN_HEADROOM = 100_000n;
-const GAS_RELATIVE_HEADROOM_DIVISOR = 4n;
-
 /**
  * The gas to send a simulated write with: its estimate plus headroom, or
  * undefined to leave it to the wallet. A multisig or another contract account
@@ -104,8 +95,10 @@ async function gasWithHeadroom(
 			value: parameters.value,
 			chainId: chain
 		});
-		const relative = estimate / GAS_RELATIVE_HEADROOM_DIVISOR;
-		return estimate + (relative > minimum ? relative : minimum);
+		// What the app said every write gets (`configure({ gasHeadroom })`; a
+		// quarter or 100k unless it did), or what this call asked for at least
+		const usual = config.gasHeadroom(estimate);
+		return estimate + (usual > minimum ? usual : minimum);
 	} catch {
 		return undefined;
 	}
@@ -155,7 +148,7 @@ function withErrors(abi: Abi, errors: Abi): Abi {
 export function writeContractOn(chain: number): WriteContract {
 	return (async (
 		named: WriteContractParameters,
-		{ minGasHeadroom = GAS_MIN_HEADROOM }: { minGasHeadroom?: bigint } = {}
+		{ minGasHeadroom = 0n }: { minGasHeadroom?: bigint } = {}
 	): Promise<WalletAnswer> => {
 		const signer = signerSettings();
 		const { errors } = config;

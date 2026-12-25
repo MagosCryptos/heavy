@@ -1,9 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { Web3Subscription } from '#lib/web3state/index.js';
-import { config } from '#lib/web3state/config.js';
+import { blockTimeOf, config } from '#lib/web3state/config.js';
 
 // The timings the layer was told (tests/setup.ts)
-const { blockTimeMs: BLOCK_TIME_MS, retryDelay } = config;
+const BLOCK_TIME_MS = blockTimeOf(1);
+const { retryDelay } = config;
 
 /**
  * A value its source pushes: hidden while the subscription is down, opened

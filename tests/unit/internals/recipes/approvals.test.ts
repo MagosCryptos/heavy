@@ -29,7 +29,7 @@ vi.mock('@wagmi/core', () => ({
 
 vi.mock('#lib/internals/web3/index.js', () => ({
 	CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-	wagmiConfig: { getClient: () => ({}) },
+	wagmiConfig: { chains: [], getClient: () => ({}) },
 	...placeholderContracts()
 }));
 

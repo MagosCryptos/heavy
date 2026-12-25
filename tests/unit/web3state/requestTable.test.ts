@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { chainMoved, sharedRequest } from '#lib/web3state/calls.js';
-import { config, configure } from '#lib/web3state/config.js';
+import { config, configure, blockTimeOf } from '#lib/web3state/config.js';
 import { invalidate } from '#lib/web3state/invalidation.js';
 import { forgetPosition, landedBy, minedAt } from '#lib/web3state/position.js';
 import { blockAt } from '../../mocks/blocks.js';
@@ -30,7 +30,7 @@ import {
  * (requestModel.ts): which sending answered them, naming which floor, when.
  */
 
-const BLOCK_TIME = config.blockTimeMs;
+const BLOCK_TIME = blockTimeOf(1);
 const AGAIN = 1_000;
 const model = new RequestModel(BLOCK_TIME, AGAIN);
 

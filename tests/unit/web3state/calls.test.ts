@@ -7,11 +7,11 @@ import {
 	type CallOutcome
 } from '#lib/web3state/calls.js';
 import { drop, invalidate } from '#lib/web3state/invalidation.js';
-import { config } from '#lib/web3state/config.js';
+import { blockTimeOf, config, configure } from '#lib/web3state/config.js';
 import { collect } from '../../mocks/collector.js';
 
 // The timings the layer was told (tests/setup.ts)
-const { blockTimeMs: BLOCK_TIME_MS } = config;
+const BLOCK_TIME_MS = blockTimeOf(1);
 
 const ACCOUNT = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01';
 const GOVERNANCE = '0x00000000000000000000000000000000000000aa';
@@ -75,6 +75,47 @@ describe('what the chain answered a call with', () => {
 		await ask(['call', GOVERNANCE, 'userStates', ['0x00000000000000000000000000000000000000bb']]);
 
 		expect(send).toHaveBeenCalledTimes(3);
+	});
+
+	// A block's time is the chain's, as its chain in the config says it: what
+	// is kept for 12 s of Ethereum is kept for 2 s of a chain of 2 s blocks
+	describe('on a chain whose blocks come every 2 s', () => {
+		const told = config.wagmi;
+		beforeEach(() =>
+			configure({
+				wagmi: { chains: [{ id: 1, blockTime: 2_000 }], getClient: () => undefined } as never
+			})
+		);
+		afterEach(() => configure({ wagmi: told }));
+
+		it('asks again a block of that chain later', async () => {
+			const answer = { value: 5n };
+			const { send, ask } = asker(answer);
+			await ask();
+			answer.value = 6n;
+
+			await vi.advanceTimersByTimeAsync(1_999);
+			expect(await ask()).toBe(5n);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(await ask()).toBe(6n);
+			expect(send).toHaveBeenCalledTimes(2);
+		});
+
+		it('asks a source that is behind again for a block of that chain, and no longer', async () => {
+			const lacking = new Error('The indexer has not reached the block');
+			const send = vi.fn(async () => {
+				throw lacking;
+			});
+			const failed = vi.fn();
+
+			void sharedRequest(['api', 'stats'], send, () => true).catch(failed);
+			await vi.advanceTimersByTimeAsync(1_999);
+			expect(failed).not.toHaveBeenCalled();
+			await vi.advanceTimersByTimeAsync(1);
+
+			expect(failed).toHaveBeenCalledWith(lacking);
+			expect(send).toHaveBeenCalledTimes(3);
+		});
 	});
 
 	it('asks again a block later', async () => {

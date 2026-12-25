@@ -77,7 +77,7 @@ describe('flowContext: a superseded run', () => {
 			getBlockNumber: vi.fn().mockResolvedValue(0n)
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,
 			readSentTransaction: async () => null,

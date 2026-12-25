@@ -86,7 +86,7 @@ describe('flowContext retry', () => {
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,

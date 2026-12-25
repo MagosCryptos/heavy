@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { drop, invalidate, Web3Value } from '#lib/web3state/index.js';
 import type { Web3ValueOptions } from '#lib/web3state/web3Value.svelte.js';
-import { config } from '#lib/web3state/config.js';
+import { config, blockTimeOf } from '#lib/web3state/config.js';
 import { emptyCache, emptyRead, show } from '#lib/web3state/testing.svelte.js';
 import {
 	explore,
@@ -23,7 +23,7 @@ import {
 // differ is a behaviour nobody wrote down, or wrote down wrong.
 
 const timings = {
-	block: config.blockTimeMs,
+	block: blockTimeOf(1),
 	debounce: config.debounceMs,
 	retryDelay: config.retryDelay
 };

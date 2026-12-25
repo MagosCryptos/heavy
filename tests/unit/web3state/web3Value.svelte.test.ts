@@ -3,12 +3,13 @@ import { flushSync, mount, unmount, untrack } from 'svelte';
 import { everyBlock, invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import { shareCalls } from '#lib/web3state/calls.js';
 import type { Web3ValueOptions } from '#lib/web3state/web3Value.svelte.js';
-import { config } from '#lib/web3state/config.js';
+import { config, blockTimeOf } from '#lib/web3state/config.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 import ShownInMarkup from './ShownInMarkup.svelte';
 
 // The timings the layer was told (tests/setup.ts)
-const { blockTimeMs: BLOCK_TIME_MS, retryDelay } = config;
+const BLOCK_TIME_MS = blockTimeOf(1);
+const { retryDelay } = config;
 
 // Read by nothing but the test: with no period, and after no transaction.
 // Each value below is made from a reader of its own, so no two tests share one

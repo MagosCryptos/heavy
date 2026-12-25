@@ -87,7 +87,7 @@ describe('flowContext Safe/multisig support', () => {
 			getTransactionReceipt: mockGetReceipt
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			waitForSafeTransaction: mockWaitForSafe,
 			isSafeAccount: mockIsSafeAccount,
 			readSentTransaction: async () => null,

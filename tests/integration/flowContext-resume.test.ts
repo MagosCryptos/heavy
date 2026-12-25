@@ -76,7 +76,7 @@ beforeEach(() => {
 		getBlockNumber: vi.fn().mockResolvedValue(1n)
 	}));
 	vi.doMock('#lib/internals/web3/index.js', () => ({
-		wagmiConfig: { getClient: () => ({}) },
+		wagmiConfig: { chains: [], getClient: () => ({}) },
 		waitForSafeTransaction: mockWaitForSafe,
 		isSafeAccount: mockIsSafeAccount,
 		readSentTransaction: async () => null,

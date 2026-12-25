@@ -91,7 +91,7 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			...placeholderContracts(),
 			getProtocolContract: vi.fn((name: string) => ({
 				address: name === 'Governance' ? GOVERNANCE : contractAddress(name),

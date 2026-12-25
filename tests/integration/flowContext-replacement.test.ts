@@ -77,7 +77,7 @@ describe('flowContext — replaced transactions', () => {
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,
@@ -197,7 +197,7 @@ describe('flowContext — a wallet change must not lose a submitted hash', () =>
 		};
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,

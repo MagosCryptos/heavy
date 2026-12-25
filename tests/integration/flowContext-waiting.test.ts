@@ -95,7 +95,7 @@ describe('flowContext with transactions waiting to be mined', () => {
 			getTransaction: async () => ({ nonce: SENT })
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			isSafeAccount: async () => false,
 			readSentTransaction: async () => null
 		}));

@@ -41,7 +41,7 @@ describe('flowContext and what the chain answered before the flow', () => {
 			readContract: ask
 		}));
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			waitForSafeTransaction: vi.fn(),
 			isSafeAccount: vi.fn().mockResolvedValue(false),
 			readSentTransaction: async () => null,

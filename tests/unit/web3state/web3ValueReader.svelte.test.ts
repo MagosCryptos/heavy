@@ -2,11 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { drop, invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
 import { shareCalls } from '#lib/web3state/calls.js';
-import { config } from '#lib/web3state/config.js';
+import { blockTimeOf, config } from '#lib/web3state/config.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 
 // The timings the layer was told (tests/setup.ts)
-const { blockTimeMs: BLOCK_TIME_MS, retryDelay } = config;
+const BLOCK_TIME_MS = blockTimeOf(1);
+const { retryDelay } = config;
 // A period slower than the block's
 const SLOW_REFRESH_MS = 5 * BLOCK_TIME_MS;
 

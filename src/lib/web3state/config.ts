@@ -36,8 +36,18 @@ export interface Web3SignerSettings {
 
 // Ethereum's mainnet
 const ETHEREUM_CHAIN_ID = 1;
-// Ethereum's slot time: a block lands only on a 12 s slot
+// Ethereum's slot time: a block lands only on a 12 s slot. What viem assumes
+// too of a chain that names no block time
 const ETHEREUM_BLOCK_TIME_MS = 12_000;
+// What a write gets over its gas estimate unless the app says otherwise: the
+// larger of these two. Its gas can grow between the estimate and the block
+// it lands in, as others' transactions change what it walks (an insert into
+// a sorted list on mainnet cost 29k more for each entry landed beside it,
+// and 381k more once both its neighbours had moved), and wallets add little
+// or nothing to a request without gas (MetaMask nothing on a custom RPC:
+// both measured 2026-11-28). Neither viem nor wagmi adds any
+const GAS_MIN_HEADROOM = 100_000n;
+const GAS_RELATIVE_HEADROOM_DIVISOR = 4n;
 // A read is a few requests, some in turn; this is for one that never settles
 const READ_TIMEOUT_MS = 120_000;
 const DEBOUNCE_MS = 300;
@@ -46,14 +56,29 @@ const RETRY_BACKOFF_MS = [5_000, 15_000, 45_000];
 const RETRY_EVERY_MS = 60_000;
 
 export const config = {
-	/** How often the chain can hold something new: its block time */
-	blockTimeMs: ETHEREUM_BLOCK_TIME_MS,
+	/**
+	 * How often a chain can hold something new, for every chain, where the app
+	 * says so. Told nothing, each chain's is its own: the `blockTime` of its
+	 * chain in the wagmi config (`blockTimeOf`)
+	 */
+	blockTimeMs: undefined as number | undefined,
 	/** How long a read gets before it counts as failed: one that never settles would be joined for ever */
 	readTimeoutMs: READ_TIMEOUT_MS,
 	/** How long typing must pause before a value read for it (`debounce`) is read */
 	debounceMs: DEBOUNCE_MS,
 	/** How long a read that has failed `failures` times in a row waits before it is tried again */
 	retryDelay: (failures: number): number => RETRY_BACKOFF_MS[failures - 1] ?? RETRY_EVERY_MS,
+	/**
+	 * What a write is sent with over its gas estimate, for an account that
+	 * signs with its own key: a quarter of the estimate, or 100k where that is
+	 * more, unless the app says otherwise. A call that needs more names its
+	 * own least (`writeContract(call, { minGasHeadroom })`), and gets the
+	 * larger of the two
+	 */
+	gasHeadroom: (estimate: bigint): bigint => {
+		const relative = estimate / GAS_RELATIVE_HEADROOM_DIVISOR;
+		return relative > GAS_MIN_HEADROOM ? relative : GAS_MIN_HEADROOM;
+	},
 	/** Told of a failure nobody is handed: the first of a run of failed reads, a refresh that threw */
 	onError: (message: string, error: unknown): void => console.error(message, error),
 	/**
@@ -75,6 +100,21 @@ export const config = {
 	/** What every flow of the app shares: how a failure is said, how a multisig is followed. None until the app says */
 	flows: null as Web3FlowSettings | null
 };
+
+/**
+ * How often `chainId` can hold something new: what the app told for every
+ * chain (`configure({ blockTimeMs })`), else the chain's own `blockTime` in
+ * the wagmi config the layer was told, else Ethereum's, which is what viem
+ * takes for a chain that names none. Until 2026-12-25 it was one number the
+ * app told beside a config whose chains could each say their own
+ */
+export function blockTimeOf(chainId: number): number {
+	return (
+		config.blockTimeMs ??
+		config.wagmi?.chains.find((chain) => chain.id === chainId)?.blockTime ??
+		ETHEREUM_BLOCK_TIME_MS
+	);
+}
 
 /** The wagmi config the layer was told, once it has been */
 export function wagmiConfig(): Config {

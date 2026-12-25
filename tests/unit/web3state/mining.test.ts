@@ -18,7 +18,7 @@ const ID = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const SHOUTED = `0x${'A'.repeat(64)}` as const;
 // The chain's client, which the wait for a receipt is made through
 const CLIENT = { id: 'client' };
-const wagmi = { id: 'config', getClient: () => CLIENT } as unknown as Config;
+const wagmi = { id: 'config', chains: [], getClient: () => CLIENT } as unknown as Config;
 
 let waitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let getBlockNumber: ReturnType<typeof vi.fn>;
@@ -325,10 +325,13 @@ describe('readsReachMinedBlock', () => {
 	// A read RPC a block behind gets a block's time to catch up. Sent and
 	// simulated there, the transaction would revert for want of what the last
 	// one did
-	it('fails when the reads are still behind after a block', async () => {
+	// A block's time of the chain the transaction was mined on, as its chain
+	// in the config says it
+	it('gives the reads a block of their own chain to catch up', async () => {
 		vi.useFakeTimers();
 		const { noteMinedBlock, readsReachMinedBlock } = await load();
-		const { config } = await import('#lib/web3state/config.js');
+		const { configure } = await import('#lib/web3state/config.js');
+		configure({ wagmi: { ...wagmi, chains: [{ id: 1, blockTime: 3_000 }] } as never });
 		noteMinedBlock(1, {
 			blockNumber: 100n,
 			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
@@ -337,7 +340,27 @@ describe('readsReachMinedBlock', () => {
 		const failed = vi.fn();
 
 		const waiting = readsReachMinedBlock().catch(failed);
-		await vi.advanceTimersByTimeAsync(config.blockTimeMs - 1_000);
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(failed).not.toHaveBeenCalled();
+		await vi.advanceTimersByTimeAsync(1_000);
+		await waiting;
+
+		expect(failed.mock.calls[0]![0]).toMatchObject({ reason: 'readsBehind' });
+	});
+
+	it('fails when the reads are still behind after a block', async () => {
+		vi.useFakeTimers();
+		const { noteMinedBlock, readsReachMinedBlock } = await load();
+		const { blockTimeOf } = await import('#lib/web3state/config.js');
+		noteMinedBlock(1, {
+			blockNumber: 100n,
+			blockHash: '0x0000000000000000000000000000000000000000000000000000000000000064'
+		});
+		getBlockNumber.mockResolvedValue(99n);
+		const failed = vi.fn();
+
+		const waiting = readsReachMinedBlock().catch(failed);
+		await vi.advanceTimersByTimeAsync(blockTimeOf(1) - 1_000);
 		expect(failed).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1_000);
 		await waiting;

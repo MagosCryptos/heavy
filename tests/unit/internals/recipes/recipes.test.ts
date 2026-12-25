@@ -35,7 +35,7 @@ vi.mock('#lib/internals/web3/index.js', async () => {
 	const { placeholderContracts } = await import('../../../mocks/realAbis.js');
 	return {
 		CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-		wagmiConfig: { getClient: () => ({}) },
+		wagmiConfig: { chains: [], getClient: () => ({}) },
 		getBranch: (branchId: number) => ({ symbol: ['ETH', 'WSTETH', 'RETH'][branchId] }),
 		...placeholderContracts()
 	};

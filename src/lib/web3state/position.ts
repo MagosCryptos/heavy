@@ -34,7 +34,7 @@
 // in the same step: a pin that is known is known at the floor.
 
 import type { Hex } from 'viem';
-import { config } from './config.js';
+import { blockTimeOf, config } from './config.js';
 import { headOf } from './head.js';
 import { inThisTurn, thisTurn } from './turn.js';
 
@@ -208,7 +208,7 @@ let noting: { pin: Pin | null } | null = null;
  */
 export function pinFor(chain: number): Pin {
 	let pin = pins.get(chain);
-	if (!pin || Date.now() - pin.at >= config.blockTimeMs) {
+	if (!pin || Date.now() - pin.at >= blockTimeOf(chain)) {
 		const asked: Held = {
 			serial: ++serials,
 			block: (async () => headOf(chain))().then((head) => {

@@ -6,7 +6,7 @@ import {
 	WALLETCONNECT_RPC_ORIGIN,
 	hasWalletConnectReadFallback
 } from './env.js';
-import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
+import { BLOCK_TIME_MS, NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { readFallback } from './readFallback.js';
 import { reportingOutcomes } from './rpcStatus.js';
 
@@ -20,6 +20,9 @@ const MAINNET_MULTICALL3_BLOCK = 14353601;
 export const chain: Chain = {
 	id: CHAIN_CONFIG.id,
 	name: CHAIN_CONFIG.name,
+	// How often the chain can hold something new: the web3state layer goes by
+	// it (each block's beat, how long an answer is one), and so does viem
+	blockTime: BLOCK_TIME_MS,
 	nativeCurrency: {
 		name: CHAIN_CONFIG.currency.name,
 		symbol: CHAIN_CONFIG.currency.symbol,

@@ -57,7 +57,7 @@ describe('root layout', () => {
 		const { configure } = await import('#lib/web3state/index.js');
 		const { settings: config } = await import('#lib/web3state/testing.svelte.js');
 		const { WEB3STATE_TIMINGS } = await import('#lib/utils/timing.js');
-		const untold = { blockTimeMs: 1, readTimeoutMs: 1, debounceMs: 1, retryDelay: () => 1 };
+		const untold = { readTimeoutMs: 1, debounceMs: 1, retryDelay: () => 1 };
 		configure(untold);
 
 		const { component } = await render();

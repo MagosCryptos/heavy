@@ -57,7 +57,7 @@ describe('OpenBorrow Flow Integration', () => {
 		// Mock web3 module: placeholder addresses, the real ABIs
 		vi.doMock('#lib/internals/web3/index.js', () => ({
 			CHAIN_CONFIG: { id: 1, name: 'Ethereum' },
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			...placeholderContracts()
 		}));
 	});
@@ -911,7 +911,7 @@ describe('OpenBorrow Flow Integration', () => {
 				}));
 
 				vi.doMock('#lib/internals/web3/index.js', () => ({
-					wagmiConfig: { getClient: () => ({}) },
+					wagmiConfig: { chains: [], getClient: () => ({}) },
 					...placeholderContracts()
 				}));
 

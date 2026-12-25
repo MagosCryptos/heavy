@@ -11,6 +11,7 @@ import {
 } from 'viem';
 import { chain, readTransport, wagmiConfig } from '#lib/internals/web3/config.js';
 import { subscribeRpcAnswers, subscribeRpcFailures } from '#lib/internals/web3/rpcStatus.js';
+import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11';
 const TOKEN = '0x6B175474E89094C44Da98b954EedeAC495271d0F';
@@ -40,6 +41,14 @@ function countingTransport() {
 	});
 	return { calls, transport };
 }
+
+// The web3state layer reads each chain's block time off its chain in the
+// config it is told, so the app's chain says the one its periods go by
+describe('the chain the app reads', () => {
+	it('says the block time the app’s periods go by', () => {
+		expect(chain.blockTime).toBe(BLOCK_TIME_MS);
+	});
+});
 
 describe('chain', () => {
 	// Without multicall3 on the chain, wagmi's readContracts fell back to one

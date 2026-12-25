@@ -7,7 +7,7 @@
 import { getBlockNumber } from '@wagmi/core';
 import type { Address, Hash, Hex, ReplacementReason, TransactionReceipt } from 'viem';
 import { waitForTransactionReceipt } from 'viem/actions';
-import { config, wagmiConfig } from './config.js';
+import { blockTimeOf, wagmiConfig } from './config.js';
 import { chainId, minedAt, minedFloor } from './position.js';
 import { Web3TransactionError } from './web3TransactionError.js';
 
@@ -265,7 +265,7 @@ export async function readsReachMinedBlock(): Promise<void> {
 	const chain = chainId();
 	const mined = minedFloor(chain);
 	if (!mined) return;
-	const deadline = Date.now() + config.blockTimeMs;
+	const deadline = Date.now() + blockTimeOf(chain);
 	for (;;) {
 		const head = await getBlockNumber(wagmiConfig(), { chainId: chain, cacheTime: 0 });
 		if (head >= mined.number) return;

@@ -3,11 +3,12 @@ import { flushSync, untrack } from 'svelte';
 import { drop, invalidate, Web3Value } from '#lib/web3state/index.js';
 import type { ReaderContext } from '#lib/web3state/index.js';
 import type { Web3ValueOptions } from '#lib/web3state/web3Value.svelte.js';
-import { config } from '#lib/web3state/config.js';
+import { config, blockTimeOf } from '#lib/web3state/config.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 
 // The timings the layer was told (tests/setup.ts)
-const { blockTimeMs: BLOCK_TIME_MS, debounceMs: INPUT_DEBOUNCE_MS } = config;
+const BLOCK_TIME_MS = blockTimeOf(1);
+const { debounceMs: INPUT_DEBOUNCE_MS } = config;
 
 // A read that the test settles by hand, to control the order responses land in.
 function deferred<T>() {

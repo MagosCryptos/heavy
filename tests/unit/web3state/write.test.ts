@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import type { Config } from '@wagmi/core';
 import {
 	BaseError,
@@ -9,6 +9,7 @@ import {
 	type Abi
 } from 'viem';
 import { configure } from '#lib/web3state/index.js';
+import { config as settings } from '#lib/web3state/config.js';
 import { isSimulationRevert, writeContractOn, type WriteContract } from '#lib/web3state/write.js';
 import { nodeFailure } from '../../mocks/rpcFailures.js';
 import { tellSending } from '../../mocks/sending.js';
@@ -302,6 +303,34 @@ describe('writeContract', () => {
 			await writeContract(params(), { minGasHeadroom: 500_000n });
 
 			expect(mockWriteContract.mock.calls[0]![1].gas).toBe(700_000n);
+		});
+
+		// What every write gets over its estimate is the app's to say: a
+		// quarter or 100k is what the layer goes by until it does
+		describe('where the app says what a write gets over its estimate', () => {
+			const usual = vi.fn((estimate: bigint) => estimate / 10n);
+			const { gasHeadroom } = settings;
+			beforeEach(() => configure({ gasHeadroom: usual }));
+			afterEach(() => configure({ gasHeadroom }));
+
+			it('sends the estimate and what the app said of it', async () => {
+				await writeContract(params());
+
+				expect(usual).toHaveBeenLastCalledWith(200_000n);
+				expect(mockWriteContract.mock.calls[0]![1].gas).toBe(220_000n);
+			});
+
+			it.each([
+				[50_000n, 250_000n],
+				[5_000n, 220_000n]
+			])(
+				'sends the larger of that and what the call asked for at least (%s)',
+				async (minGasHeadroom, gas) => {
+					await writeContract(params(), { minGasHeadroom });
+
+					expect(mockWriteContract.mock.calls[0]![1].gas).toBe(gas);
+				}
+			);
 		});
 
 		it('keeps gas the caller set', async () => {

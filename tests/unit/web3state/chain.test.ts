@@ -38,7 +38,7 @@ import {
 } from '#lib/web3state/chain.js';
 import { chainHeadSeen } from '#lib/web3state/blockClock.js';
 import { chainMoved } from '#lib/web3state/calls.js';
-import { config as settings, configure } from '#lib/web3state/config.js';
+import { config as settings, configure, blockTimeOf } from '#lib/web3state/config.js';
 import { invalidate } from '#lib/web3state/invalidation.js';
 import { noteMinedBlock } from '#lib/web3state/mining.js';
 import { headAt } from '../../mocks/blocks.js';
@@ -707,7 +707,7 @@ describe('the reads of the chain, answered by the call', () => {
 	// Every call that names no block names the one the chain's head was last
 	// seen at, so what is read together is read of one state of the chain
 	describe('at the block the chain was last seen at', () => {
-		const { blockTimeMs: BLOCK_TIME_MS } = settings;
+		const BLOCK_TIME_MS = blockTimeOf(1);
 		const lacking = () => new Error('RPC Request failed.\nDetails: header not found');
 		// The number of the block each call named: by its hash, or (wagmi's
 		// own balance, which takes none) by its number
@@ -731,6 +731,27 @@ describe('the reads of the chain, answered by the call', () => {
 			vi.useRealTimers();
 			sent.getBlock.mockImplementation(async () => blockAt(1n));
 			sent.getClient.mockReturnValue(undefined);
+		});
+
+		// A head is a chain's for a block's time of that chain, which its chain
+		// in the config says: 2 s on one is no 12 s on another
+		it('asks a chain for its head again after a block’s time of that chain', async () => {
+			configure({
+				wagmi: { chains: [{ id: 1 }, { id: 10, blockTime: 2_000 }] } as unknown as Config
+			});
+			try {
+				const headsOf = (chain: number) =>
+					(sent.getBlock.mock.calls as unknown as [unknown, { chainId: number }][]).filter(
+						([, asked]) => asked.chainId === chain
+					).length;
+				for (const chainId of [1, 10]) await readContract({ ...balanceOf(ALICE), chainId });
+				await vi.advanceTimersByTimeAsync(2_000);
+				for (const chainId of [1, 10]) await readContract({ ...balanceOf(ALICE), chainId });
+
+				expect([headsOf(1), headsOf(10)]).toEqual([1, 2]);
+			} finally {
+				configure({ wagmi: config });
+			}
 		});
 
 		it('asks for the head once, and names its block in every call made since', async () => {

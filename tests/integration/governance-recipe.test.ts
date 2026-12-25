@@ -89,7 +89,7 @@ describe('Allocate Voting Power Flow Integration', () => {
 		}));
 
 		vi.doMock('#lib/internals/web3/index.js', () => ({
-			wagmiConfig: { getClient: () => ({}) },
+			wagmiConfig: { chains: [], getClient: () => ({}) },
 			...placeholderContracts()
 		}));
 

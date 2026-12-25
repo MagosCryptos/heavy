@@ -3,7 +3,7 @@ import { chainHeadSeen, everyBlock, sharedRequest } from '#lib/web3state/index.j
 import { floorOf, minedAt, pinFor } from '#lib/web3state/position.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 import { blockAt, headAt } from '../../mocks/blocks.js';
-import { config, configure } from '#lib/web3state/config.js';
+import { config, configure, blockTimeOf } from '#lib/web3state/config.js';
 
 // How the head is asked for is the test's own: the real one asks a node
 // (head.ts), through the config the layer was told
@@ -14,7 +14,7 @@ const asked = vi.hoisted(() => ({
 vi.mock('#lib/web3state/head.js', () => ({ headOf: (chain: number) => asked.ask(chain) }));
 
 // The timings the layer was told (tests/setup.ts)
-const { blockTimeMs: BLOCK_TIME_MS } = config;
+const BLOCK_TIME_MS = blockTimeOf(1);
 
 describe('the block clock', () => {
 	const stops: (() => void)[] = [];
@@ -61,6 +61,33 @@ describe('the block clock', () => {
 		head++;
 		await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
 		expect(second).toHaveBeenCalledTimes(2);
+	});
+
+	// A block's time is a chain's own (its chain in the config says it), so
+	// the timer started on one chain goes by another's once the app reads it
+	it('goes by the block time of the chain the app has turned to, from its next tick', async () => {
+		const told = { wagmi: config.wagmi, chain: config.chain };
+		let reading = 1;
+		configure({
+			wagmi: {
+				chains: [{ id: 1 }, { id: 10, blockTime: 2_000 }],
+				getClient: () => undefined
+			} as never,
+			chain: { id: () => reading }
+		});
+		try {
+			watch(() => {});
+			reading = 10;
+			await vi.advanceTimersByTimeAsync(BLOCK_TIME_MS);
+			const before = asks;
+
+			await vi.advanceTimersByTimeAsync(3 * 2_000);
+
+			expect(asks - before).toBe(3);
+			expect(vi.getTimerCount()).toBe(1);
+		} finally {
+			configure(told);
+		}
 	});
 
 	it('runs no timer once the last tick stops', () => {
@@ -280,6 +307,27 @@ describe('the block clock', () => {
 			await vi.advanceTimersByTimeAsync(0);
 
 			expect(send).toHaveBeenCalledTimes(2);
+		});
+
+		// How long the socket may be quiet is a block of the chain, as its
+		// chain in the config says it: 2 s on a chain of 2 s blocks, not 12
+		it('asks for the head once none was pushed for a block’s time of the chain', async () => {
+			const told = config.wagmi;
+			configure({
+				wagmi: { chains: [{ id: 1, blockTime: 2_000 }], getClient: () => undefined } as never
+			});
+			try {
+				const tick = vi.fn();
+				watch(tick);
+				chainHeadSeen(headAt(nextHead()));
+				head++;
+
+				await vi.advanceTimersByTimeAsync(2_000);
+
+				expect([tick.mock.calls.length, asks]).toEqual([2, 1]);
+			} finally {
+				configure({ wagmi: told });
+			}
 		});
 
 		it('adds no beat of the timer while a head is pushed each block', async () => {

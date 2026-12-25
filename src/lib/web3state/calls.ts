@@ -11,7 +11,7 @@
 // page shows or a flow, is answered from here.
 
 import { hashKey, type CacheKey } from './cache.svelte.js';
-import { config } from './config.js';
+import { blockTimeOf } from './config.js';
 import { changeCount } from './invalidation.js';
 import { askHeadAnew, chainId, minedFloor, type Block } from './position.js';
 import { inThisTurn, thisTurn } from './turn.js';
@@ -65,9 +65,10 @@ function forgetEarlier(kept: Map<string, Answer>) {
 	for (const [hash, answer] of kept) if (!inThisTurn(answer.turn)) kept.delete(hash);
 }
 
-// Asked for a block's time ago, it answers nobody
+// Asked for a block's time ago, it answers nobody: a block of the chain the
+// app reads, one age for all that is kept, since the oldest are let go first
 function outlived(answer: Answer, now: number): boolean {
-	return now - answer.at >= config.blockTimeMs;
+	return now - answer.at >= blockTimeOf(chainId());
 }
 
 // The oldest come first. At each block a page's calls are other calls (the
@@ -180,7 +181,7 @@ export function sharedRequest<T>(
 	const chain = chainId();
 	const floor = minedFloor(chain);
 	return share<T>(requests, [['request', chain, request, floor?.number ?? null]], async () => {
-		const deadline = Date.now() + config.blockTimeMs;
+		const deadline = Date.now() + blockTimeOf(chain);
 		for (;;) {
 			try {
 				return [{ status: 'success', result: await send({ floor }) }];

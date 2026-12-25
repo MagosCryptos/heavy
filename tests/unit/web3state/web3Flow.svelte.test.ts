@@ -135,6 +135,7 @@ function tell(more: Partial<Web3FlowSettings> = {}, who: Web3SignerSettings = SI
 		// The config holds the wallet's connection, which wagmi's error for
 		// another account names the connector of
 		wagmi: {
+			chains: [],
 			getClient: () => ({}),
 			state: { current: 'wallet', connections: new Map([['wallet', { connector: CONNECTOR }]]) }
 		} as never,

@@ -1,11 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
 import { invalidate, Web3Derived, Web3Value } from '#lib/web3state/index.js';
-import { config } from '#lib/web3state/config.js';
+import { blockTimeOf } from '#lib/web3state/config.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
 
 // The block time the layer was told (tests/setup.ts)
-const { blockTimeMs: BLOCK_TIME_MS } = config;
+const BLOCK_TIME_MS = blockTimeOf(1);
 
 const REFUSED = /read in a \$derived no effect owns/;
 

@@ -44,7 +44,7 @@ import {
 // The test setup loaded the layer before the mock above was made: the
 // position walked is loaded anew, over the mocked turn
 vi.resetModules();
-const { config, configure } = await import('#lib/web3state/config.js');
+const { blockTimeOf, config, configure } = await import('#lib/web3state/config.js');
 const {
 	askHeadAnew,
 	blockLeft,
@@ -57,7 +57,7 @@ const {
 	pinFor
 } = await import('#lib/web3state/position.js');
 
-const BLOCK_TIME = config.blockTimeMs;
+const BLOCK_TIME = blockTimeOf(1);
 const model = new PositionModel(BLOCK_TIME);
 
 const block = (name: BlockName): Block => blockAt(BigInt(numberOf(name)), name[1] === 'a' ? 0 : 1);

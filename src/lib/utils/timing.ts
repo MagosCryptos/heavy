@@ -47,10 +47,11 @@ export const INPUT_DEBOUNCE_MS = 300;
 /**
  * What the web3state layer is told of these (its `configure`): it takes its
  * timings from the app that uses it and holds none of the app's. Passed once
- * as the app starts (the root layout), and by the tests' setup.
+ * as the app starts (the root layout), and by the tests' setup. The block
+ * time is not among them: the layer reads each chain's off its chain in the
+ * wagmi config, where the app's says `BLOCK_TIME_MS` (`internals/web3/config.ts`).
  */
 export const WEB3STATE_TIMINGS = {
-	blockTimeMs: BLOCK_TIME_MS,
 	readTimeoutMs: READ_TIMEOUT_MS,
 	debounceMs: INPUT_DEBOUNCE_MS,
 	retryDelay

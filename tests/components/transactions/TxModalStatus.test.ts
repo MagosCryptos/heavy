@@ -46,7 +46,7 @@ vi.mock('@wagmi/core', () => ({
 	getBlockNumber: vi.fn().mockResolvedValue(0n)
 }));
 vi.mock('#lib/internals/web3/index.js', () => ({
-	wagmiConfig: { getClient: () => ({}) },
+	wagmiConfig: { chains: [], getClient: () => ({}) },
 	waitForSafeTransaction: (...args: Parameters<typeof mocks.waitForSafe>) => waitForSafe(...args),
 	isSafeAccount: async () => mocks.safe,
 	readSentTransaction: async () => null,

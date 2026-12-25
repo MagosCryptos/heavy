@@ -16,7 +16,7 @@ const ID = ('0x' + 'a'.repeat(64)) as `0x${string}`;
 const SENDER = '0x00000000000000000000000000000000000a11ce' as const;
 // The chain's client, which the wait for a receipt is made through
 const CLIENT = { id: 'client' };
-const wagmi = { id: 'config', getClient: () => CLIENT } as unknown as Config;
+const wagmi = { id: 'config', chains: [], getClient: () => CLIENT } as unknown as Config;
 
 let waitForTransactionReceipt: ReturnType<typeof vi.fn>;
 let getTransactionReceipt: ReturnType<typeof vi.fn>;
@@ -697,7 +697,7 @@ describe('a transaction run again while the wallet is still asked', () => {
 	it('waits for nothing but that answer, whatever block the reads have reached', async () => {
 		vi.useFakeTimers();
 		const { make, loans } = await load();
-		const { config } = await import('#lib/web3state/config.js');
+		const { blockTimeOf } = await import('#lib/web3state/config.js');
 		const asked = held<`0x${string}`>();
 		const send = vi.fn().mockReturnValueOnce(asked.promise).mockResolvedValue(SECOND);
 		const transaction = make({ send });
@@ -715,7 +715,7 @@ describe('a transaction run again while the wallet is still asked', () => {
 
 		transaction.stop(new Error('Account changed'));
 		const again = transaction.run();
-		await vi.advanceTimersByTimeAsync(2 * config.blockTimeMs);
+		await vi.advanceTimersByTimeAsync(2 * blockTimeOf(1));
 		expect(transaction.status).toBe('pending');
 
 		asked.resolve(HASH);
@@ -802,7 +802,7 @@ describe('a transaction after another was mined', () => {
 	it('fails unsent when the reads stay behind for a block', async () => {
 		vi.useFakeTimers();
 		const { make } = await load();
-		const { config } = await import('#lib/web3state/config.js');
+		const { blockTimeOf } = await import('#lib/web3state/config.js');
 		waitForTransactionReceipt.mockResolvedValueOnce({
 			status: 'success',
 			blockNumber: 100n,
@@ -814,7 +814,7 @@ describe('a transaction after another was mined', () => {
 		const transaction = make({ send });
 
 		const failure = transaction.run().catch((error: unknown) => error);
-		await vi.advanceTimersByTimeAsync(config.blockTimeMs);
+		await vi.advanceTimersByTimeAsync(blockTimeOf(1));
 
 		expect(await failure).toMatchObject({ reason: 'readsBehind' });
 		expect(send).not.toHaveBeenCalled();
@@ -1286,6 +1286,7 @@ describe('a Web3Transaction whose app reads another chain by the time it is mine
 		const app = { chain: 1 };
 		const clients: (number | undefined)[] = [];
 		const wagmi = {
+			chains: [],
 			getClient: (of?: { chainId?: number }) => {
 				clients.push(of?.chainId);
 				return CLIENT;

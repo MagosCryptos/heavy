@@ -8,7 +8,7 @@ const asked = vi.hoisted(() => ({
 }));
 vi.mock('#lib/web3state/head.js', () => ({ headOf: (chain: number) => asked.ask(chain) }));
 
-import { config, configure } from '#lib/web3state/config.js';
+import { config, configure, blockTimeOf } from '#lib/web3state/config.js';
 import { chainHeadSeen, everyBlock, forgetBeats } from '#lib/web3state/blockClock.js';
 import {
 	floorOf,
@@ -41,7 +41,7 @@ import {
  * of every walk, whatever the model says, and of the model itself.
  */
 
-const BLOCK_TIME = config.blockTimeMs;
+const BLOCK_TIME = blockTimeOf(1);
 const real = (block: Block): RealBlock => blockAt(BigInt(block.number), block.branch);
 // The branch is the first digit of the hash (blocks.ts)
 const named = (block: RealBlock | null): Block | null =>

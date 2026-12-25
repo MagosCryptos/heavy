@@ -15,7 +15,7 @@ import {
 	type Transport
 } from 'viem';
 import { readContract, readContracts, simulateRead } from '#lib/web3state/chain.js';
-import { config as settings, configure } from '#lib/web3state/config.js';
+import { configure, blockTimeOf } from '#lib/web3state/config.js';
 import { emptyCache } from '#lib/web3state/testing.svelte.js';
 
 /**
@@ -249,7 +249,7 @@ async function failed(route: Route, text: string): Promise<boolean> {
 		}
 	})();
 	// Past the six times a node is asked again, and within the block
-	await vi.advanceTimersByTimeAsync(settings.blockTimeMs / 4);
+	await vi.advanceTimersByTimeAsync(blockTimeOf(1) / 4);
 	return ended;
 }
 

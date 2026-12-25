@@ -28,7 +28,7 @@ import {
 import { dropCount, invalidationCount, onDrop, onInvalidate, type Tag } from './invalidation.js';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
-import { config } from './config.js';
+import { blockTimeOf, config } from './config.js';
 import { poll } from './poll.js';
 import { chainId, readBeginning, type Block } from './position.js';
 import { Web3ReadError } from './web3ReadError.js';
@@ -248,7 +248,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 
 	// Its period: its own (`Infinity`: none), or once a block
 	get #every(): number | undefined {
-		const { every = config.blockTimeMs } = this.#options;
+		const { every = blockTimeOf(chainId()) } = this.#options;
 		return every === Infinity ? undefined : every;
 	}
 
@@ -544,7 +544,7 @@ export class Web3Value<T, Args extends readonly unknown[] = any> {
 		const stopPolling =
 			every === undefined
 				? undefined
-				: every === config.blockTimeMs
+				: every === blockTimeOf(chainId())
 					? everyBlock(tick)
 					: poll(tick, every);
 		// After any transaction, unless it named the tags that change it

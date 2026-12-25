@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { everyBlock, Web3Value } from '#lib/web3state/index.js';
-import { config, configure } from '#lib/web3state/config.js';
+import { chainHeadSeen, everyBlock, Web3Value } from '#lib/web3state/index.js';
+import { blockTimeOf, config, configure } from '#lib/web3state/config.js';
 import { emptyCache, show } from '#lib/web3state/testing.svelte.js';
+import { headAt } from '../../mocks/blocks.js';
 
 // The layer holds no timing of the app's: each is passed in, and read as it is used
 describe('what the app tells the web3state layer', () => {
@@ -43,6 +44,79 @@ describe('what the app tells the web3state layer', () => {
 			}
 		};
 	}
+
+	// Told no block time, each chain's is its own, as its chain in the wagmi
+	// config says it. Until 2026-12-25 the app told one number for every
+	// chain, beside a config whose chains could each say theirs
+	describe('the block time', () => {
+		const listing = (...chains: { id: number; blockTime?: number }[]) =>
+			({ chains, getClient: () => undefined }) as never;
+
+		it('beats at the block time the chain the app reads says of itself', async () => {
+			configure({ wagmi: listing({ id: 1, blockTime: 2_000 }) });
+			const beat = vi.fn();
+			stops.push(everyBlock(beat));
+
+			await tick(1_999);
+			expect(beat).not.toHaveBeenCalled();
+			await tick(1);
+			expect(beat).toHaveBeenCalledTimes(1);
+		});
+
+		// A value that names no period is read once a block: a block of the
+		// chain the app reads, on the clock's beat
+		const eachBlock = () => {
+			const read = vi.fn(async (_of: number) => 1);
+			const value = new Web3Value({ label: 'read test value', read, of: () => [1] });
+			stops.push(show(() => value.current));
+			return read;
+		};
+
+		it('reads a value that names no period once a block of the chain the app reads', async () => {
+			configure({ wagmi: listing({ id: 1, blockTime: 2_000 }) });
+			const read = eachBlock();
+			await tick();
+			expect(read).toHaveBeenCalledTimes(1);
+
+			await tick(2_000);
+
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		it('reads it on the clock’s beat there, as a head is pushed, not on a timer of its own', async () => {
+			configure({ wagmi: listing({ id: 1, blockTime: 2_000 }) });
+			const read = eachBlock();
+			await tick();
+
+			chainHeadSeen(headAt(7n));
+			await tick();
+
+			expect(read).toHaveBeenCalledTimes(2);
+		});
+
+		it('is each chain’s own, and Ethereum’s for a chain that says none or is not listed', () => {
+			configure({
+				wagmi: listing({ id: 1, blockTime: 12_000 }, { id: 10, blockTime: 2_000 }, { id: 5 })
+			});
+
+			expect([1, 10, 5, 999].map(blockTimeOf)).toEqual([12_000, 2_000, 12_000, 12_000]);
+		});
+
+		it('is what the app told, for every chain, where it told one', () => {
+			configure({
+				wagmi: listing({ id: 1, blockTime: 12_000 }, { id: 10, blockTime: 2_000 }),
+				blockTimeMs: 3_000
+			});
+
+			expect([1, 10, 999].map(blockTimeOf)).toEqual([3_000, 3_000, 3_000]);
+		});
+
+		it('is Ethereum’s before the layer is told a config', () => {
+			configure({ wagmi: null });
+
+			expect(blockTimeOf(1)).toBe(12_000);
+		});
+	});
 
 	it('beats at the block time it is given', async () => {
 		configure({ blockTimeMs: 2_000 });
