@@ -1,0 +1,73 @@
+# Checks, builds and publishes main to GitHub Pages: https://bold.magoscryptos.dev
+# (the domain is in the repository's Pages settings, so no CNAME file).
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deploy at a time, and one under way is never cut short
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # Actions are pinned by commit: what they publish asks users to sign transactions
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The build compares .env's contract addresses with the protocol's deployment file
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.5.0
+
+      - run: cp .env.example .env
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run lint
+      - run: bun run test:run
+
+      # Both end up in the published JavaScript. They are secrets only so that
+      # this repository's public logs don't print them.
+      - name: Build
+        env:
+          PUBLIC_WALLET_CONNECT_PROJECT_ID: ${{ secrets.PUBLIC_WALLET_CONNECT_PROJECT_ID }}
+          PUBLIC_SUBGRAPH_URL: ${{ secrets.PUBLIC_SUBGRAPH_URL }}
+        run: |
+          for name in PUBLIC_WALLET_CONNECT_PROJECT_ID PUBLIC_SUBGRAPH_URL; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The repository secret $name is not set (README, Deploying)"
+              exit 1
+            fi
+          done
+          bun run build
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -47,6 +47,15 @@ Heavy has no server: every page reads the wallet, the RPC and the subgraph from 
 - `build/_headers` also sends `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. On nginx, add `add_header Referrer-Policy no-referrer always;` and `add_header X-Content-Type-Options nosniff always;`. They have no fallback where headers can't be set.
 - Caching: files under `_app/immutable/` are named by their content hash, so they can be cached for good (`Cache-Control: public, max-age=31536000, immutable`). Everything else must revalidate on each load (`Cache-Control: no-cache`): the pages (`index.html` and every `<route>/index.html`), `_app/version.json`, which SvelteKit uses to notice a new deploy, and `_app/env.js`, the runtime settings. `env.js` is not hashed, so a cached copy keeps serving the old addresses and URLs after a redeploy. A host that sets a default `max-age` on them needs a rule for those paths.
 
+### GitHub Pages: bold.magoscryptos.dev
+
+`.github/workflows/deploy.yml` checks, tests and builds each push to `main`, and publishes it to GitHub Pages at https://bold.magoscryptos.dev. It builds from `.env.example`, with two values taken from the repository's secrets (Settings, Secrets and variables, Actions). Without either, it stops before publishing:
+
+- `PUBLIC_WALLET_CONNECT_PROJECT_ID`: the Reown project, with the site's domain on its allowlist.
+- `PUBLIC_SUBGRAPH_URL`: the gateway URL, with a key restricted to the site's domain. The key can be read in the published JavaScript.
+
+The domain needs a DNS record, `CNAME` from `bold` to `magoscryptos.github.io`, and is set in the repository's Pages settings.
+
 ### IPFS: use a subdomain gateway or DNSLink
 
 Link to an IPFS copy of Heavy as `https://<cid>.ipfs.<gateway>/` (a subdomain gateway such as `dweb.link`, with a CIDv1 in base32) or through a DNSLink domain. Don't link to a path gateway URL like `https://<gateway>/ipfs/<cid>/`.
