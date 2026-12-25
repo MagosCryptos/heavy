@@ -41,7 +41,7 @@ vi.mock('#lib/state/index.js', () => ({
 	safetyMode: { getBranchTotals: () => null }
 }));
 vi.mock('#lib/state/loans/latestTrove.svelte.js', () => ({
-	valueOfLatestTroveData: () => ({ current: latest, freshValue: async () => latest })
+	valueOfLatestTroveData: () => ({ current: latest, readNow: async () => latest })
 }));
 vi.mock('#lib/state/loans/leverageQuotes.js', () => ({ quoteCloseFromCollateral }));
 

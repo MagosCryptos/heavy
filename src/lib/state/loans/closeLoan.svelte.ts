@@ -263,12 +263,12 @@ export class CloseLoanForm extends LoanTab {
 
 		this.closeError = '';
 		// One read, which the page's figures then show too
-		const latest = await this.#latestTrove.freshValue();
+		const latest = await this.#latestTrove.readNow();
 
 		if (this.repayFromCollateral) {
 			// Quoted again as it is submitted, from the debt just read, so the
 			// flash loan is sized for the pool's price now; the page shows it too
-			const requote = await this.#quote.freshValue();
+			const requote = await this.#quote.readNow();
 			if (requote === 'unviable') {
 				this.closeError =
 					'This loan cannot be closed from its collateral: at the exchange’s price now, repaying the debt would take more collateral than the loan holds. Repay with BOLD from your wallet instead.';

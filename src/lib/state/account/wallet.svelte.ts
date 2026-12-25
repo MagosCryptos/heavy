@@ -82,7 +82,7 @@ class Wallet {
 
 	/** The BOLD the account holds as the chain says now, for a form about to spend it; throws when it can't be read */
 	freshBoldBalance(): Promise<bigint> {
-		return this.#bold.freshValue();
+		return this.#bold.readNow();
 	}
 
 	get shortAddress(): string | undefined {

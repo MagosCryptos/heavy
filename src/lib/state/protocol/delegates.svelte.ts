@@ -107,7 +107,7 @@ class Delegates {
 	async readDelegates(branchId: BranchId, addresses: Address[]): Promise<Delegate[]> {
 		const [managers, known] = await Promise.all([
 			readBatchManagers(branchId, addresses),
-			this.#known.loadedValue().catch(() => null)
+			this.#known.currentOrRead().catch(() => null)
 		]);
 		return managers.map((manager) => ({
 			...manager,
