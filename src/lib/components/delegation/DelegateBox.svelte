@@ -125,8 +125,10 @@
 	}
 
 	.delegate-link {
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 		display: flex;
 		align-items: center;
 		gap: var(--space-4);
@@ -190,7 +192,10 @@
 	.copy-button {
 		background: none;
 		border: none;
-		color: var(--color-primary);
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 		font-size: var(--text-sm);
 		cursor: pointer;
 		padding: 0;

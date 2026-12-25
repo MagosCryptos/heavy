@@ -273,7 +273,6 @@
 	}
 
 	.mono {
-		font-family: var(--font-mono);
 		font-size: var(--text-xs);
 	}
 
@@ -284,7 +283,6 @@
 	.badge {
 		margin-left: var(--space-4);
 		padding: 0 var(--space-8);
-		font-family: var(--font-sans);
 		font-weight: var(--weight-medium);
 		color: var(--color-warning-text);
 		background-color: var(--color-warning-bg);
@@ -292,6 +290,6 @@
 	}
 
 	a {
-		color: var(--color-primary);
+		color: inherit;
 	}
 </style>

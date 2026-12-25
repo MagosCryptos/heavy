@@ -84,7 +84,12 @@
 	}
 </script>
 
-<Screen title="Legacy Positions" subtitle="Liquity V2-Legacy, the first V2 deployment">
+<Screen
+	theme="main"
+	width="column"
+	title="Legacy Positions"
+	subtitle="Liquity V2-Legacy, the first V2 deployment"
+>
 	<div class="legacy-container">
 		{#if !enabled}
 			<p class="note">This deployment doesn't check for Liquity V2-Legacy positions.</p>
@@ -290,7 +295,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-32);
-		max-width: 640px;
 	}
 
 	.connect {

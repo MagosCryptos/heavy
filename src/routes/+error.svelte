@@ -8,7 +8,7 @@
 	const notFound = $derived(page.status === 404);
 </script>
 
-<Screen title={notFound ? 'Page not found' : 'Something went wrong'}>
+<Screen theme="main" width="column" title={notFound ? 'Page not found' : 'Something went wrong'}>
 	<div class="error-state">
 		{#if notFound}
 			<p>There's no page at this address.</p>

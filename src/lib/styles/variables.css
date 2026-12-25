@@ -1,23 +1,127 @@
-:root {
-	/* Colors - Primary */
-	--color-primary: #4b6ef5;
-	--color-primary-hover: #3b5ee5;
-	--color-primary-active: #2b4ed5;
+/* Themes. Every colour a component paints is one of the roles below, and a
+   theme gives each role its value. There are five: `main`, and one for each
+   primary operation (`borrow`, `multiply`, `earn`, `stake`). A page names its
+   theme (`Screen`, which sets it on <html>), and whatever stands for an
+   operation on another page (a nav link, a section of the dashboard, a
+   position's card, a flow's modal) names its own with `data-theme`.
 
-	/* Colors - Surfaces */
+   The neutrals of a theme are one formula over its hue, so a page's greys
+   lean toward its colour; the accent and the stage are the theme's own.
+   Colour as a fill says which operation; colour as text says a status
+   (positive, warning, negative, info), in every theme the same. So no text
+   takes the accent, and a link is the content colour, underlined.
+   `tests/unit/architecture/themes.test.ts` holds each theme to the contrast
+   its roles promise. */
+:root,
+[data-theme] {
+	/* Neutrals: the page, what lies on it, what is written on it */
+	--color-canvas: oklch(0.972 calc(var(--theme-chroma) * 0.01) var(--theme-hue));
 	--color-surface: #ffffff;
-	--color-surface-secondary: #f5f5f7;
-	--color-surface-tertiary: #ebebf0;
+	--color-surface-secondary: oklch(0.955 calc(var(--theme-chroma) * 0.013) var(--theme-hue));
+	--color-surface-tertiary: oklch(0.925 calc(var(--theme-chroma) * 0.017) var(--theme-hue));
+	--color-border: oklch(0.895 calc(var(--theme-chroma) * 0.018) var(--theme-hue));
+	--color-border-strong: oklch(0.8 calc(var(--theme-chroma) * 0.025) var(--theme-hue));
+	--color-content: oklch(0.22 calc(var(--theme-chroma) * 0.035) var(--theme-hue));
+	--color-content-alt: oklch(0.45 calc(var(--theme-chroma) * 0.03) var(--theme-hue));
+	--color-content-alt2: oklch(0.52 calc(var(--theme-chroma) * 0.03) var(--theme-hue));
 
-	/* Colors - Content */
-	--color-content: #1c1c1e;
-	--color-content-alt: #636366;
-	--color-content-alt2: #8e8e93;
+	/* The accent's tint: what is chosen among its like (a chip, a row) */
+	--color-accent-soft: oklch(0.94 calc(var(--theme-chroma) * 0.045) var(--theme-hue));
+}
 
-	/* Colors - Borders */
-	--color-border: #e5e5ea;
-	--color-border-strong: #c7c7cc;
+/* Main: paper and ink, no hue of its own, so it can hold the other four */
+:root,
+[data-theme='main'] {
+	--theme-hue: 80;
+	--theme-chroma: 0.5;
 
+	/* The accent: the action, and what is on or chosen. `-content` is what is
+	   written on it; `-line` is its tone for a stroke on a surface (3:1) */
+	--color-accent: #221f19;
+	--color-accent-hover: #34302a;
+	--color-accent-active: #433f39;
+	--color-accent-content: #faf6f1;
+	--color-accent-line: #221f19;
+
+	/* The stage: the band a page opens with, the top bar included. `-raised`
+	   is its tone for an edge or a control at rest on it */
+	--color-stage: #ffffff;
+	--color-stage-content: #221f19;
+	--color-stage-content-alt: #5e5443;
+	--color-stage-raised: #ece5da;
+}
+
+[data-theme='borrow'] {
+	--theme-hue: 280;
+	--theme-chroma: 1;
+	--color-accent: #2c207f;
+	--color-accent-hover: #3a3197;
+	--color-accent-active: #4841af;
+	--color-accent-content: #ffffff;
+	--color-accent-line: #2c207f;
+	--color-stage: #2c207f;
+	--color-stage-content: #ffffff;
+	--color-stage-content-alt: #c2c7f2;
+	--color-stage-raised: #3f3998;
+}
+
+[data-theme='multiply'] {
+	--theme-hue: 150;
+	--theme-chroma: 1;
+	--color-accent: #62d77d;
+	--color-accent-hover: #54ca71;
+	--color-accent-active: #46b964;
+	--color-accent-content: #04270f;
+	--color-accent-line: #008a37;
+	--color-stage: #62d77d;
+	--color-stage-content: #04270f;
+	--color-stage-content-alt: #114c24;
+	--color-stage-raised: #51c36d;
+}
+
+[data-theme='earn'] {
+	--theme-hue: 255;
+	--theme-chroma: 1;
+	--color-accent: #0061d8;
+	--color-accent-hover: #0051c7;
+	--color-accent-active: #0043b1;
+	--color-accent-content: #ffffff;
+	--color-accent-line: #0061d8;
+	--color-stage: #0061d8;
+	--color-stage-content: #ffffff;
+	--color-stage-content-alt: #e1f0ff;
+	--color-stage-raised: #004cbb;
+}
+
+[data-theme='stake'] {
+	--theme-hue: 95;
+	--theme-chroma: 1.2;
+	--color-accent: #f5d939;
+	--color-accent-hover: #efcc1d;
+	--color-accent-active: #e4be08;
+	--color-accent-content: #392000;
+	--color-accent-line: #a17000;
+	--color-stage: #f5d939;
+	--color-stage-content: #392000;
+	--color-stage-content-alt: #684507;
+	--color-stage-raised: #e6c216;
+}
+
+/* On the stage a button is the stage inverted: the accent there is what is
+   written on the stage. Only the accent changes, so a menu that opens from
+   the stage keeps the page's surfaces and text. Put it on an element that
+   names no theme itself */
+[data-stage] {
+	--color-accent: var(--color-stage-content);
+	--color-accent-hover: var(--color-stage-content-alt);
+	--color-accent-active: var(--color-stage-content-alt);
+	--color-accent-content: var(--color-stage);
+	--color-accent-line: var(--color-stage-content);
+	color: var(--color-stage-content);
+	background-color: var(--color-stage);
+}
+
+:root {
 	/* Colors - Risk/Status */
 	--color-positive: #30d158;
 	--color-positive-surface: #e8f9ed;
@@ -48,6 +152,11 @@
 	--color-negative-bg: var(--color-negative-surface);
 	--color-info-bg: var(--color-info-surface);
 
+	/* Colors - the same in every theme: what is written on a fill that is (a
+	   status fill, a token's own colour), and what dims the page behind a modal */
+	--color-on-fill: #ffffff;
+	--color-overlay: rgb(0 0 0 / 0.5);
+
 	/* Spacing */
 	--space-2: 2px;
 	--space-4: 4px;
@@ -61,8 +170,9 @@
 	--space-64: 64px;
 
 	/* Typography */
-	--font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-	--font-mono: ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
+	/* Text and figures; headings (fonts.css) */
+	--font-text: 'OpenMono Condensed', ui-monospace, 'SF Mono', Menlo, Monaco, monospace;
+	--font-display: 'OpenMono Kinky', var(--font-text);
 
 	--text-xs: 12px;
 	--text-sm: 14px;
@@ -107,4 +217,9 @@
 	--header-height: 64px;
 	--sidebar-width: 280px;
 	--content-max-width: 1200px;
+	/* How wide a page's column is, where it is not the whole content width: a
+	   form, a column of text or cards, a wider page (`Screen`'s `width`) */
+	--measure-form: 480px;
+	--measure-column: 640px;
+	--measure-wide: 800px;
 }

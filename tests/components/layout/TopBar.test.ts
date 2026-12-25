@@ -14,7 +14,7 @@ describe('TopBar', () => {
 
 		const logo = target.querySelector('a.logo');
 		expect(logo?.getAttribute('href')).toBe('/');
-		expect(logo?.textContent?.trim()).toBe('MagosCryptos');
+		expect(logo?.textContent?.trim()).toBe('BOLD.MagosCryptos.dev');
 
 		unmount(component);
 	});
@@ -25,6 +25,23 @@ describe('TopBar', () => {
 
 		const labels = [...target.querySelectorAll('.nav .nav-link')].map((l) => l.textContent?.trim());
 		expect(labels).toEqual(NAV_LABELS);
+
+		unmount(component);
+	});
+
+	// The bar is part of the page's stage, and each link names the theme of the
+	// pages it leads to: an operation's link its operation's, the rest main
+	it('stands on the stage, each link with its theme', () => {
+		const target = document.createElement('div');
+		const component = mount(TopBar, { target });
+
+		expect(target.querySelector('header')?.hasAttribute('data-stage')).toBe(true);
+		const themes = [...target.querySelectorAll<HTMLElement>('.nav .nav-link')].map(
+			(link) => link.dataset.theme
+		);
+		expect(themes).toEqual(['main', 'borrow', 'multiply', 'earn', 'stake', 'main', 'main']);
+		// The bar itself names none: its colours are the page's
+		expect(target.querySelector('header')?.hasAttribute('data-theme')).toBe(false);
 
 		unmount(component);
 	});

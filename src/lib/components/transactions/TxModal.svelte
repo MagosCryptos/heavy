@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { Modal, Button } from '#lib/components/ui/index.js';
+	import { Modal, Button, type Theme } from '#lib/components/ui/index.js';
 	import { getFlowContext, type RecipeLink } from '#lib/state/transactions/index.js';
 	import { getSafeTxUrl } from '#lib/state/deployment/explorer.js';
 	import TxStepList from './TxStepList.svelte';
@@ -10,6 +10,12 @@
 
 	// Reactive bindings to transaction context
 	const flow = $derived(flowContext.flow);
+	// A flow wears the theme of the page it was started on, and keeps it
+	// wherever the user goes while it runs: the document's theme is read as
+	// the flow comes on screen, and not again until another flow does
+	const theme = $derived(
+		flow ? (document.documentElement.dataset.theme as Theme | undefined) : undefined
+	);
 	const isComplete = $derived(flow?.status === 'success');
 	const hasError = $derived(flow?.status === 'error');
 	// What it sent may be mined yet: the wait for it failed, or the wallet
@@ -68,6 +74,7 @@
 	<Modal
 		open
 		title={flow.label}
+		{theme}
 		onclose={close}
 		dismissible={isComplete ||
 			(hasError && !isUnconfirmed) ||
@@ -255,16 +262,16 @@
 
 	.safe-link {
 		font-size: var(--text-sm);
-		color: var(--color-primary);
+		color: inherit;
 	}
 
 	.status-message.success {
-		background-color: color-mix(in srgb, var(--color-positive) 10%, transparent);
+		background-color: var(--color-positive-surface);
 		border: 1px solid var(--color-positive);
 	}
 
 	.status-message.error {
-		background-color: color-mix(in srgb, var(--color-negative) 10%, transparent);
+		background-color: var(--color-negative-surface);
 		border: 1px solid var(--color-negative);
 	}
 

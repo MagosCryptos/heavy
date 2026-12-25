@@ -209,7 +209,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-24);
-		max-width: 480px;
 	}
 
 	.preview-note {

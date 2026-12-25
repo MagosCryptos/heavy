@@ -3,6 +3,6 @@
 	import { VotingPanel } from '#lib/components/governance/index.js';
 </script>
 
-<Screen title="Allocate Votes" subtitle="Allocate your voting power to initiatives">
+<Screen theme="stake" title="Allocate Votes" subtitle="Allocate your voting power to initiatives">
 	<VotingPanel />
 </Screen>

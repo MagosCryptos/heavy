@@ -69,6 +69,6 @@
 	.learn-more {
 		align-self: flex-start;
 		font-size: var(--text-sm);
-		color: var(--color-primary);
+		color: inherit;
 	}
 </style>

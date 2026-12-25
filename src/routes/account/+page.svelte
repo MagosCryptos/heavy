@@ -188,7 +188,7 @@
 	}
 </script>
 
-<Screen title="Account" subtitle="Balances and positions">
+<Screen theme="main" width="column" title="Account" subtitle="Balances and positions">
 	<div class="account-container">
 		<!-- Wallet Info -->
 		<div class="wallet-card">
@@ -413,7 +413,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-32);
-		max-width: 560px;
 	}
 
 	.wallet-card {
@@ -438,7 +437,6 @@
 	}
 
 	.wallet-address {
-		font-family: var(--font-mono);
 		font-size: var(--text-lg);
 		font-weight: var(--weight-medium);
 	}
@@ -457,8 +455,7 @@
 	}
 
 	.trove-explorer-links a {
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
 	}
 
 	.trove-explorer-links a:hover {
@@ -541,14 +538,12 @@
 
 	.liquidated li a {
 		margin-left: auto;
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
 	}
 
 	.own-account-link {
 		font-size: var(--text-sm);
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
 	}
 
 	.view-account {

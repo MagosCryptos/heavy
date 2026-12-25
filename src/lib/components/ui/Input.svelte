@@ -82,8 +82,8 @@
 	}
 
 	.input:focus {
-		border-color: var(--color-primary);
-		box-shadow: 0 0 0 1px var(--color-primary);
+		border-color: var(--color-accent-line);
+		box-shadow: 0 0 0 1px var(--color-accent-line);
 	}
 
 	.input:disabled {
@@ -101,7 +101,7 @@
 	}
 
 	.has-error .input:focus {
-		box-shadow: 0 0 0 3px rgba(255, 59, 48, 0.1);
+		box-shadow: 0 0 0 3px var(--color-negative-surface);
 	}
 
 	.error {

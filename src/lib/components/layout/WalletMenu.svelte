@@ -136,28 +136,30 @@
 		align-items: center;
 		gap: var(--space-8);
 		padding: var(--space-8) var(--space-16);
-		background-color: var(--color-surface-secondary);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
+		/* It stands on the stage (the top bar), in the stage's own tones */
+		color: var(--color-stage-content);
+		background-color: transparent;
+		border: 1px solid var(--color-stage-content-alt);
+		border-radius: var(--radius-full);
 		cursor: pointer;
-		transition: all var(--transition-fast);
+		transition:
+			background-color var(--transition-fast),
+			color var(--transition-fast);
 	}
 
-	.wallet-button:hover {
-		background-color: var(--color-surface);
-		border-color: var(--color-content-alt);
+	.wallet-button:hover,
+	.wallet-button[aria-expanded='true'] {
+		color: var(--color-stage);
+		background-color: var(--color-stage-content);
 	}
 
 	.wallet-address {
-		font-family: var(--font-mono);
 		font-size: var(--text-sm);
 		font-weight: var(--weight-medium);
-		color: var(--color-content);
 	}
 
 	.wallet-balance {
 		font-size: var(--text-xs);
-		color: var(--color-content-alt);
 	}
 
 	.menu {
@@ -198,8 +200,9 @@
 		color: var(--color-error-text);
 	}
 
-	/* With the balance, the button pushed a 375px page sideways */
-	@media (max-width: 480px) {
+	/* With the balance, the button pushed a 375px page sideways, and the top
+	   bar's links off a narrower window */
+	@media (max-width: 1100px) {
 		.wallet-balance {
 			display: none;
 		}

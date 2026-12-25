@@ -1,0 +1,58 @@
+/* The app's two typefaces, served with it: OpenMono Condensed for everything
+   read and every figure (a mono, so figures line up in every column), and
+   OpenMono Kinky, its variant with curved and tailed letters, for headings.
+   https://openmono.com, SIL Open Font License 1.1: the licence ships with the
+   app (static/licenses/OpenMono-OFL.txt).
+
+   Each file is one style, cut down to Latin text and the symbols the app
+   writes, without the code ligatures: a figure or an address is shown as
+   written (scripts/subset-fonts.sh says how they were made). The URLs are
+   relative, so the build names the files by their content and they load
+   under any path the app is served from. */
+@font-face {
+	font-family: 'OpenMono Condensed';
+	src: url('./fonts/OpenMono-Condensed.woff2') format('woff2');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'OpenMono Condensed';
+	src: url('./fonts/OpenMono-CondensedMedium.woff2') format('woff2');
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'OpenMono Condensed';
+	src: url('./fonts/OpenMono-CondensedSemiBold.woff2') format('woff2');
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'OpenMono Condensed';
+	src: url('./fonts/OpenMono-CondensedBold.woff2') format('woff2');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'OpenMono Kinky';
+	src: url('./fonts/OpenMonoKinky-SemiBold.woff2') format('woff2');
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: 'OpenMono Kinky';
+	src: url('./fonts/OpenMonoKinky-Bold.woff2') format('woff2');
+	font-weight: 700;
+	font-style: normal;
+	font-display: swap;
+}

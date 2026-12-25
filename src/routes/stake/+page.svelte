@@ -42,6 +42,8 @@
 </script>
 
 <Screen
+	theme="stake"
+	width="wide"
 	title="Stake LQTY"
 	documentTitle="Staking"
 	subtitle="Stake LQTY to earn protocol fees and vote on governance"
@@ -91,7 +93,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-32);
-		max-width: 800px;
 	}
 
 	.stake-stats {
@@ -103,7 +104,7 @@
 	.voting-power {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
-		color: #745ddf;
+		color: var(--color-content);
 	}
 
 	.actions-grid {
@@ -126,7 +127,7 @@
 	}
 
 	.action-card:hover {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 		background-color: var(--color-surface-secondary);
 	}
 

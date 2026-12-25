@@ -54,6 +54,30 @@ describe('TxModal links', () => {
 		component = null;
 	});
 
+	// The modal outlives the page: a flow started on a loan shown as a
+	// Multiply position stays green when the user goes back to the dashboard
+	it('wears the theme of the page the flow was started on, wherever the user goes', async () => {
+		const target = document.createElement('div');
+		component = mount(FlowContextHost, { target, props: { Inner: TxModal, flowContext } });
+		document.documentElement.dataset.theme = 'multiply';
+
+		const definition = {
+			...closeTroveRecipe,
+			getSteps: async () => [{ id: 's1', label: 'Close', send: async () => '0x' as const }]
+		};
+		await flowContext.startFlow(request, definition);
+		flushSync();
+		const dialog = target.querySelector<HTMLElement>('[role="dialog"]')!;
+		expect(dialog.dataset.theme).toBe('multiply');
+
+		// The next page names its own theme; the flow keeps its own
+		document.documentElement.dataset.theme = 'main';
+		flushSync();
+		expect(dialog.dataset.theme).toBe('multiply');
+
+		delete document.documentElement.dataset.theme;
+	});
+
 	// The back link was a bare 'loan/', and /loan without params showed the
 	// account's first-listed loan: another one, or a closed one
 	it('takes the user back to the same loan', async () => {

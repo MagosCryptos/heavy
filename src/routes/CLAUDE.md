@@ -1,5 +1,7 @@
 # Routes (`src/routes/`)
 
+Every page is a `Screen` (`#lib/components/layout/index.js`), which it tells its colour theme and how wide its column is: `borrow`, `multiply`, `earn` and `stake` for the pages of those operations, a loan's pages the theme of how the loan is shown (`screen.mode`), `main` for the rest.
+
 SvelteKit file-based routing:
 
 - `/` - Dashboard with protocol stats

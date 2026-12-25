@@ -189,7 +189,7 @@
 	);
 </script>
 
-<Screen title="Dashboard">
+<Screen theme="main" title="Dashboard">
 	<!-- Protocol Stats Section -->
 	<section class="stats-section">
 		<StatCard label="Total BOLD Minted">
@@ -253,8 +253,8 @@
 		{/if}
 	</section>
 
-	<!-- Borrow Section -->
-	<section class="section">
+	<!-- Borrow Section: an operation's section wears its theme, as its page does -->
+	<section class="section" data-theme="borrow">
 		<div class="section-header">
 			<h2 class="section-title">Borrow BOLD</h2>
 			<p class="section-subtitle">Deposit collateral and borrow BOLD stablecoin</p>
@@ -315,7 +315,7 @@
 							</td>
 							<td>
 								<Button
-									variant="secondary"
+									variant="primary"
 									size="sm"
 									onclick={() => goto(resolve(`borrow/${coll.symbol.toLowerCase()}/`))}
 								>
@@ -330,7 +330,7 @@
 	</section>
 
 	<!-- Earn Section -->
-	<section class="section">
+	<section class="section" data-theme="earn">
 		<div class="section-header">
 			<h2 class="section-title">Earn Rewards</h2>
 			<p class="section-subtitle">Deposit BOLD to earn liquidation rewards</p>
@@ -378,7 +378,7 @@
 							</td>
 							<td>
 								<Button
-									variant="secondary"
+									variant="primary"
 									size="sm"
 									onclick={() => goto(resolve(`earn/${pool.symbol.toLowerCase()}/`))}
 								>
@@ -419,7 +419,7 @@
 								{/if}
 							</td>
 							<td>
-								<Button variant="secondary" size="sm" onclick={() => goto(resolve('earn/sbold/'))}>
+								<Button variant="primary" size="sm" onclick={() => goto(resolve('earn/sbold/'))}>
 									Deposit
 								</Button>
 							</td>
@@ -482,7 +482,7 @@
 	</section>
 
 	{#if yieldSources.length > 0}
-		<section class="section">
+		<section class="section" data-theme="earn">
 			<div class="section-header">
 				<h2 class="section-title">Top External Yield</h2>
 				<p class="section-subtitle">Earn on BOLD outside Liquity</p>
@@ -737,8 +737,7 @@
 	.more-link {
 		align-self: flex-start;
 		font-size: var(--text-sm);
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
 	}
 
 	.more-link:hover {

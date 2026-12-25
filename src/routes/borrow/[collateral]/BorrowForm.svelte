@@ -191,6 +191,8 @@
 </script>
 
 <Screen
+	theme="borrow"
+	width="form"
 	title="Borrow BOLD"
 	documentTitle="Borrow BOLD with {collateral}"
 	subtitle="Deposit collateral and borrow BOLD stablecoin"
@@ -359,7 +361,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-24);
-		max-width: 480px;
 	}
 
 	.suggestions {
@@ -381,14 +382,15 @@
 	.suggestion {
 		padding: var(--space-4) var(--space-12);
 		font-size: var(--text-sm);
-		color: var(--color-primary);
-		background-color: rgba(75, 110, 245, 0.1);
+		color: var(--color-content);
+		background-color: var(--color-accent-soft);
 		border-radius: var(--radius-full);
 		transition: all var(--transition-fast);
 	}
 
 	.suggestion:hover {
-		background-color: rgba(75, 110, 245, 0.2);
+		color: var(--color-accent-content);
+		background-color: var(--color-accent);
 	}
 
 	.summary {

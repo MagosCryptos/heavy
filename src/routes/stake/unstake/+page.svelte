@@ -3,6 +3,6 @@
 	import { StakeActionForm } from '#lib/components/stake/index.js';
 </script>
 
-<Screen title="Unstake LQTY" subtitle="Withdraw your staked LQTY tokens">
+<Screen theme="stake" width="form" title="Unstake LQTY" subtitle="Withdraw your staked LQTY tokens">
 	<StakeActionForm mode="unstake" />
 </Screen>

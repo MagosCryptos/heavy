@@ -303,8 +303,8 @@
 	}
 
 	.input-container:focus-within {
-		border-color: var(--color-primary);
-		box-shadow: 0 0 0 1px var(--color-primary);
+		border-color: var(--color-accent-line);
+		box-shadow: 0 0 0 1px var(--color-accent-line);
 	}
 
 	.has-error .input-container {
@@ -354,7 +354,10 @@
 	.avg-button {
 		font-size: var(--text-sm);
 		font-weight: var(--weight-medium);
-		color: var(--color-primary);
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 		padding: var(--space-4) var(--space-8);
 		border-radius: var(--radius-sm);
 		transition: background-color var(--transition-fast);
@@ -381,7 +384,10 @@
 	.retry-button {
 		font-size: var(--text-sm);
 		font-weight: var(--weight-medium);
-		color: var(--color-primary);
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 		padding: var(--space-4) var(--space-8);
 		border-radius: var(--radius-sm);
 		white-space: nowrap;
@@ -437,7 +443,6 @@
 
 	.delegate-address {
 		font-size: var(--text-xs);
-		font-family: var(--font-mono);
 		color: var(--color-content-alt);
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -451,7 +456,10 @@
 	.delegate-action {
 		font-size: var(--text-sm);
 		font-weight: var(--weight-medium);
-		color: var(--color-primary);
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 		white-space: nowrap;
 	}
 

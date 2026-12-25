@@ -235,7 +235,12 @@
 	</UpdateBox>
 {/snippet}
 
-<Screen title="{pool} Stability Pool" subtitle="Deposit BOLD to earn {payout} from liquidations">
+<Screen
+	theme="earn"
+	width="form"
+	title="{pool} Stability Pool"
+	subtitle="Deposit BOLD to earn {payout} from liquidations"
+>
 	<div class="pool-container">
 		{#if submit.error}
 			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
@@ -410,14 +415,13 @@
 	.payout-note {
 		margin: 0;
 		font-size: var(--font-size-sm);
-		color: var(--color-text-secondary);
+		color: var(--color-content-alt);
 	}
 
 	.pool-container {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-32);
-		max-width: 480px;
 	}
 
 	.pool-stats {

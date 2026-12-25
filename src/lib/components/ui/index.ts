@@ -10,4 +10,5 @@ export { default as Modal } from './Modal.svelte';
 export { default as RetryButton } from './RetryButton.svelte';
 export { default as Slider } from './Slider.svelte';
 export { default as Tabs, tabPanel } from './Tabs.svelte';
+export type { Theme } from './theme.js';
 export { default as TokenIcon } from './TokenIcon.svelte';

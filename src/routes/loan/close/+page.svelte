@@ -353,8 +353,7 @@
 	}
 
 	.alternative a {
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
 	}
 
 	.alternative a:hover {

@@ -20,7 +20,6 @@
 
 <style>
 	.address-link {
-		font-family: var(--font-mono);
 		font-size: var(--text-xs);
 		color: var(--color-content-alt);
 	}

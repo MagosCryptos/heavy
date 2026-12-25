@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { Path } from '$app/types';
-	import { Icon, type IconName } from '#lib/components/ui/index.js';
+	import { Icon, type IconName, type Theme } from '#lib/components/ui/index.js';
 
 	interface NavItem {
 		label: string;
@@ -11,6 +11,8 @@
 			IconName,
 			'dashboard' | 'borrow' | 'multiply' | 'earn' | 'stake' | 'redeem' | 'account'
 		>;
+		/** The theme of the pages it leads to, which its icon wears while it is the page's */
+		theme: Theme;
 	}
 
 	// A nav item is active when the current route is in its section: exact match
@@ -25,13 +27,13 @@
 	}
 
 	const navItems: NavItem[] = [
-		{ label: 'Home', path: '/', icon: 'dashboard' },
-		{ label: 'Borrow', path: 'borrow/eth/', icon: 'borrow' },
-		{ label: 'Multiply', path: 'multiply/eth/', icon: 'multiply' },
-		{ label: 'Earn', path: 'earn/', icon: 'earn' },
-		{ label: 'Stake', path: 'stake/', icon: 'stake' },
-		{ label: 'Redeem', path: 'redeem/', icon: 'redeem' },
-		{ label: 'Account', path: 'account/', icon: 'account' }
+		{ label: 'Home', path: '/', icon: 'dashboard', theme: 'main' },
+		{ label: 'Borrow', path: 'borrow/eth/', icon: 'borrow', theme: 'borrow' },
+		{ label: 'Multiply', path: 'multiply/eth/', icon: 'multiply', theme: 'multiply' },
+		{ label: 'Earn', path: 'earn/', icon: 'earn', theme: 'earn' },
+		{ label: 'Stake', path: 'stake/', icon: 'stake', theme: 'stake' },
+		{ label: 'Redeem', path: 'redeem/', icon: 'redeem', theme: 'main' },
+		{ label: 'Account', path: 'account/', icon: 'account', theme: 'main' }
 	];
 </script>
 
@@ -41,6 +43,7 @@
 			href={resolve(item.path)}
 			class={['nav-item', { active: isActive(item.path) }]}
 			aria-current={isActive(item.path) ? 'page' : undefined}
+			data-theme={item.theme}
 		>
 			<span class="icon">
 				<Icon name={item.icon} size={24} />
@@ -60,11 +63,12 @@
 		z-index: 50;
 		background-color: var(--color-surface);
 		border-top: 1px solid var(--color-border);
-		padding: var(--space-8) var(--space-16);
+		padding: var(--space-8) var(--space-8);
 		padding-bottom: calc(var(--space-8) + env(safe-area-inset-bottom, 0));
 	}
 
-	@media (max-width: 768px) {
+	/* Where the top bar's links go (TopBar) */
+	@media (max-width: 900px) {
 		.bottombar {
 			display: flex;
 			justify-content: space-around;
@@ -76,7 +80,10 @@
 		flex-direction: column;
 		align-items: center;
 		gap: var(--space-4);
-		padding: var(--space-8);
+		/* Seven items share a phone's width */
+		flex: 1;
+		min-width: 0;
+		padding: var(--space-4) 0;
 		text-decoration: none;
 		color: var(--color-content-alt);
 		transition: color var(--transition-fast);
@@ -84,13 +91,28 @@
 
 	.nav-item:hover,
 	.nav-item.active {
-		color: var(--color-primary);
+		color: var(--color-content);
 	}
 
+	/* The page's own item: its icon on its theme's colour */
 	.icon {
 		display: flex;
 		align-items: center;
 		justify-content: center;
+		padding: var(--space-4) var(--space-8);
+		border-radius: var(--radius-full);
+		transition:
+			background-color var(--transition-fast),
+			color var(--transition-fast);
+	}
+
+	.nav-item.active .icon {
+		color: var(--color-accent-content);
+		background-color: var(--color-accent);
+	}
+
+	.nav-item.active .label {
+		font-weight: var(--weight-bold);
 	}
 
 	.label {

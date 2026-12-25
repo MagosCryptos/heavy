@@ -4,16 +4,10 @@
 </script>
 
 <Screen
+	theme="stake"
+	width="column"
 	title="Claim Bribes"
 	subtitle="Claim bribe rewards earned by voting for incentivized initiatives"
 >
-	<div class="bribes-container">
-		<ClaimBribesPanel />
-	</div>
+	<ClaimBribesPanel />
 </Screen>
-
-<style>
-	.bribes-container {
-		max-width: 640px;
-	}
-</style>

@@ -35,7 +35,9 @@
 		gap: var(--space-8);
 		font-weight: var(--weight-medium);
 		border-radius: var(--radius-md);
-		transition: all var(--transition-fast);
+		transition:
+			background-color var(--transition-fast),
+			color var(--transition-fast);
 		cursor: pointer;
 		white-space: nowrap;
 	}
@@ -65,17 +67,19 @@
 	}
 
 	/* Variants */
+	/* The theme's action: on a page its operation's colour, on the stage the
+	   stage inverted (variables.css) */
 	.primary {
-		background-color: var(--color-primary);
-		color: white;
+		background-color: var(--color-accent);
+		color: var(--color-accent-content);
 	}
 
 	.primary:hover:not(:disabled) {
-		background-color: var(--color-primary-hover);
+		background-color: var(--color-accent-hover);
 	}
 
 	.primary:active:not(:disabled) {
-		background-color: var(--color-primary-active);
+		background-color: var(--color-accent-active);
 	}
 
 	.secondary {
@@ -87,9 +91,13 @@
 		background-color: var(--color-surface-tertiary);
 	}
 
+	/* Reads as a link does: the text's colour, underlined in the theme's tone */
 	.tertiary {
 		background-color: transparent;
-		color: var(--color-primary);
+		color: var(--color-content);
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 	}
 
 	.tertiary:hover:not(:disabled) {
@@ -98,7 +106,7 @@
 
 	.negative {
 		background-color: var(--color-negative-text);
-		color: white;
+		color: var(--color-on-fill);
 	}
 
 	.negative:hover:not(:disabled) {

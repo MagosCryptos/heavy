@@ -25,8 +25,9 @@
 
 	.spinner {
 		border: 2px solid var(--color-border);
-		border-top-color: var(--color-primary);
+		border-top-color: var(--color-accent-line);
 		border-radius: 50%;
+		corner-shape: round;
 		animation: spin 0.8s linear infinite;
 	}
 

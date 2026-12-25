@@ -45,7 +45,11 @@
 	const ybold = $derived(liquityStats.stats?.yBOLD ?? null);
 </script>
 
-<Screen title="Earn Rewards" subtitle="Deposit BOLD to earn liquidation rewards and yield">
+<Screen
+	theme="earn"
+	title="Earn Rewards"
+	subtitle="Deposit BOLD to earn liquidation rewards and yield"
+>
 	<EarnPositionsError />
 	<div class="pools-grid">
 		{#each pools as pool (pool.symbol)}
@@ -101,7 +105,7 @@
 					{/if}
 				</div>
 				<!-- Styled like a button, but the card is the link: one focus stop per card -->
-				<span class="card-action secondary">
+				<span class="card-action primary">
 					{pool.yourDeposit > 0n || pool.toClaim > 0n ? 'Manage' : 'Deposit'}
 				</span>
 			</a>
@@ -160,7 +164,7 @@
 				{#if sbold.positionUnavailable}
 					<span class="load-note">Couldn't load your deposit.</span>
 				{/if}
-				<span class="card-action secondary">
+				<span class="card-action primary">
 					{sbold.hasPosition ? 'Manage' : 'Deposit'}
 				</span>
 			</a>
@@ -234,11 +238,12 @@
 	}
 
 	.pool-card:hover {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 		box-shadow: var(--shadow-md);
 	}
 
-	/* Matches Button's small secondary/tertiary look */
+	/* Matches Button's small primary/tertiary look: a pool's action is the
+	   operation's colour */
 	.card-action {
 		display: flex;
 		align-items: center;
@@ -251,13 +256,16 @@
 		white-space: nowrap;
 	}
 
-	.card-action.secondary {
-		background-color: var(--color-surface-secondary);
-		color: var(--color-content);
+	.card-action.primary {
+		background-color: var(--color-accent);
+		color: var(--color-accent-content);
 	}
 
 	.card-action.tertiary {
-		color: var(--color-primary);
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 	}
 
 	.pool-header {
@@ -351,7 +359,7 @@
 
 	/* Special card styling */
 	.pool-card.sbold {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 	}
 
 	.pool-card.ybold {

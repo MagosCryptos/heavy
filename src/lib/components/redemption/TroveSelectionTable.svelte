@@ -82,7 +82,7 @@
 								onchange={() => toggle(trove.troveId)}
 							/>
 						</td>
-						<td class="trove-id" title={`0x${trove.troveId.toString(16).padStart(64, '0')}`}>
+						<td title={`0x${trove.troveId.toString(16).padStart(64, '0')}`}>
 							{shortenTroveId(trove.troveId)}
 						</td>
 						<td><Amount value={trove.coll} decimals={4} /> {symbol}</td>
@@ -181,10 +181,6 @@
 
 	tbody tr.selected {
 		background-color: var(--color-surface-secondary);
-	}
-
-	.trove-id {
-		font-family: var(--font-mono);
 	}
 
 	.empty {

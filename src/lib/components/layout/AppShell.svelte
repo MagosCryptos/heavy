@@ -113,8 +113,8 @@
 		z-index: calc(var(--z-modal) + 1);
 		padding: var(--space-8) var(--space-16);
 		font-weight: var(--weight-medium);
-		color: white;
-		background-color: var(--color-primary-active);
+		color: var(--color-accent-content);
+		background-color: var(--color-accent);
 		border-radius: var(--radius-md);
 		transform: translateY(-200%);
 	}
@@ -126,7 +126,6 @@
 
 	.main {
 		flex: 1;
-		background-color: var(--color-surface-secondary);
 	}
 
 	.app-footer {
@@ -135,12 +134,11 @@
 		justify-content: center;
 		gap: var(--space-8);
 		padding: var(--space-16);
-		background-color: var(--color-surface-secondary);
 		border-top: 1px solid var(--color-border);
 	}
 
 	/* Clear of the fixed bottom bar */
-	@media (max-width: 768px) {
+	@media (max-width: 900px) {
 		.app-footer {
 			padding-bottom: calc(var(--space-16) + 80px);
 		}

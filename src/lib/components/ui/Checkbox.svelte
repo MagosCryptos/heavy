@@ -69,12 +69,12 @@
 	}
 
 	.checkbox:hover:not(.disabled) .checkmark {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 	}
 
 	.checkbox input:checked + .checkmark {
-		background-color: var(--color-primary);
-		border-color: var(--color-primary);
+		background-color: var(--color-accent-line);
+		border-color: var(--color-accent-line);
 	}
 
 	.checkbox input:checked + .checkmark::after {
@@ -84,13 +84,13 @@
 		top: 2px;
 		width: 5px;
 		height: 10px;
-		border: solid white;
+		border: solid var(--color-surface);
 		border-width: 0 2px 2px 0;
 		transform: rotate(45deg);
 	}
 
 	.checkbox input:focus-visible + .checkmark {
-		outline: 2px solid var(--color-primary);
+		outline: 2px solid var(--color-accent-line);
 		outline-offset: 2px;
 	}
 

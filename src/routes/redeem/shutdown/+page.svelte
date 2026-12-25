@@ -74,6 +74,8 @@
 </script>
 
 <Screen
+	theme="main"
+	width="column"
 	title="Shutdown Redemption"
 	subtitle="Redeem BOLD against troves on a shutdown branch — 2% collateral bonus, no fee"
 >
@@ -282,7 +284,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-24);
-		max-width: 640px;
 	}
 
 	.branch-panel {

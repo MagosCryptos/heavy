@@ -373,7 +373,7 @@
 	.adjust-header .value {
 		font-size: var(--text-lg);
 		font-weight: var(--weight-semibold);
-		color: var(--color-primary);
+		color: var(--color-content);
 	}
 
 	.leverage-range {

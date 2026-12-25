@@ -2,6 +2,7 @@
 	import TokenIcon from '../ui/TokenIcon.svelte';
 	import RiskBadge from './RiskBadge.svelte';
 	import Amount from './Amount.svelte';
+	import type { Theme } from '../ui/theme.js';
 
 	interface Props {
 		type: 'borrow' | 'earn' | 'stake' | 'sbold';
@@ -62,6 +63,14 @@
 		external = false
 	}: Props = $props();
 
+	// A position wears its operation's theme wherever it is listed
+	const THEMES = {
+		borrow: 'borrow',
+		earn: 'earn',
+		stake: 'stake',
+		sbold: 'earn'
+	} as const satisfies Record<Props['type'], Theme>;
+
 	const TYPE_LABELS = {
 		borrow: 'Borrow Position',
 		earn: 'Earn Position',
@@ -75,13 +84,14 @@
 <svelte:element
 	this={href ? 'a' : 'div'}
 	class="position-card"
+	data-theme={THEMES[type]}
 	{href}
 	target={href && external ? '_blank' : undefined}
 	rel={href && external ? 'noopener noreferrer' : undefined}
 >
 	<div class="header">
 		<div class="badges">
-			<div class="type-badge {type}">{TYPE_LABELS[type]}</div>
+			<div class="type-badge">{TYPE_LABELS[type]}</div>
 			{#if tag}
 				<span class="tag">{tag}</span>
 			{/if}
@@ -212,12 +222,15 @@
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-xl);
 		text-decoration: none;
-		color: inherit;
-		transition: all var(--transition-fast);
+		/* The card names a theme: its text is that theme's, not the page's */
+		color: var(--color-content);
+		transition:
+			border-color var(--transition-fast),
+			box-shadow var(--transition-fast);
 	}
 
 	.position-card:hover {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 		box-shadow: var(--shadow-md);
 	}
 
@@ -255,22 +268,10 @@
 		font-weight: var(--weight-medium);
 		padding: var(--space-4) var(--space-12);
 		border-radius: var(--radius-full);
-	}
-
-	.type-badge.borrow {
-		background-color: var(--color-info-surface);
-		color: var(--color-info-text);
-	}
-
-	.type-badge.earn,
-	.type-badge.sbold {
-		background-color: var(--color-positive-surface);
-		color: var(--color-positive-text);
-	}
-
-	.type-badge.stake {
-		background-color: var(--color-info-surface);
-		color: var(--color-content);
+		/* The operation's colour (the card names its theme): a status colour
+		   here would say something about the position it doesn't */
+		color: var(--color-accent-content);
+		background-color: var(--color-accent);
 	}
 
 	.content {

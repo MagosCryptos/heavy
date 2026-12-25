@@ -114,8 +114,8 @@
 	/* The 1px border plus a 1px ring: a border colour change alone was too
 	   faint to see where focus is */
 	.input-container:focus-within {
-		border-color: var(--color-primary);
-		box-shadow: 0 0 0 1px var(--color-primary);
+		border-color: var(--color-accent-line);
+		box-shadow: 0 0 0 1px var(--color-accent-line);
 	}
 
 	.reading {
@@ -183,7 +183,10 @@
 	.max-button {
 		font-size: var(--text-sm);
 		font-weight: var(--weight-medium);
-		color: var(--color-primary);
+		color: inherit;
+		text-decoration: underline;
+		text-decoration-color: var(--color-accent-line);
+		text-underline-offset: 0.2em;
 		padding: var(--space-4) var(--space-8);
 		border-radius: var(--radius-sm);
 		transition: background-color var(--transition-fast);

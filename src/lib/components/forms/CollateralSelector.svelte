@@ -246,11 +246,11 @@
 
 	.trigger:focus {
 		outline: none;
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 	}
 
 	.trigger:focus-visible {
-		box-shadow: 0 0 0 1px var(--color-primary);
+		box-shadow: 0 0 0 1px var(--color-accent-line);
 	}
 
 	.trigger:disabled {
@@ -259,7 +259,7 @@
 	}
 
 	.trigger.open {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 	}
 
 	.selected {

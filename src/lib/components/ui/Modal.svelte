@@ -1,10 +1,13 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
+	import type { Theme } from './theme.js';
 
 	interface Props {
 		open?: boolean;
 		title?: string;
+		/** The theme the modal wears, where that is not the page's */
+		theme?: Theme;
 		onclose?: () => void;
 		/** When false, the modal cannot be closed via X, Escape, or backdrop. */
 		dismissible?: boolean;
@@ -14,6 +17,7 @@
 	let {
 		open = $bindable(false),
 		title = '',
+		theme,
 		onclose,
 		dismissible = true,
 		children
@@ -136,6 +140,7 @@
 	>
 		<div
 			class="modal"
+			data-theme={theme}
 			bind:this={modalEl}
 			role="dialog"
 			aria-modal="true"
@@ -166,7 +171,7 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
-		background-color: rgba(0, 0, 0, 0.5);
+		background-color: var(--color-overlay);
 		z-index: var(--z-modal);
 		padding: var(--space-16);
 	}

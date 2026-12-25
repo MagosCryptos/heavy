@@ -93,7 +93,11 @@
 	}
 </script>
 
+<!-- A loan wears the theme of how it is shown: as a BOLD loan or as a Multiply
+     position -->
 <Screen
+	theme={screen.mode}
+	width="wide"
 	title="Manage Loan"
 	documentTitle={screen.tabTitle}
 	subtitle="Adjust collateral, debt, interest rate, or close your loan"
@@ -503,8 +507,11 @@
 		margin-bottom: var(--space-24);
 	}
 
+	/* The tab's form is a form's width, in the middle of the loan's column */
 	.tab-content {
-		max-width: 480px;
+		width: 100%;
+		max-width: var(--measure-form);
+		margin-inline: auto;
 	}
 
 	@media (max-width: 768px) {

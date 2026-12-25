@@ -70,7 +70,12 @@
 	}
 </script>
 
-<Screen title="Redeem BOLD" subtitle="Exchange BOLD for underlying collateral at $1 value">
+<Screen
+	theme="main"
+	width="form"
+	title="Redeem BOLD"
+	subtitle="Exchange BOLD for underlying collateral at $1 value"
+>
 	<div class="redeem-container">
 		<!-- Shutdown branches are excluded from standard redemptions -->
 		{#if shutdown.branchesInShutdown.length > 0}
@@ -246,7 +251,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-24);
-		max-width: 480px;
 	}
 
 	.summary {
@@ -407,6 +411,5 @@
 		min-width: 32px;
 		text-align: right;
 		font-weight: var(--weight-semibold);
-		font-family: var(--font-mono);
 	}
 </style>

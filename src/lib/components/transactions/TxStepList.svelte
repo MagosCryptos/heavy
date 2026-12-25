@@ -108,6 +108,7 @@
 		width: 32px;
 		height: 32px;
 		border-radius: 50%;
+		corner-shape: round;
 		background-color: var(--color-surface-secondary);
 		border: 2px solid var(--color-border);
 		flex-shrink: 0;
@@ -142,8 +143,7 @@
 
 	.step-tx-link {
 		font-size: var(--text-sm);
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
 	}
 
 	.step-tx-link:hover {
@@ -168,7 +168,7 @@
 	}
 
 	.step-success .step-number {
-		color: white;
+		color: var(--color-on-fill);
 	}
 
 	.step-error .step-indicator {
@@ -177,7 +177,7 @@
 	}
 
 	.step-error .step-number {
-		color: white;
+		color: var(--color-on-fill);
 	}
 
 	.step-stands .step-indicator {
@@ -190,7 +190,7 @@
 	}
 
 	.step-active .step-indicator {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 	}
 
 	.step-idle {

@@ -110,13 +110,13 @@
 	.slider-value {
 		font-size: var(--text-xl);
 		font-weight: var(--weight-bold);
-		color: var(--color-primary);
+		color: var(--color-content);
 	}
 
 	.slider {
 		width: 100%;
 		height: 8px;
-		border-radius: 4px;
+		border-radius: var(--radius-sm);
 		background: var(--color-surface-secondary);
 		outline: none;
 		-webkit-appearance: none;
@@ -130,7 +130,8 @@
 		width: 24px;
 		height: 24px;
 		border-radius: 50%;
-		background: var(--color-primary);
+		corner-shape: round;
+		background: var(--color-accent-line);
 		cursor: pointer;
 		border: 3px solid var(--color-surface);
 		box-shadow: var(--shadow-sm);
@@ -149,19 +150,20 @@
 		width: 24px;
 		height: 24px;
 		border-radius: 50%;
-		background: var(--color-primary);
+		corner-shape: round;
+		background: var(--color-accent-line);
 		cursor: pointer;
 		border: 3px solid var(--color-surface);
 		box-shadow: var(--shadow-sm);
 	}
 
 	.slider:focus-visible::-webkit-slider-thumb {
-		outline: 2px solid var(--color-primary);
+		outline: 2px solid var(--color-accent-line);
 		outline-offset: 2px;
 	}
 
 	.slider:focus-visible::-moz-range-thumb {
-		outline: 2px solid var(--color-primary);
+		outline: 2px solid var(--color-accent-line);
 		outline-offset: 2px;
 	}
 

@@ -315,6 +315,8 @@
 </script>
 
 <Screen
+	theme="multiply"
+	width="form"
 	title="Leverage {branch.symbol}"
 	subtitle="Get leveraged exposure to {branch.symbol} using BOLD"
 >
@@ -590,7 +592,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-24);
-		max-width: 480px;
 	}
 
 	.summary {
@@ -630,7 +631,7 @@
 	.summary-item.highlight {
 		grid-column: span 2;
 		padding: var(--space-16);
-		background-color: rgba(75, 110, 245, 0.1);
+		background-color: var(--color-accent-soft);
 		border-radius: var(--radius-md);
 	}
 

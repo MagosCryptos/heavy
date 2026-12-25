@@ -1,3 +1,4 @@
+@import './lib/styles/fonts.css';
 @import './lib/styles/variables.css';
 
 /* CSS Reset */
@@ -7,16 +8,52 @@
 	box-sizing: border-box;
 	margin: 0;
 	padding: 0;
+	/* Every rounded corner is a squircle: its curve eases into the sides,
+	   where a round corner's begins at once. A browser that doesn't know the
+	   property rounds the corner as before. A circle says `round` itself */
+	corner-shape: squircle;
+}
+
+/* A squircle of a given radius looks tighter than a round corner of the
+   same, so where corners are squircles the radii are wider */
+@supports (corner-shape: squircle) {
+	:root {
+		--radius-sm: 6px;
+		--radius-md: 12px;
+		--radius-lg: 18px;
+		--radius-xl: 24px;
+	}
 }
 
 html {
-	font-family: var(--font-sans);
+	font-family: var(--font-text);
 	font-size: var(--text-base);
 	line-height: var(--leading-normal);
 	color: var(--color-content);
-	background-color: var(--color-surface);
+	background-color: var(--color-canvas);
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
+	/* What the browser draws wears the theme too: the caret, a native control,
+	   the scrollbar */
+	caret-color: var(--color-accent-line);
+	accent-color: var(--color-accent-line);
+	scrollbar-color: var(--color-border-strong) var(--color-canvas);
+	/* A page that changes theme changes colour as one piece */
+	transition:
+		background-color var(--transition-slow),
+		color var(--transition-slow);
+}
+
+::selection {
+	color: var(--color-accent-content);
+	background-color: var(--color-accent);
+}
+
+/* One focus ring for every control, in the theme's stroke tone; a control
+   that draws its own (an input's border) turns this one off */
+:focus-visible {
+	outline: 2px solid var(--color-accent-line);
+	outline-offset: 2px;
 }
 
 body {
@@ -30,8 +67,10 @@ h3,
 h4,
 h5,
 h6 {
+	font-family: var(--font-display);
 	font-weight: var(--weight-semibold);
 	line-height: var(--leading-tight);
+	text-wrap: balance;
 }
 
 h1 {
@@ -51,13 +90,18 @@ p {
 	margin-bottom: var(--space-16);
 }
 
+/* A link is the text's colour, underlined in the theme's stroke tone: text
+   takes no accent (variables.css) */
 a {
-	color: var(--color-primary);
-	text-decoration: none;
+	color: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--color-accent-line);
+	text-decoration-thickness: 1px;
+	text-underline-offset: 0.2em;
 }
 
 a:hover {
-	text-decoration: underline;
+	text-decoration-thickness: 2px;
 }
 
 /* Button reset */

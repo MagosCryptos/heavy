@@ -164,7 +164,7 @@
 	}
 
 	.rate-slider:focus-visible {
-		outline: 2px solid var(--color-primary);
+		outline: 2px solid var(--color-accent-line);
 		outline-offset: 2px;
 	}
 
@@ -190,7 +190,7 @@
 		bottom: 0;
 		width: 2px;
 		transform: translateX(-1px);
-		background-color: var(--color-primary);
+		background-color: var(--color-accent-line);
 		pointer-events: none;
 	}
 
@@ -202,8 +202,9 @@
 		width: 12px;
 		height: 12px;
 		border-radius: 50%;
+		corner-shape: round;
 		transform: translate(-50%, -50%);
-		background-color: var(--color-primary);
+		background-color: var(--color-accent-line);
 		border: 2px solid var(--color-surface);
 		box-shadow: var(--shadow-sm);
 	}

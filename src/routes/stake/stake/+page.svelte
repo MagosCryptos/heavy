@@ -3,6 +3,11 @@
 	import { StakeActionForm } from '#lib/components/stake/index.js';
 </script>
 
-<Screen title="Stake LQTY" subtitle="Stake LQTY tokens to earn protocol fees and gain voting power">
+<Screen
+	theme="stake"
+	width="form"
+	title="Stake LQTY"
+	subtitle="Stake LQTY tokens to earn protocol fees and gain voting power"
+>
 	<StakeActionForm mode="stake" />
 </Screen>

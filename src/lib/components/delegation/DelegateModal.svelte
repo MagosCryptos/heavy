@@ -235,8 +235,7 @@
 	}
 
 	.learn-more {
-		color: var(--color-primary);
-		text-decoration: none;
+		color: inherit;
 		font-size: var(--text-sm);
 	}
 

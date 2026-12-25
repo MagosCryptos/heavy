@@ -39,6 +39,22 @@ const earn = {
 };
 
 describe('PositionCard', () => {
+	// A position wears its operation's theme wherever it is listed: the
+	// dashboard and the account page are main's
+	it('names its operation’s theme', () => {
+		const themeOf = (type: string) => {
+			const { target, done } = render({ type });
+			const theme = target.querySelector<HTMLElement>('.position-card')?.dataset.theme;
+			done();
+			return theme;
+		};
+
+		expect(themeOf('borrow')).toBe('borrow');
+		expect(themeOf('earn')).toBe('earn');
+		expect(themeOf('sbold')).toBe('earn');
+		expect(themeOf('stake')).toBe('stake');
+	});
+
 	describe('borrow type', () => {
 		it('shows the collateral, debt, LTV and rate', () => {
 			const { target, stats, done } = render(borrow);

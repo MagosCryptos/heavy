@@ -25,7 +25,9 @@
 		LQTY: '#745DDF'
 	};
 
-	const backgroundColor = $derived(tokenColors[symbol?.toUpperCase()] ?? '#8E8E93');
+	const backgroundColor = $derived(
+		tokenColors[symbol?.toUpperCase()] ?? 'var(--color-content-alt2)'
+	);
 </script>
 
 <div
@@ -45,7 +47,8 @@
 		height: var(--icon-size);
 		background-color: var(--bg-color);
 		border-radius: 50%;
-		color: white;
+		corner-shape: round;
+		color: var(--color-on-fill);
 		font-weight: var(--weight-bold);
 	}
 

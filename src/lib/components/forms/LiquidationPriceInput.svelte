@@ -98,8 +98,8 @@
 	}
 
 	.field:focus-within {
-		border-color: var(--color-primary);
-		box-shadow: 0 0 0 1px var(--color-primary);
+		border-color: var(--color-accent-line);
+		box-shadow: 0 0 0 1px var(--color-accent-line);
 	}
 
 	.prefix {

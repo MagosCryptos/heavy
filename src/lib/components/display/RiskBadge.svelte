@@ -54,6 +54,7 @@
 		width: 8px;
 		height: 8px;
 		border-radius: 50%;
+		corner-shape: round;
 	}
 
 	.low {
@@ -85,10 +86,10 @@
 
 	.critical {
 		background-color: var(--color-negative-text);
-		color: white;
+		color: var(--color-on-fill);
 	}
 
 	.critical .dot {
-		background-color: white;
+		background-color: var(--color-on-fill);
 	}
 </style>

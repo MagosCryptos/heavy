@@ -34,7 +34,12 @@
 	}
 </script>
 
-<Screen title="Claim Rewards" subtitle="Claim your earned staking rewards">
+<Screen
+	theme="stake"
+	width="form"
+	title="Claim Rewards"
+	subtitle="Claim your earned staking rewards"
+>
 	<div class="claim-panel">
 		{#if submit.error}
 			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
@@ -101,7 +106,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-24);
-		max-width: 480px;
 	}
 
 	.claim-panel h3 {

@@ -139,7 +139,12 @@
 	}
 </script>
 
-<Screen title="sBOLD Vault" subtitle="Auto-compounding yield across all stability pools">
+<Screen
+	theme="earn"
+	width="form"
+	title="sBOLD Vault"
+	subtitle="Auto-compounding yield across all stability pools"
+>
 	<div class="sbold-container">
 		{#if submit.error}
 			<Alert variant="error" title="Transaction not started">{submit.error}</Alert>
@@ -415,7 +420,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-24);
-		max-width: 480px;
 	}
 
 	.position-card {

@@ -15,6 +15,19 @@ describe('BottomBar', () => {
 		unmount(component);
 	});
 
+	// The page's own item shows its icon on its theme's colour
+	it('names each item’s theme', () => {
+		const target = document.createElement('div');
+		const component = mount(BottomBar, { target });
+
+		const themes = [...target.querySelectorAll<HTMLElement>('.nav-item')].map(
+			(item) => item.dataset.theme
+		);
+		expect(themes).toEqual(['main', 'borrow', 'multiply', 'earn', 'stake', 'main', 'main']);
+
+		unmount(component);
+	});
+
 	describe('links and active section', () => {
 		afterEach(() => {
 			page.url = new URL('http://localhost/');

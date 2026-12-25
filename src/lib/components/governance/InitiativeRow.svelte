@@ -190,7 +190,7 @@
 	}
 
 	.initiative-row.active {
-		border-color: var(--color-primary);
+		border-color: var(--color-accent-line);
 		background-color: var(--color-surface-secondary);
 	}
 
