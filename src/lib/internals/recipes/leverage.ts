@@ -23,11 +23,7 @@ import type {
 	LeverDownRequest,
 	CloseLeverageRequest
 } from './types.js';
-import {
-	type WriteContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type WriteContract, type WalletAnswer, type Web3FlowStepOptions } from 'web3state-svelte';
 import { loanLink } from './links.js';
 
 /**

@@ -3,7 +3,7 @@
 // banner linking to the docs; neither can be moved from here.
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
-import { readContract } from '#lib/web3state/index.js';
+import { readContract } from 'web3state-svelte';
 import { V1StabilityPool } from '#lib/internals/abi/index.js';
 import { V1_STABILITY_POOL } from '../../../config/legacy.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';

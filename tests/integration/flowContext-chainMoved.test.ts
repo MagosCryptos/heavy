@@ -3,7 +3,7 @@ import { erc20Abi } from 'viem';
 import { makeFlowContext } from '../mocks/flowContext.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
-import { testClient } from '../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 /**
  * A flow acts on the chain as it is: what its steps are built from, and what
@@ -60,7 +60,7 @@ describe('flowContext and what the chain answered before the flow', () => {
 
 	it('asks anew for what the steps are built from, and for what each step reads as it is sent', async () => {
 		const flowContext = await makeFlowContext();
-		const { readContract } = await import('#lib/web3state/index.js');
+		const { readContract } = await import('web3state-svelte');
 		const readAllowance = () =>
 			readContract({
 				address: LQTY,

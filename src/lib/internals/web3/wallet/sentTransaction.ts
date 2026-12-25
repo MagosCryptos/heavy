@@ -3,7 +3,7 @@
 // The app reads through its own RPC, and a wallet sends through the wallet's:
 // a transaction that is sped up or cancelled in the wallet before the read
 // RPC ever heard of it is one the read RPC never returns, and the wait for
-// it could not tell what took its place (src/lib/web3state/mining.ts). The
+// it could not tell what took its place (../web3state-svelte/src/mining.ts). The
 // wallet's node holds what it sent, so it is asked for the transaction's own
 // sender and nonce.
 

@@ -4,7 +4,7 @@
 // knows it.
 
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts } from 'web3state-svelte';
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { isLiveStatus, sameAddress } from './chainIndex.js';
 import type { Address, BranchId } from '#lib/types/index.js';

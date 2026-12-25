@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { aBlockLater } from '#lib/web3state/testing.svelte.js';
+import { aBlockLater } from 'web3state-svelte/testing';
 
 /**
  * The governance API's initiatives.json: one governance refresh asks for it

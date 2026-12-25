@@ -4,12 +4,12 @@ import { getBlockNumber } from 'viem/actions';
 import { waitForTransactionReceipt } from 'viem/actions';
 import { makeFlowContext } from '../../../mocks/flowContext.js';
 import { readSentTransaction } from '#lib/internals/web3/index.js';
-import { blockAt } from '../../../mocks/blocks.js';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
 
 const flowContext = await makeFlowContext();
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { TestStep } from '../../../mocks/recipe.js';
-import { testClient } from '../../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 // Mock wagmi
 vi.mock('viem/actions', async (importOriginal) => ({
@@ -23,7 +23,7 @@ vi.mock('viem/actions', async (importOriginal) => ({
 }));
 vi.mock('@wagmi/core', async (importOriginal) => ({
 	// wagmi's own errors, real: a flow refuses a wallet with them, and the app words them by class
-	...(await import('../../../mocks/wagmiAnswers.js')).walletErrorsOf(
+	...(await import('web3state-svelte/testing/stand-ins')).walletErrorsOf(
 		await importOriginal<typeof import('@wagmi/core')>()
 	)
 }));

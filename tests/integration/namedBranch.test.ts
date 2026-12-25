@@ -11,7 +11,7 @@ import { zeroAddress } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DefinedRecipe } from '#lib/internals/recipes/defineRecipe.js';
 import type { BranchId } from '#lib/types/index.js';
-import { emptyCache } from '#lib/web3state/testing.svelte.js';
+import { emptyCache } from 'web3state-svelte/testing';
 import {
 	branchAbis,
 	protocolAbis,
@@ -86,7 +86,7 @@ const writeContract = standInWriteContract(async (call: Call) => {
 });
 
 vi.mock('viem/actions', async (importOriginal) => {
-	const { succeeded } = await import('../mocks/wagmiAnswers.js');
+	const { succeeded } = await import('web3state-svelte/testing/stand-ins');
 	return {
 		...(await importOriginal<typeof import('viem/actions')>()),
 		readContract: async (_client: unknown, call: Call) => answer(call),

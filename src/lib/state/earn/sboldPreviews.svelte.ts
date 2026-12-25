@@ -7,7 +7,7 @@ import {
 	type SboldDepositPreview,
 	type SboldRedeemPreview
 } from '#lib/internals/sbold/vault.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 
 /** What the vault gives for a deposit of this much BOLD; read while the amount is more than 0 */
 export function valueOfSboldDepositPreview(

@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
-import { testClient } from '../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 // Mock addresses
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;

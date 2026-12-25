@@ -6,7 +6,7 @@
 
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
-import type { Web3ChainSettings } from '#lib/web3state/index.js';
+import type { Web3ChainSettings } from 'web3state-svelte';
 
 /** The config every read, simulation and receipt wait goes through (`internals/web3/config.ts`) */
 export const READ_CONFIG = wagmiConfig;

@@ -1,6 +1,6 @@
 // Wallet balance reads shared by the pages' Max buttons and balance checks.
 
-import { getBalance, readContract, readContracts } from '#lib/web3state/index.js';
+import { getBalance, readContract, readContracts } from 'web3state-svelte';
 import type { Address, BranchId } from '#lib/types/index.js';
 import { getBranchContract, getProtocolContract } from './contracts.js';
 import { isWethBranch } from './env.js';

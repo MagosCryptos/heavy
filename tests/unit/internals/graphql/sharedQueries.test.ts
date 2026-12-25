@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { aBlockLater } from '#lib/web3state/testing.svelte.js';
+import { aBlockLater } from 'web3state-svelte/testing';
 
 /**
  * A subgraph query is answered by the query and its variables: two readers

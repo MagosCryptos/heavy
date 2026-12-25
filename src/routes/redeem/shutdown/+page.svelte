@@ -7,7 +7,7 @@
 	import { TroveSelectionTable } from '#lib/components/redemption/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import { getFlowContext } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { UrgentRedemption } from '#lib/state/redeem/urgentRedemption.svelte.js';
 	import { isWethBranch } from '#lib/state/deployment/deployment.js';
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { headMovingOn } from '../../mocks/blocks.js';
+import { headMovingOn } from 'web3state-svelte/testing/stand-ins';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
 

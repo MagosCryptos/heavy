@@ -3,7 +3,7 @@
 // holds. Create during component initialisation.
 
 import { governance, wallet } from '#lib/state/index.js';
-import { Web3Value, type ReaderContext } from '#lib/web3state/index.js';
+import { Web3Value, type ReaderContext } from 'web3state-svelte';
 import type { Address, Initiative } from '#lib/types/index.js';
 import { scanBribes, type BribeScan } from './bribeScan.js';
 

@@ -8,7 +8,7 @@
 import type { BranchId } from '#lib/types/index.js';
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts } from 'web3state-svelte';
 
 /** A figure whose read failed is null: unknown, not zero */
 interface BranchFigures {

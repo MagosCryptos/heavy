@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach, type Mock } from 'vitest';
-import { aBlockLater } from '#lib/web3state/testing.svelte.js';
-import { succeeded } from '../../../mocks/wagmiAnswers.js';
+import { aBlockLater } from 'web3state-svelte/testing';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
 
 const OWNER = '0x1111111111111111111111111111111111111111' as const;
 const ZERO = '0x0000000000000000000000000000000000000000' as const;

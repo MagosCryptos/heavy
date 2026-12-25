@@ -4,7 +4,7 @@ A frontend for the BOLD stablecoin protocol (Liquity V2), built with SvelteKit a
 
 ## Developing
 
-You need Bun 1.4.2 or newer and Node 22.22.2 or newer on 22, 24.15.0 or newer on 24, or 26 and up (`engines` in `package.json`; the tools run on Node; it is developed on Node 24.20). Install exactly what `bun.lock` records with `bun install --frozen-lockfile`, and copy `.env.example` to `.env`. `bunfig.toml` keeps `bun install` and `bun add` from taking a version less than 7 days old. For a security fix that can't wait, pass `--minimum-release-age 0`. Then start a development server:
+You need Bun 1.4.2 or newer and Node 22.22.2 or newer on 22, 24.15.0 or newer on 24, or 26 and up (`engines` in `package.json`; the tools run on Node; it is developed on Node 24.20). Install exactly what `bun.lock` records with `bun install --frozen-lockfile`, and copy `.env.example` to `.env`. `web3state-svelte`, which reads the chain and sends, is a library of its own (the repository beside this one) and installs from the tarball in `vendor/`. `bunfig.toml` keeps `bun install` and `bun add` from taking a version less than 7 days old. For a security fix that can't wait, pass `--minimum-release-age 0`. Then start a development server:
 
 ```sh
 bun run dev

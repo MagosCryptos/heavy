@@ -13,7 +13,7 @@
 	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import { getFlowContext } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { CloseLoanForm } from '#lib/state/loans/closeLoan.svelte.js';
 	import type { CollateralSymbol } from '#lib/types/index.js';
 	import { formatAmount } from '#lib/utils/format.js';

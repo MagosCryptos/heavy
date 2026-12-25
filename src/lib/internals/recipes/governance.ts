@@ -2,7 +2,7 @@ import type { Address } from '#lib/types/index.js';
 import { defineRecipe } from './defineRecipe.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { AllocateVotingPowerRequest, ClaimBribesRequest } from './types.js';
-import { type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { type Web3FlowStepOptions } from 'web3state-svelte';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import { readInitiativeCandidates } from '#lib/internals/governance/readers.js';

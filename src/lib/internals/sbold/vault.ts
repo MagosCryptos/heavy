@@ -9,7 +9,7 @@ import { zeroAddress } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { SBoldAbi } from '#lib/internals/abi/index.js';
 import { SBOLD_ADDRESS, isSboldEnabled, BRANCHES } from '#lib/internals/web3/env.js';
-import { readContract } from '#lib/web3state/index.js';
+import { readContract } from 'web3state-svelte';
 
 // Re-export config functions
 export { isSboldEnabled, isYboldEnabled, SBOLD_ADDRESS } from '#lib/internals/web3/env.js';

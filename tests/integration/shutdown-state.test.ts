@@ -38,7 +38,7 @@ const stops: (() => void)[] = [];
 
 /** Shows them as a page does, until the stop it returns: showing them is what reads them */
 async function shown(stateObject: { readonly branchStatuses: unknown }) {
-	const { show } = await import('#lib/web3state/testing.svelte.js');
+	const { show } = await import('web3state-svelte/testing');
 	const stop = show(() => stateObject.branchStatuses);
 	// Its calls go out once the head they are made at is known
 	await settled();

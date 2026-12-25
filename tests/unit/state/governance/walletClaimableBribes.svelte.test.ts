@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { flushSync } from 'svelte';
-import { drop, invalidate } from '#lib/web3state/index.js';
+import { drop, invalidate } from 'web3state-svelte';
 import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
 

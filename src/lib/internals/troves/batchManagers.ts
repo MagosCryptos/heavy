@@ -1,4 +1,4 @@
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts } from 'web3state-svelte';
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { getBranchContract } from '#lib/internals/web3/index.js';
 

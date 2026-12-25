@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { aBlockLater } from '#lib/web3state/testing.svelte.js';
+import { aBlockLater } from 'web3state-svelte/testing';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { headByTheClock } from '../mocks/blocks.js';
+import { headByTheClock } from 'web3state-svelte/testing/stand-ins';
 import { settled } from '../mocks/settled.js';
 
 // Mock wagmi: simulateContract carries the primary fetchPrice path,
@@ -88,7 +88,7 @@ const stops: (() => void)[] = [];
 
 /** Shows them as a page does, until the stop it returns: showing them is what reads them */
 async function shown(stateObject: { readonly prices: unknown }) {
-	const { show } = await import('#lib/web3state/testing.svelte.js');
+	const { show } = await import('web3state-svelte/testing');
 	const stop = show(() => stateObject.prices);
 	// Its calls go out once the head they are made at is known
 	await settled();

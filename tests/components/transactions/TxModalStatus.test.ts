@@ -4,8 +4,8 @@ import FlowContextHost from '../../mocks/FlowContextHost.svelte';
 import { mount, unmount, flushSync } from 'svelte';
 import { BaseError, ContractFunctionRevertedError, HttpRequestError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
-import { blockAt } from '../../mocks/blocks.js';
-import { testClient } from '../../mocks/testClient.js';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const TX_HASH = ('0x' + '1'.repeat(64)) as `0x${string}`;
 const SAFE_TX_HASH = ('0x' + 'a'.repeat(64)) as `0x${string}`;

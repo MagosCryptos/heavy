@@ -1,7 +1,7 @@
 // Upfront fee prediction utilities
 // Uses HintHelpers contract to predict fees before transaction execution
 
-import { readContract } from '#lib/web3state/index.js';
+import { readContract } from 'web3state-svelte';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';
 

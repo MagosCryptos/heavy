@@ -57,7 +57,7 @@ import {
 	claimBribesRecipe
 } from '#lib/internals/recipes/index.js';
 import { recipeTitle } from '#lib/internals/recipes/defineRecipe.js';
-import { testClient } from '../../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 describe('Transaction Flow Definitions', () => {
 	describe('openBorrowRecipe', () => {

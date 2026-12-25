@@ -5,11 +5,7 @@ import { getBranch } from '#lib/internals/web3/env.js';
 import { defineRecipe } from './defineRecipe.js';
 import { earnLink } from './links.js';
 import type { EarnDepositRequest } from './types.js';
-import {
-	type WriteContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type WriteContract, type WalletAnswer, type Web3FlowStepOptions } from 'web3state-svelte';
 
 /**
  * Build steps for depositing to stability pool

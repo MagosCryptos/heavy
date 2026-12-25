@@ -18,12 +18,12 @@ import {
 	type Abi
 } from 'viem';
 import { mainnet } from 'viem/chains';
-import { Web3ReadError, Web3TransactionError } from '#lib/web3state/index.js';
+import { Web3ReadError, Web3TransactionError } from 'web3state-svelte';
 import { describeTxError, PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.js';
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { SBoldAbi } from '#lib/internals/abi/SBold.js';
 import { Governance } from '#lib/internals/abi/Governance.js';
-import { nodeFailure, walletFailure } from '../../../mocks/rpcFailures.js';
+import { nodeFailure, walletFailure } from 'web3state-svelte/testing/stand-ins';
 
 const ZAPPER = '0xdccbd7a365aee086aa3b4ede8afe895b20770ae3' as const;
 const ACCOUNT = '0x1234567890123456789012345678901234567890' as const;

@@ -11,11 +11,7 @@ import { findFreeOwnerIndex } from '#lib/internals/troves/ownerIndex.js';
 import { ETH_GAS_COMPENSATION } from '#lib/internals/protocol/rules.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { OpenBorrowRequest } from './types.js';
-import {
-	type WriteContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type WriteContract, type WalletAnswer, type Web3FlowStepOptions } from 'web3state-svelte';
 
 /**
  * Build steps for opening a borrow position

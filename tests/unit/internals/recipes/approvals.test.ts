@@ -32,7 +32,7 @@ vi.mock('#lib/internals/web3/index.js', () => ({
 
 // Import after mocks
 import { approvalSteps } from '#lib/internals/recipes/approvals.js';
-import { testClient } from '../../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const ACCOUNT = contractAddress('Account');
 // What the calls name, valid addresses since the write is encoded

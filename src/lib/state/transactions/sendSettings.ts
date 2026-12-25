@@ -4,7 +4,7 @@
 // account's waiting transactions goes by the same signer, so the banner
 // that shows it needs nothing of a flow.
 
-import type { Web3SignerSettings } from '#lib/web3state/index.js';
+import type { Web3SignerSettings } from 'web3state-svelte';
 import { loadedWalletConfig } from '#lib/internals/web3/wallet/walletStack.js';
 import { PROTOCOL_ERRORS } from '#lib/internals/recipes/errors.js';
 import { wallet } from '../account/wallet.svelte.js';

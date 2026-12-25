@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { isFramed } from '#lib/utils/frame.js';
 	import { wallet, rpcHealth, chainHead, dataSources } from '#lib/state/index.js';
-	import { configure } from '#lib/web3state/index.js';
+	import { configure } from 'web3state-svelte';
 	import { LAYER_SETTINGS } from '#lib/state/sources/layerSettings.js';
 
 	let { children } = $props();

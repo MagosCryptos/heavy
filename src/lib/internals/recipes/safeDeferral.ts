@@ -12,7 +12,7 @@ import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
 } from '#lib/internals/web3/wallet/safeExecution.js';
-import type { Deferral } from '#lib/web3state/index.js';
+import type { Deferral } from 'web3state-svelte';
 import type { Address } from '#lib/types/index.js';
 
 export function safeDeferral(safe: Address): Deferral {

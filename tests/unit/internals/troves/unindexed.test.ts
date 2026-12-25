@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { succeeded } from '../../../mocks/wagmiAnswers.js';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
 import type { Trove } from '#lib/internals/graphql/index.js';
 import type { LiveRead } from '#lib/internals/troves/live.js';
 

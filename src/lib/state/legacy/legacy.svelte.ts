@@ -13,7 +13,7 @@ import {
 	type LegacyTrove
 } from '#lib/internals/protocol/rules.js';
 import type { Address } from '#lib/types/index.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 import { wallet } from '../account/wallet.svelte.js';
 
 // The connected account's: another account's are never shown as this one's,

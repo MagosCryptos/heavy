@@ -5,7 +5,7 @@
 	import { ConnectWalletButton } from '#lib/components/layout/index.js';
 	import { wallet } from '#lib/state/index.js';
 	import { getFlowContext } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { RateChangeForm } from '#lib/state/loans/rateChange.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 	import { getLoanContext } from '../+layout.svelte';

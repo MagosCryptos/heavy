@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { succeeded } from '../../../mocks/wagmiAnswers.js';
-import { aBlockLater } from '#lib/web3state/testing.svelte.js';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
+import { aBlockLater } from 'web3state-svelte/testing';
 import type { Address } from '#lib/types/index.js';
 
 const OWNER = '0x00000000000000000000000000000000000000aa' as Address;

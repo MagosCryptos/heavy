@@ -6,7 +6,7 @@
 	import { Button, Alert, LoadingSpinner, RetryButton } from '#lib/components/ui/index.js';
 	import { AddressLink, Amount, TokenAmount, TokenLabel } from '#lib/components/display/index.js';
 	import { getFlowContext, type ClaimBribesRequest } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 
 	const flowContext = getFlowContext();
 

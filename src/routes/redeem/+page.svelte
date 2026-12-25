@@ -6,7 +6,7 @@
 	import { Button, TokenIcon, Alert, Slider } from '#lib/components/ui/index.js';
 	import { wallet, prices, shutdown } from '#lib/state/index.js';
 	import { getFlowContext } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { RedeemForm } from '#lib/state/redeem/redeemForm.svelte.js';
 	import { BRANCHES } from '#lib/state/deployment/deployment.js';
 

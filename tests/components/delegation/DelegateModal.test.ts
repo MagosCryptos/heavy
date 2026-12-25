@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { getAddress } from 'viem';
-import { invalidate } from '#lib/web3state/index.js';
+import { invalidate } from 'web3state-svelte';
 import type { Address, Delegate } from '#lib/types/index.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 

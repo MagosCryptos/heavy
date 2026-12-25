@@ -25,7 +25,7 @@ import {
 } from '#lib/internals/governance/readers.js';
 import { readGovernanceUserState } from '#lib/internals/governance/userState.js';
 import { readBlockTime } from '#lib/internals/web3/index.js';
-import { invalidate, Web3Value, type ReaderContext } from '#lib/web3state/index.js';
+import { invalidate, Web3Value, type ReaderContext } from 'web3state-svelte';
 import { wallet } from '../account/wallet.svelte.js';
 
 // Every initiative there is, registered or not. Which of them the vote page

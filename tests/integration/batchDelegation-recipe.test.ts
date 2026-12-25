@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import type {
 	SetBatchManagerRequest,
 	SwitchBatchManagerRequest,
 	RemoveFromBatchRequest
 } from '#lib/internals/recipes/types.js';
 import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
-import { testClient } from '../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_BATCH_MANAGER = '0x9999999999999999999999999999999999999999' as const;

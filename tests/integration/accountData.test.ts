@@ -109,7 +109,7 @@ async function loadStateFor(address: `0x${string}`) {
 	await state.wallet.start();
 	switchTo(address);
 	// A page shows the account's stake, which is what reads it
-	const { show } = await import('#lib/web3state/testing.svelte.js');
+	const { show } = await import('web3state-svelte/testing');
 	const stopShowing = show(() => state.governance.userState);
 	const stop = stopShowing;
 

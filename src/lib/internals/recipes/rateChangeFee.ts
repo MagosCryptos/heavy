@@ -2,7 +2,7 @@
 // transaction names and BorrowerOperations holds it to.
 
 import { withFeeHeadroom } from '#lib/internals/protocol/rules.js';
-import { Web3TermsMovedError } from '#lib/web3state/index.js';
+import { Web3TermsMovedError } from 'web3state-svelte';
 
 /**
  * Just over the fee the form showed (`shownFee`), which the user agreed to:

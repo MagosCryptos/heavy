@@ -3,7 +3,7 @@ import { readFileSync } from 'fs';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DataTag } from '#lib/types/index.js';
 import { sources } from '../../architecture/sources.js';
-import { testClient } from '../../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 vi.mock('viem/actions', async (importOriginal) => ({
 	...(await importOriginal<typeof import('viem/actions')>()),

@@ -10,11 +10,7 @@ import type {
 	EarnClaimCollRequest,
 	EarnCompoundRequest
 } from './types.js';
-import {
-	type WriteContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type WriteContract, type WalletAnswer, type Web3FlowStepOptions } from 'web3state-svelte';
 
 /**
  * Build steps for withdrawing from stability pool

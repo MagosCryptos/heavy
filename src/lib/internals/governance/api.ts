@@ -3,7 +3,7 @@
 // request is shared by what it asks for a block (the web3state layer).
 
 import { LIQUITY_GOVERNANCE_URL } from '#lib/internals/web3/env.js';
-import { sharedRequest } from '#lib/web3state/index.js';
+import { sharedRequest } from 'web3state-svelte';
 import { expectRecord, fetchJson } from '#lib/utils/fetchJson.js';
 
 interface ApiInitiative {

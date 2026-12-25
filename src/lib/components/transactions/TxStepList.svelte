@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Web3FlowStep } from '#lib/web3state/index.js';
+	import type { Web3FlowStep } from 'web3state-svelte';
 	import { LoadingSpinner } from '#lib/components/ui/index.js';
 	import { getTxExplorerUrl } from '#lib/state/deployment/explorer.js';
 

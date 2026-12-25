@@ -1,7 +1,7 @@
 // The requests a form hands in, and what a recipe is for one kind of them
 
 import type { Address, BranchId, DataTag, InitiativeAllocation } from '#lib/types/index.js';
-import type { Web3FlowStepOptions } from '#lib/web3state/index.js';
+import type { Web3FlowStepOptions } from 'web3state-svelte';
 import type { Path } from '$app/types';
 import type { LegacyBranchId } from '../../../config/legacy.js';
 
@@ -336,7 +336,7 @@ export interface Recipe<T extends TxRequest = TxRequest> {
 	getBackLink?: (request: T) => RecipeLink;
 	getSuccessLink?: (request: T) => RecipeLink;
 	// The kinds of data its flow changes, read again as each of its steps is
-	// mined, unless the step names its own (see web3state/invalidation.ts); a
+	// mined, unless the step names its own (see ../web3state-svelte/src/invalidation.ts); a
 	// defined recipe has to say, even if with none
 	invalidates?: readonly DataTag[];
 }

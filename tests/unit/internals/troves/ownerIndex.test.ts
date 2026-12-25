@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { succeeded } from '../../../mocks/wagmiAnswers.js';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
 
 const mockReadContracts = vi.fn();
 

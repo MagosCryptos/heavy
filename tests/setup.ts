@@ -1,20 +1,23 @@
 import { afterEach, expect, vi } from 'vitest';
 import type { Config } from '@wagmi/core';
 
-// The layer is told as the root layout tells it when the app starts, each
+// The library is told as the root layout tells it when the app starts, each
 // time it is loaded: a test that resets the modules loads it anew, and that
-// one is told too. The config is one no chain answers through: it holds a
-// stand-in client for each chain, which the viem actions a test replaces are
-// handed, or the test tells the layer a config of its own (`configure({ wagmi })`)
-vi.mock('#lib/web3state/config.js', async (importOriginal) => {
-	const layer = await importOriginal<typeof import('#lib/web3state/config.js')>();
+// one is told too. What is replaced is the file that holds what it was told,
+// not its index: Vitest keeps a replaced module through a reset, so an index
+// kept would be one copy of the library and the test kit loaded after it
+// another. The config is one no chain answers through: it holds a stand-in
+// client for each chain, which the viem actions a test replaces are handed, or
+// the test tells the library a config of its own (`configure({ wagmi })`)
+vi.mock('web3state-svelte/testing/settings', async (importOriginal) => {
+	const settings = await importOriginal<typeof import('web3state-svelte/testing/settings')>();
 	const { WEB3STATE_TIMINGS } = await import('#lib/utils/timing.js');
-	const { getTestClient } = await import('./mocks/testClient.js');
-	layer.configure({
+	const { getTestClient } = await import('web3state-svelte/testing/stand-ins');
+	settings.configure({
 		...WEB3STATE_TIMINGS,
 		wagmi: { chains: [], getClient: getTestClient } as unknown as Config
 	});
-	return layer;
+	return settings;
 });
 
 // No test reads over the network: a `fetch` nobody replaced is refused, and
@@ -33,7 +36,7 @@ globalThis.fetch = (input) => {
 // The layer is loaded here, not as this file is: loaded before a test file's
 // mocks are made, what of it reaches the chain would keep the real viem
 afterEach(async () => {
-	const { emptyCache } = await import('#lib/web3state/testing.svelte.js');
+	const { emptyCache } = await import('web3state-svelte/testing');
 	emptyCache();
 	const fetched = overTheNetwork.splice(0);
 	expect(fetched, 'read over the network').toEqual([]);

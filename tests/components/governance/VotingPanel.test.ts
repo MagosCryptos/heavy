@@ -417,7 +417,7 @@ describe('VotingPanel allocations', () => {
 
 			// The stake data is read again after the vote lands
 			let release!: () => void;
-			const { onInvalidate } = await import('#lib/web3state/testing.svelte.js');
+			const { onInvalidate } = await import('web3state-svelte/testing');
 			const stop = onInvalidate('stake', async () => {
 				await new Promise<void>((resolve) => (release = resolve));
 				stateObject.userState = { stakedLQTY: 100n * WAD, allocations: [allocation(0, 25n * WAD)] };

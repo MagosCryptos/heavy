@@ -3,7 +3,7 @@ import { KNOWN_DELEGATES_URL, getBranch } from '#lib/internals/web3/env.js';
 import type { Address, BranchId, Delegate } from '#lib/types/index.js';
 import { readBatchManagers } from '#lib/internals/troves/batchManagers.js';
 import { fetchJson } from '#lib/utils/fetchJson.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 import { shortAddress } from '#lib/utils/format.js';
 import {
 	parseKnownDelegates,

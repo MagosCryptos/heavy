@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import type { Address } from '#lib/types/index.js';
 import { standInWriteContract } from '../../../mocks/realAbis.js';
 
@@ -29,7 +29,7 @@ describe('getClaimStakingRewardsSteps', () => {
 
 	// That the call is simulated before the wallet is asked, and not sent when
 	// the simulation reverts, is the `writeContract` a transaction hands a step
-	// (tests/unit/web3state/write.test.ts)
+	// (../web3state-svelte/tests/write.test.ts)
 	it('claims to the account from Governance, in one step', async () => {
 		const { getClaimStakingRewardsSteps } = await import('#lib/internals/recipes/stake.js');
 		const { getProtocolContract } = await import('#lib/internals/web3/index.js');

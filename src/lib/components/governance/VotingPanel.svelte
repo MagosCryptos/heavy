@@ -7,7 +7,7 @@
 		getFlowContext,
 		type AllocateVotingPowerRequest
 	} from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { VotingForm, FULL_STAKE_BPS } from '#lib/state/governance/votingForm.svelte.js';
 	import StakeStateError from '../stake/StakeStateError.svelte';
 	import EpochTimer from './EpochTimer.svelte';

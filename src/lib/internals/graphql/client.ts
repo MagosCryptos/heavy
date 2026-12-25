@@ -2,7 +2,7 @@ import { GraphQLClient, type Variables } from 'graphql-request';
 import { PUBLIC_SUBGRAPH_URL } from '$app/env/public';
 import { NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';
 import { readSubgraphOverride } from '#lib/internals/web3/dataSourceOverride.js';
-import { sharedRequest } from '#lib/web3state/index.js';
+import { sharedRequest } from 'web3state-svelte';
 import type { SubgraphQuery } from './query.js';
 import { reportSubgraphDown, reportSubgraphOk } from './status.js';
 

@@ -5,7 +5,7 @@
 // the form's current quote only while they still match what is on screen.
 // The multiply and loan leverage forms each wrote this out.
 
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
 

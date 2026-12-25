@@ -3,7 +3,7 @@ import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
-import { headAt, headMovingOn } from '../../mocks/blocks.js';
+import { headAt, headMovingOn } from 'web3state-svelte/testing/stand-ins';
 import { settled } from '../../mocks/settled.js';
 
 /**
@@ -429,7 +429,7 @@ describe('account page: the connected wallet', () => {
 			await vi.waitFor(() => expect(readTokenBalances).toHaveBeenCalledWith(OWN));
 			const reads = readTokenBalances.mock.calls.length;
 
-			const { invalidate } = await import('#lib/web3state/index.js');
+			const { invalidate } = await import('web3state-svelte');
 			await invalidate(['balances']);
 
 			await vi.waitFor(() => expect(readTokenBalances.mock.calls.length).toBe(reads + 1));
@@ -469,7 +469,7 @@ describe('account page: the connected wallet', () => {
 				allocations: []
 			});
 
-			const { invalidate } = await import('#lib/web3state/index.js');
+			const { invalidate } = await import('web3state-svelte');
 			await invalidate(['stake']);
 
 			await vi.waitFor(() => expect(reads()).toEqual([stake! + 1, rewards! + 1]));
@@ -626,7 +626,7 @@ describe('account page: while it is open', () => {
 	// says, so it is always a new block
 	let pushed = 1_000_000n;
 	const aBlockLands = async () =>
-		(await import('#lib/web3state/index.js')).chainHeadSeen(headAt(++pushed));
+		(await import('web3state-svelte')).chainHeadSeen(headAt(++pushed));
 
 	it(
 		'reads the loans, deposits and claimable collateral again once a block, and stops when it is left',

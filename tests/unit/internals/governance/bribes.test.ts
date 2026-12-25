@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
-import { succeeded } from '../../../mocks/wagmiAnswers.js';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
 import type { Address, Initiative } from '#lib/types/index.js';
 import type {
 	AllocationHistory,

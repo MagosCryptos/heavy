@@ -6,11 +6,7 @@ import { getTroveOperationHints } from '#lib/internals/troves/hints.js';
 import { predictAdjustInterestRateUpfrontFee } from '#lib/internals/troves/fees.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { AdjustInterestRateRequest } from './types.js';
-import {
-	type WriteContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type WriteContract, type WalletAnswer, type Web3FlowStepOptions } from 'web3state-svelte';
 import { loanLink } from './links.js';
 import { rateChangeFeeCap } from './rateChangeFee.js';
 

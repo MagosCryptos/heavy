@@ -54,7 +54,8 @@
 		"@wagmi/core": "^3.6.10",
 		"graphql": "^16.15.0",
 		"graphql-request": "^7.4.0",
-		"viem": "^2.58.14"
+		"viem": "^2.58.14",
+		"web3state-svelte": "./vendor/web3state-svelte-0.1.0.tgz"
 	},
 	"imports": {
 		"#lib/*": "./src/lib/*"

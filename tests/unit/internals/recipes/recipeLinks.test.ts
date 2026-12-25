@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { RecipeLink, TxRequest } from '#lib/internals/recipes/types.js';
-import { testClient } from '../../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 /**
  * Where each flow's back and success buttons go (backlog N38). The `Path` type

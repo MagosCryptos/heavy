@@ -14,8 +14,8 @@ declare global {
 }
 
 // The app's words for the kinds of data a transaction changes, told to the
-// web3state layer, which names none of its own (web3state/invalidation.ts)
-declare module '#lib/web3state/index.js' {
+// web3state layer, which names none of its own (../web3state-svelte/src/invalidation.ts)
+declare module 'web3state-svelte' {
 	interface Register {
 		tag: import('#lib/types/index.js').DataTag;
 	}

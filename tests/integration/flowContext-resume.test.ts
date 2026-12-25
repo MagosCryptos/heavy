@@ -1,15 +1,15 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeFlowContext } from '../mocks/flowContext.js';
-import { walletErrorsOf } from '../mocks/wagmiAnswers.js';
+import { walletErrorsOf } from 'web3state-svelte/testing/stand-ins';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
-import { blockAt } from '../mocks/blocks.js';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
 import {
 	SAFE_EXECUTION_FAILED_MESSAGE,
 	SAFE_EXECUTION_MISSING_MESSAGE
 } from '#lib/internals/web3/wallet/safeExecution.js';
-import { testClient } from '../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 /**
  * What a retry does with the hashes a step stored, one case per row of the

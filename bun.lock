@@ -11,6 +11,7 @@
         "graphql": "^16.15.0",
         "graphql-request": "^7.4.0",
         "viem": "^2.58.14",
+        "web3state-svelte": "./vendor/web3state-svelte-0.1.0.tgz",
       },
       "devDependencies": {
         "@playwright/test": "1.66.1",
@@ -1436,6 +1437,8 @@
     "wagmi": ["wagmi@3.7.12", "", { "dependencies": { "@wagmi/connectors": "8.2.5", "@wagmi/core": "3.6.10", "use-sync-external-store": "1.4.0" }, "peerDependencies": { "@tanstack/react-query": ">=5.0.0", "react": ">=18", "typescript": ">=5.9.3", "viem": "2.x" }, "optionalPeers": ["typescript"] }, "sha512-/YPFXsuFuw60ZzLEVCwsNfcU1FMVsl4SwG3NDk9qtuEMrY4jNI0YwjXzY8Du3ieQO/2k15qBc+10KGpoJ8FQDw=="],
 
     "wcwidth": ["wcwidth@1.0.1", "", { "dependencies": { "defaults": "^1.0.3" } }, "sha512-XHPEwS0q6TaxcvG85+8EYkbiCux2XtWG2mkc47Ng2A77BQu9+DqIOJldST4HgPkuea7dvKSj5VgX3P1d4rW8Tg=="],
+
+    "web3state-svelte": ["web3state-svelte@./vendor/web3state-svelte-0.1.0.tgz", { "peerDependencies": { "@wagmi/core": "^3.6.10", "svelte": "^5.62.0", "viem": "^2.58.14" } }, "sha512-duv+u53tazHh1HKzOHV1owTHDLcbKo67S0aW5c7og/H/7DocIQlOxCJMMU+uJL1Esu3Pf6Jn2qT13+sHceyHRA=="],
 
     "webidl-conversions": ["webidl-conversions@8.0.1", "", {}, "sha512-BMhLD/Sw+GbJC21C/UgyaZX41nPt8bUTg+jWyDeg7e7YN4xOM05YPSIXceACnXVtqyEw/LMClUQMtMZ+PGGpqQ=="],
 

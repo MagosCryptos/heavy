@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import { zeroAddress } from 'viem';
 import type { OpenLeverageRequest } from '#lib/internals/recipes/types.js';
 import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';

@@ -1,7 +1,7 @@
 // Hint helpers for sorted trove insertion
 // These helpers find the correct position in the sorted trove list
 
-import { readContract } from '#lib/web3state/index.js';
+import { readContract } from 'web3state-svelte';
 import type { BranchId } from '#lib/types/index.js';
 import type { Address } from '#lib/types/index.js';
 import { getBranchContract, getProtocolContract } from '#lib/internals/web3/index.js';

@@ -3,7 +3,7 @@ import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
-import { testClient } from '../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;

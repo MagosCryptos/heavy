@@ -175,7 +175,7 @@ describe('the floor of a query', () => {
 	) {
 		const { ClientError } = await import('graphql-request');
 		const loaded = await loadHealth(request as () => Promise<unknown>);
-		const { noteMinedBlock } = await import('#lib/web3state/testing.svelte.js');
+		const { noteMinedBlock } = await import('web3state-svelte/testing');
 		// The block time of the app's chain, which the layer asks again for
 		const { BLOCK_TIME_MS } = await import('#lib/utils/timing.js');
 		// The error graphql-request throws for a response that holds errors

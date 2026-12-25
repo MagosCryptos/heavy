@@ -4,7 +4,7 @@ import { leaveModels, showModel } from '../../../mocks/show.svelte.js';
 import { MatchedQuote } from '#lib/state/loans/matchedQuote.svelte.js';
 import { InsufficientLiquidityError } from '#lib/internals/leverage/quotes.js';
 import { FlashLoanTooLargeError } from '#lib/internals/leverage/flashLoans.js';
-import { drop } from '#lib/web3state/index.js';
+import { drop } from 'web3state-svelte';
 import { BLOCK_TIME_MS, INPUT_DEBOUNCE_MS } from '#lib/utils/timing.js';
 
 /**

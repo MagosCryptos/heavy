@@ -23,6 +23,10 @@ export default defineConfig({
 		// isolation in a VM context and runs the suite about 3x faster.
 		pool: 'vmThreads',
 		globals: true,
+		// Its modules hold runes, which the Svelte plugin compiles only in what
+		// Vitest transforms, and a test's mocks (of viem, of wagmi) must reach
+		// what it imports
+		server: { deps: { inline: ['web3state-svelte'] } },
 		setupFiles: ['./tests/setup.ts'],
 		// Without an include list, coverage counts only files some test
 		// imports, so untested pages vanish from the report, and it counts

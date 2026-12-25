@@ -595,8 +595,8 @@ describe('protocolStats', () => {
 	describe('invalidation', () => {
 		it('reads the stats again when a transaction changes the branches, while a page shows them', async () => {
 			const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
-			const { invalidate } = await import('#lib/web3state/index.js');
-			const { show } = await import('#lib/web3state/testing.svelte.js');
+			const { invalidate } = await import('web3state-svelte');
+			const { show } = await import('web3state-svelte/testing');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			mockGraphqlRequest.mockResolvedValueOnce(mockInterestBracketsResponse);
 			const leave = show(() => protocolStats.stats);
@@ -613,7 +613,7 @@ describe('protocolStats', () => {
 		// The subgraph's, page by page: read as a page comes to show them
 		it('reads the brackets once while a page shows them, however many blocks pass', async () => {
 			const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
-			const { show } = await import('#lib/web3state/testing.svelte.js');
+			const { show } = await import('web3state-svelte/testing');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			const leave = show(() => protocolStats.hasBrackets);
 			await settled();
@@ -629,8 +629,8 @@ describe('protocolStats', () => {
 		// The subgraph's, page by page: for a transaction that changes a branch
 		it('reads the brackets again after a transaction that changes the branches, and after no other', async () => {
 			const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
-			const { invalidate } = await import('#lib/web3state/index.js');
-			const { show } = await import('#lib/web3state/testing.svelte.js');
+			const { invalidate } = await import('web3state-svelte');
+			const { show } = await import('web3state-svelte/testing');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			const leave = show(() => protocolStats.hasBrackets);
 			await settled();
@@ -649,7 +649,7 @@ describe('protocolStats', () => {
 
 		it('does not read the brackets again for the next page that shows them within five blocks', async () => {
 			const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
-			const { show } = await import('#lib/web3state/testing.svelte.js');
+			const { show } = await import('web3state-svelte/testing');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			show(() => protocolStats.hasBrackets)();
 			await settled();
@@ -673,7 +673,7 @@ describe('protocolStats', () => {
 		// No form acts on them: every five blocks, as the pools are
 		it("reads the chain's figures again every five blocks while a page shows them, and not each block", async () => {
 			const { protocolStats } = await import('#lib/state/protocol/stats.svelte.js');
-			const { show } = await import('#lib/web3state/testing.svelte.js');
+			const { show } = await import('web3state-svelte/testing');
 			mockGraphqlRequest.mockResolvedValue(mockInterestBracketsResponse);
 			const leave = show(() => protocolStats.stats);
 			await settled();
@@ -691,7 +691,7 @@ describe('protocolStats', () => {
 
 		it('reads nothing while no page shows the stats', async () => {
 			await import('#lib/state/protocol/stats.svelte.js');
-			const { invalidate } = await import('#lib/web3state/index.js');
+			const { invalidate } = await import('web3state-svelte');
 
 			await invalidate(['branches']);
 

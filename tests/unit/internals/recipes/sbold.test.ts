@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import { maxUint256 } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { standInWriteContract } from '../../../mocks/realAbis.js';
@@ -192,7 +192,7 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before it asks for anything to be written', async () => {
-			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+			const { Web3TermsMovedError } = await import('web3state-svelte');
 
 			await expect(deposit(floor - 1n)).rejects.toBeInstanceOf(Web3TermsMovedError);
 			await expect(deposit(floor - 1n)).rejects.toThrow('would now mint');
@@ -227,7 +227,7 @@ describe('sBOLD flows', () => {
 		});
 
 		it('refuses one wei below that, before it asks for anything to be written', async () => {
-			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+			const { Web3TermsMovedError } = await import('web3state-svelte');
 
 			await expect(redeem(floor - 1n)).rejects.toBeInstanceOf(Web3TermsMovedError);
 			await expect(redeem(floor - 1n)).rejects.toThrow('would now pay');

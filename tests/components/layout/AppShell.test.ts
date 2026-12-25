@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { WalletAnswer } from '#lib/web3state/index.js';
+import type { WalletAnswer } from 'web3state-svelte';
 import { mount, unmount, createRawSnippet, flushSync } from 'svelte';
 import AppShell from '#lib/components/layout/AppShell.svelte';
 import { subgraphHealth, rpcHealth, chainHead } from '#lib/state/index.js';
 import { holdPrices, holdSafetyMode, holdShellState, holdShutdown } from '../../mocks/heldState.js';
 import { tellLayerSettings } from '../../mocks/flowContext.js';
-import { blockAt } from '../../mocks/blocks.js';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
 
 // The flow context AppShell makes and sets, for the test that starts a flow in
 // it: the app's own class, with a recipe of the test's

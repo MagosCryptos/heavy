@@ -6,7 +6,7 @@
 // the chain, the way the chain-only listing does it when the subgraph is down.
 
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts } from 'web3state-svelte';
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import type { Trove } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';

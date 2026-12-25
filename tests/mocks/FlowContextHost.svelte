@@ -8,7 +8,7 @@
 	import { untrack, type Component, type Snippet } from 'svelte';
 	import { setFlowContext, type FlowContext } from '../../src/lib/state/transactions/index.js';
 	import { LAYER_SETTINGS } from '../../src/lib/state/sources/layerSettings.js';
-	import { configure } from '../../src/lib/web3state/index.js';
+	import { configure } from 'web3state-svelte';
 
 	let {
 		Inner,

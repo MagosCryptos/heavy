@@ -16,7 +16,7 @@
 	import { wallet } from '#lib/state/index.js';
 	import { getLoanContext } from '../+layout.svelte';
 	import { getFlowContext } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { LeverageChangeForm } from '#lib/state/loans/leverageChange.svelte.js';
 	import { MIN_DEBT_BOLD, batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 

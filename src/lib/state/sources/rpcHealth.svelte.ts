@@ -12,7 +12,7 @@ import {
 	subscribeRpcFailures
 } from '#lib/internals/web3/rpcStatus.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { everyBlock } from '#lib/web3state/index.js';
+import { everyBlock } from 'web3state-svelte';
 
 // A request the RPC leaves unanswered asks for a check, but not when one has
 // just run: an outage fails every read, and each would ask

@@ -4,7 +4,7 @@
 // rate change free while the chain still charged for it.
 
 import { multicall3Abi } from 'viem';
-import { readContract } from '#lib/web3state/index.js';
+import { readContract } from 'web3state-svelte';
 import { MULTICALL3_ADDRESS } from './config.js';
 
 /**

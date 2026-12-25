@@ -3,7 +3,7 @@ import { mount, unmount, flushSync } from 'svelte';
 import CollateralSelector from '#lib/components/forms/CollateralSelector.svelte';
 import { liquityStats } from '#lib/state/index.js';
 import { readLiquityStats } from '#lib/state/protocol/liquityStats.svelte.js';
-import { emptyRead } from '#lib/web3state/testing.svelte.js';
+import { emptyRead } from 'web3state-svelte/testing';
 import { settled } from '../../mocks/settled.js';
 
 // The stats API's answer, as the state object reads it

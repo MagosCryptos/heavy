@@ -9,7 +9,7 @@ import {
 import { LeverageWETHZapper } from '#lib/internals/abi/LeverageWETHZapper.js';
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { wagmiConfig } from '#lib/internals/web3/index.js';
-import { Web3Transaction } from '#lib/web3state/index.js';
+import { Web3Transaction } from 'web3state-svelte';
 import { tellLayerSettings } from '../../../mocks/flowContext.js';
 
 // What the app tells the web3state layer, seen in what the layer then sends

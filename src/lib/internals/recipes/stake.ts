@@ -9,7 +9,7 @@ import { defineRecipe } from './defineRecipe.js';
 import { VOTE_GAS_HEADROOM } from './governance.js';
 import { allocationArgs } from './allocationArgs.js';
 import type { StakeLqtyRequest, UnstakeLqtyRequest, ClaimStakingRewardsRequest } from './types.js';
-import { getCode, isPlainAccount, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { getCode, isPlainAccount, type Web3FlowStepOptions } from 'web3state-svelte';
 import type { Address, UserAllocation } from '#lib/types/index.js';
 import {
 	calculateUnstakingStrategy,

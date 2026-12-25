@@ -4,7 +4,7 @@
 // governance state object keeps the results, and decides what a failure leaves
 // showing.
 
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts } from 'web3state-svelte';
 import { graphQuery } from '#lib/internals/graphql/client.js';
 import {
 	GOVERNANCE_GLOBAL_DATA,

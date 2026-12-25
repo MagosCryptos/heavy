@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import type { AdjustInterestRateRequest } from '#lib/internals/recipes/types.js';
 import { standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
 
@@ -102,7 +102,7 @@ describe('AdjustRate flow', () => {
 	it('does not send a change that would be charged more than that', async () => {
 		stubReads((PREDICTED_FEE * 110n) / 100n + 1n);
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
-		const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+		const { Web3TermsMovedError } = await import('web3state-svelte');
 
 		const steps = await getAdjustInterestRateSteps(request);
 		const sent = steps[0]!.send(writeContract);
@@ -158,7 +158,7 @@ describe('AdjustRate flow', () => {
 	it('does not send a change the form called free once the chain would charge for it', async () => {
 		stubReads();
 		const { getAdjustInterestRateSteps } = await import('#lib/internals/recipes/adjustRate.js');
-		const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+		const { Web3TermsMovedError } = await import('web3state-svelte');
 
 		const steps = await getAdjustInterestRateSteps({ ...request, shownFee: 0n });
 		const sent = steps[0]!.send(writeContract);

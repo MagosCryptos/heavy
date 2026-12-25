@@ -10,7 +10,7 @@
 		type StakeLqtyRequest,
 		type UnstakeLqtyRequest
 	} from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import {
 		exceedsBalance,
 		insufficientBalanceMessage,

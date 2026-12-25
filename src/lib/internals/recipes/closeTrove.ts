@@ -6,11 +6,7 @@ import { approvalSteps, closeApprovalAmount } from './approvals.js';
 import { getLatestTroveData, isZapperTroveReceiver } from '#lib/internals/troves/troveData.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { CloseTroveRequest } from './types.js';
-import {
-	type WriteContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type WriteContract, type WalletAnswer, type Web3FlowStepOptions } from 'web3state-svelte';
 import { loanLink } from './links.js';
 
 /**

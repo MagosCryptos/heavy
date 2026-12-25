@@ -15,7 +15,7 @@ type StartCall = readonly [
 export async function landFlow(call: readonly unknown[] | undefined): Promise<void> {
 	if (!call) throw new Error('No flow was started');
 	const [request, options] = call as unknown as StartCall;
-	const { invalidate } = await import('#lib/web3state/index.js');
+	const { invalidate } = await import('web3state-svelte');
 	// The recipe the context would have picked for the request
 	const recipes = (await import('#lib/internals/recipes/index.js')) as unknown as Record<
 		string,

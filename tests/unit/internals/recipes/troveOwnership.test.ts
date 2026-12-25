@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import type { BranchId } from '#lib/types/index.js';
-import { testClient } from '../../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const OWNER = '0x1111111111111111111111111111111111111111' as const;
 const STRANGER = '0x2222222222222222222222222222222222222222' as const;

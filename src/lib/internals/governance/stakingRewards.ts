@@ -11,7 +11,7 @@
 // unstake, which a claim is (of 0 LQTY), from an address with none. The proxy
 // can hold some with none staked, since anyone may send to its address.
 
-import { getBalance, readContract, readContracts } from '#lib/web3state/index.js';
+import { getBalance, readContract, readContracts } from 'web3state-svelte';
 import { erc20Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';

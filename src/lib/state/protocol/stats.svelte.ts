@@ -1,6 +1,6 @@
 import { readBranchFigures } from '#lib/internals/troves/branchFigures.js';
 import { BRANCHES } from '#lib/internals/web3/env.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 import { SLOW_REFRESH_MS } from '#lib/utils/timing.js';
 import {
 	readInterestRateBrackets,

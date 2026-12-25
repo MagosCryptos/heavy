@@ -6,11 +6,11 @@
 // a flow with `start(request)`.
 //
 // What a flow does once made is the web3state layer's
-// (`web3state/web3Flow.svelte.ts`), which the root layout tells what every
+// (`../web3state-svelte/src/web3Flow.svelte.ts`), which the root layout tells what every
 // flow of the app shares (`flowSettings.ts`).
 
 import { createContext } from 'svelte';
-import { Web3Flow } from '#lib/web3state/index.js';
+import { Web3Flow } from 'web3state-svelte';
 import { wallet } from '../account/wallet.svelte.js';
 import * as allRecipes from '#lib/internals/recipes/index.js';
 import type { Recipe, RecipeLink, TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';

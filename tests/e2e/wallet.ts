@@ -43,7 +43,7 @@ const headsOf = new WeakMap<BrowserContext, Heads>();
  * until the chain is held still (overrideState): from then on a page is
  * pushed the block it is held at, and no other. The app reads every call at
  * the head it last learnt, and has Multicall3 confirm the block each request
- * was answered at (src/lib/web3state/chain.ts), so a chain whose calls hold
+ * was answered at (../web3state-svelte/src/chain.ts), so a chain whose calls hold
  * still while its heads move on is one the app refuses to believe. Called
  * as a context starts, before a page opens the socket; with no
  * PUBLIC_CHAIN_WS_URL the app opens none.
@@ -374,7 +374,7 @@ export async function overrideState(
 				return;
 			}
 			// Whichever block it names: the app names the head it last learnt
-			// (src/lib/web3state/position.ts), which moves on while the chain
+			// (../web3state-svelte/src/position.ts), which moves on while the chain
 			// here holds still
 			const add = (call: Call) => {
 				if (call.method === 'eth_call')
@@ -420,7 +420,7 @@ export async function overrideState(
 	);
 	// What the overrides make of the chain lands in a block, as a transaction
 	// does, and the app reads again only for a new block
-	// (src/lib/web3state/blockClock.ts): it is told of another block at the
+	// (../web3state-svelte/src/blockClock.ts): it is told of another block at the
 	// number held, which it takes for the chain reorganised there, so a page
 	// that read the block before (overrides installed mid-journey) reads again.
 	// Pushed, where the page has the socket open, and answered when it asks

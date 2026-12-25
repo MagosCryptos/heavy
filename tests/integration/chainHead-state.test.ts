@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { blockAt } from '../mocks/blocks.js';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
 
 // What the state object gives the layer: the build's socket, three blocks of silence,
 // and its label. How a subscription fails, retries and stops is the layer's
-// (tests/unit/web3state/web3Subscription.svelte.test.ts).
+// (../web3state-svelte/tests/web3Subscription.svelte.test.ts).
 
 interface Watch {
 	url: string;
@@ -60,7 +60,7 @@ describe('the chain head state object', () => {
 	// shown is read as the block lands
 	it('has the web3state layer read on each block pushed', async () => {
 		const chainHead = await importChainHead();
-		const { everyBlock } = await import('#lib/web3state/index.js');
+		const { everyBlock } = await import('web3state-svelte');
 		const read = vi.fn();
 		const stopReading = everyBlock(read);
 		const stop = chainHead.start();
@@ -80,8 +80,8 @@ describe('the chain head state object', () => {
 	it("shows the block and has nothing read at it while the reads go to a user's own RPC", async () => {
 		localStorage.setItem('heavy:rpc-override', 'https://eth.drpc.org/');
 		const chainHead = await importChainHead();
-		const { everyBlock } = await import('#lib/web3state/index.js');
-		const { floorOf } = await import('#lib/web3state/testing.svelte.js');
+		const { everyBlock } = await import('web3state-svelte');
+		const { floorOf } = await import('web3state-svelte/testing');
 		const read = vi.fn();
 		const stopReading = everyBlock(read);
 		const stop = chainHead.start();

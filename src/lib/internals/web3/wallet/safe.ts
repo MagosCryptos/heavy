@@ -11,7 +11,7 @@
 
 import { getTransaction } from '@wagmi/core';
 import { decodeFunctionResult, encodeFunctionData, multicall3Abi, parseAbi, type Hex } from 'viem';
-import { isPlainAccount, readContract } from '#lib/web3state/index.js';
+import { isPlainAccount, readContract } from 'web3state-svelte';
 import type { Address } from '#lib/types/index.js';
 import { isJsonObject } from '#lib/utils/fetchJson.js';
 import { BLOCK_TIME_MS, NETWORK_TIMEOUT_MS } from '#lib/utils/timing.js';

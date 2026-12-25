@@ -1,6 +1,6 @@
 // Token approvals for ERC20 tokens
 
-import { readContract, type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { readContract, type Web3FlowStepOptions } from 'web3state-svelte';
 import { erc20Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
 

@@ -6,7 +6,7 @@ import { closeTroveRecipe } from '#lib/internals/recipes/closeTrove.js';
 import type { CloseTroveRequest } from '#lib/internals/recipes/types.js';
 import { makeFlowContext } from '../../mocks/flowContext.js';
 import FlowContextHost from '../../mocks/FlowContextHost.svelte';
-import { blockAt } from '../../mocks/blocks.js';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
 
 // The real flow context, which the host sets for what is mounted
 const flowContext = await makeFlowContext();

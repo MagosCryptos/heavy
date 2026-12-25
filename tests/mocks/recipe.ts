@@ -1,4 +1,4 @@
-import type { Web3FlowStepOptions, WriteContract } from '#lib/web3state/index.js';
+import type { Web3FlowStepOptions, WriteContract } from 'web3state-svelte';
 import type { DataTag } from '#lib/types/index.js';
 
 /**

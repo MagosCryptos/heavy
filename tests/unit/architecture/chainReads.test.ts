@@ -5,7 +5,7 @@ import { sources, withoutComments } from './sources';
 /**
  * The app reads the chain through the web3state layer's `readContract`,
  * `readContracts`, `getBalance`, `getCode` and `simulateRead`
- * (`#lib/web3state/index.js`), which answer a call by the call for a block,
+ * (`web3state-svelte`), which answer a call by the call for a block,
  * so two readers that make the same call hold one answer, and make it at the
  * block the other reads are made at. A reader that took wagmi's own, or
  * viem's, would send its request apart from everyone else's, at `latest`, and
@@ -122,7 +122,7 @@ describe('callsPastTheLayer (the scan itself)', () => {
 	});
 
 	it.each([
-		"import { readContract, type WriteContract } from '#lib/web3state/index.js';",
+		"import { readContract, type WriteContract } from 'web3state-svelte';",
 		"import { getAccount, watchAccount, type Config } from '@wagmi/core';",
 		"import type { WriteContractParameters, writeContract } from '@wagmi/core';",
 		"// import { writeContract } from '@wagmi/core';",
@@ -141,29 +141,23 @@ describe('takenFromTheLibraries (the scan itself)', () => {
 			['call', 'getCode']
 		],
 		["import type { Config } from '@wagmi/core';", []],
-		[
-			"import { readContract } from '#lib/web3state/index.js';\nimport { parseAbi } from 'viem';",
-			[]
-		]
+		["import { readContract } from 'web3state-svelte';\nimport { parseAbi } from 'viem';", []]
 	])('finds what %s takes', (source, found) => {
 		expect(takenFromTheLibraries(source)).toEqual(found);
 	});
 });
 
 describe('reads of the chain and what is sent', () => {
-	it('go through the web3state layer, outside it', () => {
-		const found = sources('src')
-			.filter((file) => !file.startsWith('src/lib/web3state/'))
-			.flatMap((file) =>
-				callsPastTheLayer(readFileSync(file, 'utf8')).map((name) => `${file}: ${name}`)
-			);
+	it('go through the web3state layer', () => {
+		const found = sources('src').flatMap((file) =>
+			callsPastTheLayer(readFileSync(file, 'utf8')).map((name) => `${file}: ${name}`)
+		);
 		expect(found).toEqual([]);
 	});
 
 	it('are all the app takes from wagmi and viem beside it, but what the table lists', () => {
 		const taken = Object.fromEntries(
 			sources('src')
-				.filter((file) => !file.startsWith('src/lib/web3state/'))
 				.map((file) => [file, takenFromTheLibraries(readFileSync(file, 'utf8'))] as const)
 				.filter(([, names]) => names.length > 0)
 		);

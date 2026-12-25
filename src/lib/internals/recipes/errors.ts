@@ -16,7 +16,7 @@ import {
 	type Abi,
 	type ContractFunctionRevertedError
 } from 'viem';
-import { revertOf, Web3ReadError, Web3TransactionError } from '#lib/web3state/index.js';
+import { revertOf, Web3ReadError, Web3TransactionError } from 'web3state-svelte';
 import { CHAIN_CONFIG } from '#lib/internals/web3/env.js';
 import { BorrowerOperations } from '#lib/internals/abi/BorrowerOperations.js';
 import { TroveManager } from '#lib/internals/abi/TroveManager.js';

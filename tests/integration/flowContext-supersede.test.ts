@@ -3,8 +3,8 @@ import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
-import { blockAt } from '../mocks/blocks.js';
-import { testClient } from '../mocks/testClient.js';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 /**
  * A run superseded at an await (the modal dismissed, the wallet changed) must

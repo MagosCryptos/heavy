@@ -11,7 +11,7 @@
 		getFlowContext,
 		type ClaimCollateralSurplusRequest
 	} from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { viewedAccount } from '#lib/state/account/viewedAccount.svelte.js';
 	import { payoutSymbol } from '#lib/state/deployment/deployment.js';
 	import type { Address, BranchId, CollateralSymbol, Loan } from '#lib/types/index.js';

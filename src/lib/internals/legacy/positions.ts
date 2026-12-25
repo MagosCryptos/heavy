@@ -4,7 +4,7 @@
 // without debt; there are few enough to enumerate, and a trove without debt
 // can still hold collateral.
 
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts } from 'web3state-svelte';
 import { erc20Abi, isAddressEqual, type Abi } from 'viem';
 import {
 	BorrowerOperations,

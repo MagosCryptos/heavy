@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import type { StakeLqtyRequest } from '#lib/internals/recipes/types.js';
 import type { Address } from '#lib/types/index.js';
 import {
@@ -13,7 +13,7 @@ import {
 	placeholderContracts,
 	realAbi
 } from '../mocks/realAbis.js';
-import { testClient } from '../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as Address;
 const GOVERNANCE = '0x807def5e7d057df05c796f4bc75c3fe82bd6eee1' as Address;
@@ -107,8 +107,8 @@ describe('Stake LQTY flow — staking proxy detection', () => {
 		// layer's answer to who signs, as the recipe imports it: the rest of
 		// the layer is its own
 		writeContract = standInWriteContract(mockWrite);
-		vi.doMock('#lib/web3state/index.js', async (importOriginal) => ({
-			...(await importOriginal<typeof import('#lib/web3state/index.js')>()),
+		vi.doMock('web3state-svelte', async (importOriginal) => ({
+			...(await importOriginal<typeof import('web3state-svelte')>()),
 			isPlainAccount: async () => plainAccount
 		}));
 

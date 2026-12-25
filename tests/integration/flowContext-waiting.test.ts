@@ -2,10 +2,10 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeFlowContext } from '../mocks/flowContext.js';
 import { makeRecipe } from '../mocks/recipe.js';
 import { settled } from '../mocks/settled.js';
-import { headAt } from '../mocks/blocks.js';
+import { headAt } from 'web3state-svelte/testing/stand-ins';
 import type { StateMock } from '../mocks/stateMock.js';
 import type { TxRequest, TxReviewItem } from '#lib/internals/recipes/types.js';
-import { testClient } from '../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 /**
  * A flow started while the account has transactions waiting to be mined is
@@ -42,8 +42,8 @@ async function importContext() {
 	const flowContext = await makeFlowContext();
 	// What a value that names a tag registers: only a landing, of which nothing
 	// is known, has it read again in these tests
-	(await import('#lib/web3state/testing.svelte.js')).onInvalidate('legacy', everythingRead);
-	const { chainHeadSeen } = await import('#lib/web3state/index.js');
+	(await import('web3state-svelte/testing')).onInvalidate('legacy', everythingRead);
+	const { chainHeadSeen } = await import('web3state-svelte');
 	aBlockLands = () => chainHeadSeen(headAt(++head));
 	return flowContext;
 }

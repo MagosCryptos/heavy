@@ -4,4 +4,4 @@
 // are `internals/recipes/`, reached by nothing but the context.
 export type * from '#lib/internals/recipes/types.js';
 export { FlowContext, getFlowContext, setFlowContext } from './flowContext.svelte.js';
-export { Web3FlowSubmit } from '#lib/web3state/index.js';
+export { Web3FlowSubmit } from 'web3state-svelte';

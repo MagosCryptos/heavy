@@ -1,6 +1,6 @@
 // Quote system for leverage swaps using ExchangeHelpersV2
 
-import { readContract, revertOf, Web3TermsMovedError } from '#lib/web3state/index.js';
+import { readContract, revertOf, Web3TermsMovedError } from 'web3state-svelte';
 import { getProtocolContract, getBranchContract } from '#lib/internals/web3/index.js';
 import type { BranchId } from '#lib/types/index.js';
 import {

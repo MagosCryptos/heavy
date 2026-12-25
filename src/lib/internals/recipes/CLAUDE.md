@@ -1,6 +1,6 @@
 # What sends (`src/lib/internals/recipes/`)
 
-The recipes a flow is made from, and what builds and sends their steps. Three words, one thing each: a _flow_ is one run (the web3state layer's `Web3Flow`), a _step_ one transaction of it (`Web3FlowStep`), and a _recipe_ what a flow is made from for one kind of request. What a flow does once made (it waits where it has to, runs each step in turn, is retried, holds every step to the signer it was made for) is the layer's: `src/lib/web3state/CLAUDE.md`.
+The recipes a flow is made from, and what builds and sends their steps. Three words, one thing each: a _flow_ is one run (the web3state layer's `Web3Flow`), a _step_ one transaction of it (`Web3FlowStep`), and a _recipe_ what a flow is made from for one kind of request. What a flow does once made (it waits where it has to, runs each step in turn, is retried, holds every step to the signer it was made for) is the layer's: `../web3state-svelte/CLAUDE.md`.
 
 `src/lib/state/transactions/` is all of this directory the rest of the app reaches, and nothing else imports it (`tests/unit/architecture/recipesEntry.test.ts`): the flow context starts the recipe a request names, and the door hands out the types of the requests and no recipe. Tests may reach further.
 

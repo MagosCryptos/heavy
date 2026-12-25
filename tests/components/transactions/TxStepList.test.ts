@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { mount, unmount } from 'svelte';
-import type { Web3FlowStep } from '#lib/web3state/index.js';
+import type { Web3FlowStep } from 'web3state-svelte';
 
 /**
  * What the list says of a step, and where it links to: the transaction, on

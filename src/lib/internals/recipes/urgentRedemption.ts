@@ -8,7 +8,7 @@
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { UrgentRedemptionRequest } from './types.js';
-import { type Web3FlowStepOptions } from '#lib/web3state/index.js';
+import { type Web3FlowStepOptions } from 'web3state-svelte';
 
 /**
  * Build steps for an urgent redemption

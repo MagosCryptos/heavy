@@ -43,7 +43,7 @@ vi.mock('#lib/internals/redemption/redeemableTroves.js', () => ({
 }));
 
 const { UrgentRedemption } = await import('#lib/state/redeem/urgentRedemption.svelte.js');
-const { drop, invalidate } = await import('#lib/web3state/index.js');
+const { drop, invalidate } = await import('web3state-svelte');
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

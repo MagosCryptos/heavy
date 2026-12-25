@@ -23,7 +23,7 @@ import {
 	toFloat
 } from '#lib/utils/decimal.js';
 import { formatNumber } from '#lib/utils/format.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 import { LoanTab } from './loanTab.svelte.js';
 import { rateCooldown, type LoanScope } from './loanView.js';
 import { readDelegateFigures } from './delegateFigures.js';

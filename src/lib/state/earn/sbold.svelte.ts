@@ -15,7 +15,7 @@ import {
 } from '#lib/internals/sbold/vault.js';
 import { wallet } from '../account/wallet.svelte.js';
 import { liquityStats } from '../protocol/liquityStats.svelte.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 
 // Svelte 5 runes-based SBOLD state object
 class Sbold {

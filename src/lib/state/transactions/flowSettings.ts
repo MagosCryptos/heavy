@@ -6,7 +6,7 @@
 // the one the layer was told (`state/sources/chainSettings.ts`).
 
 import { isSafeAccount, readSentTransaction } from '#lib/internals/web3/index.js';
-import type { Web3FlowSettings } from '#lib/web3state/index.js';
+import type { Web3FlowSettings } from 'web3state-svelte';
 import { describeTxError } from '#lib/internals/recipes/errors.js';
 import { describeFlowStartError } from '#lib/internals/recipes/startError.js';
 import { safeDeferral } from '#lib/internals/recipes/safeDeferral.js';

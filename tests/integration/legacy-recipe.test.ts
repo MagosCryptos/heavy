@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { aBlockLater } from '#lib/web3state/testing.svelte.js';
+import { aBlockLater } from 'web3state-svelte/testing';
 import { decodeFunctionData, getAddress } from 'viem';
 import { Governance } from '#lib/internals/abi/index.js';
 import { LEGACY } from '../../src/config/legacy.ts';
 import type { LegacyCloseState } from '#lib/internals/legacy/positions.js';
 import type { LegacyTrove } from '#lib/internals/protocol/rules.js';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import { standInWriteContract } from '../mocks/realAbis.js';
 
 /**

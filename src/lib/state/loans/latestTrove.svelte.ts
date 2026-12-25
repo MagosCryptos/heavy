@@ -3,7 +3,7 @@
 
 import { getLatestTroveData, type LatestTroveData } from '#lib/internals/troves/troveData.js';
 import type { BranchId } from '#lib/types/index.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 
 /**
  * The trove's latest on-chain state, read while there is a trove, keyed by

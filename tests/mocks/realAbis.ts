@@ -9,7 +9,7 @@
 import { vi } from 'vitest';
 import { encodeFunctionData, type Abi } from 'viem';
 import type { Address } from '#lib/types/index.js';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import {
 	branchAbis,
 	protocolAbis,

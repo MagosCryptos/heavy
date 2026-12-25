@@ -1,6 +1,6 @@
 // The RedemptionHelper simulation of a redemption, read from the chain.
 
-import { simulateRead } from '#lib/web3state/index.js';
+import { simulateRead } from 'web3state-svelte';
 import { zeroAddress } from 'viem';
 import { getProtocolContract } from '#lib/internals/web3/index.js';
 import type { RedemptionSimulation } from '#lib/internals/protocol/rules.js';

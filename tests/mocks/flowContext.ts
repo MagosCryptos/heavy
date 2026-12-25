@@ -32,7 +32,7 @@ function testContext(FlowContext: FlowContextModule['FlowContext']) {
  * calls it again)
  */
 export async function tellLayerSettings(): Promise<void> {
-	const { configure } = await import('#lib/web3state/index.js');
+	const { configure } = await import('web3state-svelte');
 	const { LAYER_SETTINGS } = await import('#lib/state/sources/layerSettings.js');
 	configure(LAYER_SETTINGS);
 }

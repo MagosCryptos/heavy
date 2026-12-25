@@ -9,11 +9,7 @@ import { getProtocolContract } from '#lib/internals/web3/index.js';
 import { approvalSteps } from './approvals.js';
 import { defineRecipe } from './defineRecipe.js';
 import type { RedeemBoldRequest } from './types.js';
-import {
-	type WriteContract,
-	type WalletAnswer,
-	type Web3FlowStepOptions
-} from '#lib/web3state/index.js';
+import { type WriteContract, type WalletAnswer, type Web3FlowStepOptions } from 'web3state-svelte';
 
 const ONE = 10n ** 18n;
 

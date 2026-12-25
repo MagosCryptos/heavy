@@ -1,7 +1,7 @@
 // Trove data utilities
 // Fetch latest trove data including accrued interest from TroveManager
 
-import { readContract, readContracts } from '#lib/web3state/index.js';
+import { readContract, readContracts } from 'web3state-svelte';
 import { zeroAddress } from 'viem';
 import { getBranchContract } from '#lib/internals/web3/index.js';
 import type { Address, BranchId } from '#lib/types/index.js';

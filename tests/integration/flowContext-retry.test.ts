@@ -1,14 +1,14 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { makeFlowContext } from '../mocks/flowContext.js';
-import { walletErrorsOf } from '../mocks/wagmiAnswers.js';
+import { walletErrorsOf } from 'web3state-svelte/testing/stand-ins';
 import { makeRecipe } from '../mocks/recipe.js';
 import type { StateMock } from '../mocks/stateMock.js';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import type { TxRequest } from '#lib/internals/recipes/types.js';
 import type { DataTag } from '#lib/types/index.js';
-import type { WriteContract } from '#lib/web3state/index.js';
-import { blockAt } from '../mocks/blocks.js';
-import { testClient } from '../mocks/testClient.js';
+import type { WriteContract } from 'web3state-svelte';
+import { blockAt } from 'web3state-svelte/testing/stand-ins';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const MOCK_TX_HASH =
 	'0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
@@ -211,7 +211,7 @@ describe('flowContext retry', () => {
 
 		it('needs a fresh start, not a retry, once its simulation reverts', async () => {
 			const flowContext = await importContext();
-			const { onDrop } = await import('#lib/web3state/testing.svelte.js');
+			const { onDrop } = await import('web3state-svelte/testing');
 			const requote = vi.fn();
 			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValue(revert());
@@ -238,7 +238,7 @@ describe('flowContext retry', () => {
 
 		it('can still be retried when it failed for another reason', async () => {
 			const flowContext = await importContext();
-			const { onDrop } = await import('#lib/web3state/testing.svelte.js');
+			const { onDrop } = await import('web3state-svelte/testing');
 			const requote = vi.fn();
 			onDrop('quotes', requote);
 			mockSimulateContract.mockRejectedValueOnce(new BaseError('HTTP request failed'));
@@ -261,7 +261,7 @@ describe('flowContext retry', () => {
 		// the wallet; sending the same ones again would only raise it again
 		it('needs a fresh start when a step finds its terms have moved', async () => {
 			const flowContext = await importContext();
-			const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+			const { Web3TermsMovedError } = await import('web3state-svelte');
 			const send = vi
 				.fn()
 				.mockRejectedValue(new Web3TermsMovedError('The vault would now pay less.'));
@@ -564,7 +564,7 @@ describe('flowContext retry', () => {
 	// names the kinds of data it changes, and what holds them registered
 	describe('invalidation', () => {
 		async function importInvalidation() {
-			return import('#lib/web3state/testing.svelte.js');
+			return import('web3state-svelte/testing');
 		}
 		const oneStep = (invalidates: readonly DataTag[] = ['loans']) =>
 			makeRecipe(

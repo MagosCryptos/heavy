@@ -1,6 +1,6 @@
 // An account's stake and votes in Governance
 
-import { readContract, readContracts } from '#lib/web3state/index.js';
+import { readContract, readContracts } from 'web3state-svelte';
 import type { Abi } from 'viem';
 import type { Address, GovernanceUserState, UserAllocation } from '#lib/types/index.js';
 import { getProtocolContract } from '#lib/internals/web3/index.js';

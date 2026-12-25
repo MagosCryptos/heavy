@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { succeeded } from '../../mocks/wagmiAnswers.js';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import {
 	computeUserProxyAddress,
@@ -7,7 +7,7 @@ import {
 } from '#lib/internals/governance/userProxy.js';
 import type { StateMock } from '../../mocks/stateMock.js';
 import { landFlow } from '../../mocks/flowLanded.js';
-import { testClient } from '../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 // The flow context what is mounted takes: its `start` is a test's to set, and
 // starts nothing otherwise
@@ -186,7 +186,7 @@ describe('stake claim page', () => {
 			vi.mocked(readContracts).mockClear();
 			vi.mocked(readContracts).mockReturnValue(new Promise(() => {}));
 
-			const { invalidate } = await import('#lib/web3state/index.js');
+			const { invalidate } = await import('web3state-svelte');
 			void invalidate();
 			await vi.waitFor(() => expect(readContracts).toHaveBeenCalled());
 			(await import('svelte')).flushSync();

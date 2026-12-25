@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
-import { chainHeadSeen, invalidate } from '#lib/web3state/index.js';
+import { chainHeadSeen, invalidate } from 'web3state-svelte';
 import { troves } from '#lib/state/loans/troves.svelte.js';
 import { graphQuery } from '#lib/internals/graphql/index.js';
 import { isLiveTroveStatus } from '#lib/internals/protocol/rules.js';
@@ -7,8 +7,8 @@ import type { Trove, TrovesByAccountResponse } from '#lib/internals/graphql/inde
 import { parse, print } from 'graphql';
 import { flushSync } from 'svelte';
 import { settled } from '../mocks/settled.js';
-import { headAt } from '../mocks/blocks.js';
-import { show } from '#lib/web3state/testing.svelte.js';
+import { headAt } from 'web3state-svelte/testing/stand-ins';
+import { show } from 'web3state-svelte/testing';
 import { createReactiveState } from '../mocks/reactiveState.svelte.js';
 
 // The wallet, with an address the state object's sources track

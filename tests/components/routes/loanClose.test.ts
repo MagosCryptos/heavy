@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { CollateralSymbol, Loan } from '#lib/types/index.js';
 import { BLOCK_TIME_MS } from '#lib/utils/timing.js';
-import { headMovingOn } from '../../mocks/blocks.js';
+import { headMovingOn } from 'web3state-svelte/testing/stand-ins';
 import type { BranchTotals } from '#lib/internals/protocol/rules.js';
 import type { LoanView } from '#lib/state/loans/loanView.js';
 import type { StateMock } from '../../mocks/stateMock.js';

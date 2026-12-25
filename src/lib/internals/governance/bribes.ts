@@ -8,7 +8,7 @@
 // before it is named (`epochsWithNoTotal`).
 
 import { erc20Abi, parseAbi } from 'viem';
-import { readContracts } from '#lib/web3state/index.js';
+import { readContracts } from 'web3state-svelte';
 import { BribeInitiative } from '#lib/internals/abi/index.js';
 import type { Address, BribeToken, Initiative } from '#lib/types/index.js';
 import type { AllocationHistory, TotalAllocationRow, UserAllocationRow } from './readers.js';

@@ -5,7 +5,7 @@
 // is open. Create it while the page initialises: its value is then the page's.
 
 import type { BranchId, Delegate } from '#lib/types/index.js';
-import { Web3Value } from '#lib/web3state/index.js';
+import { Web3Value } from 'web3state-svelte';
 import { readDelegateFigures } from './delegateFigures.js';
 
 export class PickedDelegate {

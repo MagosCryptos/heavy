@@ -8,7 +8,7 @@
 	import { AdjustLoanForm } from '#lib/state/loans/adjustLoan.svelte.js';
 	import { batchCollateralRatioMessage } from '#lib/state/loans/positionChecks.js';
 	import { getFlowContext } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 
 	const flowContext = getFlowContext();
 

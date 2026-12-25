@@ -5,7 +5,7 @@ import {
 	HttpRequestError
 } from 'viem';
 
-import { nodeFailure } from '../../../mocks/rpcFailures.js';
+import { nodeFailure } from 'web3state-svelte/testing/stand-ins';
 
 const COLL_TOKEN = '0x00000000000000000000000000000000000000c1';
 const E18 = 10n ** 18n;
@@ -47,7 +47,7 @@ const {
 	InsufficientLiquidityError
 } = await import('#lib/internals/leverage/quotes.js');
 const { FlashLoanTooLargeError } = await import('#lib/internals/leverage/flashLoans.js');
-const { Web3TermsMovedError } = await import('#lib/web3state/index.js');
+const { Web3TermsMovedError } = await import('web3state-svelte');
 
 type Call = { functionName: string; args: [bigint, boolean, string] };
 

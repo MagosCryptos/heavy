@@ -11,7 +11,7 @@
 	import { wallet, legacy } from '#lib/state/index.js';
 	import { isLegacyCheckEnabled } from '#lib/state/deployment/deployment.js';
 	import { getFlowContext, type TxRequest } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { LEGACY, type LegacyBranchId } from '../../config/legacy.js';
 	import type { Address } from '#lib/types/index.js';
 

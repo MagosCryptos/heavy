@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { WriteContract } from '#lib/web3state/index.js';
+import type { WriteContract } from 'web3state-svelte';
 import { zeroAddress } from 'viem';
 import type { AdjustTroveRequest } from '#lib/internals/recipes/types.js';
 import type { BranchId } from '#lib/types/index.js';
 import { contractAddress, standInWriteContract, placeholderContracts } from '../mocks/realAbis.js';
-import { succeeded } from '../mocks/wagmiAnswers.js';
-import { testClient } from '../mocks/testClient.js';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 const MOCK_ACCOUNT = '0x1234567890123456789012345678901234567890' as const;
 const MOCK_TX_HASH =

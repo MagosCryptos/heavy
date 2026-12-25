@@ -91,7 +91,7 @@ const stops: (() => void)[] = [];
 
 /** A page shows them from now on: showing them is what reads them */
 async function watch(stateObject: { readonly pools: unknown }) {
-	const { show } = await import('#lib/web3state/testing.svelte.js');
+	const { show } = await import('web3state-svelte/testing');
 	const stop = show(() => stateObject.pools);
 	stops.push(stop);
 	// Its calls go out once the head they are made at is known
@@ -595,7 +595,7 @@ describe('pools', () => {
 	describe('invalidation', () => {
 		it('reads the pools again when a transaction changes the branches', async () => {
 			const { pools } = await import('#lib/state/earn/pools.svelte.js');
-			const { invalidate } = await import('#lib/web3state/index.js');
+			const { invalidate } = await import('web3state-svelte');
 			serve([ETH_DEPOSITS]);
 			await watch(pools);
 			await settled();
@@ -609,7 +609,7 @@ describe('pools', () => {
 
 		it('reads nothing before the first read', async () => {
 			await import('#lib/state/earn/pools.svelte.js');
-			const { invalidate } = await import('#lib/web3state/index.js');
+			const { invalidate } = await import('web3state-svelte');
 
 			await invalidate(['branches']);
 

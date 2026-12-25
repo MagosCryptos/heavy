@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi, type Mock } from 'vitest';
-import { succeeded } from '../../mocks/wagmiAnswers.js';
+import { succeeded } from 'web3state-svelte/testing/stand-ins';
 import { standInFlowContext } from '../../mocks/flowContext.js';
 import type { GovernanceState, Initiative } from '#lib/types/index.js';
 import { SAFE_UNSUPPORTED_MESSAGE } from '#lib/internals/web3/wallet/safeMessages.js';
 import type { createReactiveWallet } from '../../mocks/reactiveWallet.svelte.js';
 import { landFlow } from '../../mocks/flowLanded.js';
-import { testClient } from '../../mocks/testClient.js';
+import { testClient } from 'web3state-svelte/testing/stand-ins';
 
 // The flow context what is mounted takes: its `start` is a test's to set, and
 // starts nothing otherwise

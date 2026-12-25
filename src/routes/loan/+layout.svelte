@@ -27,7 +27,7 @@
 	import { LoanScreen } from '#lib/state/loans/loanScreen.svelte.js';
 	import { namesLoanByTrove } from '#lib/state/loans/loanRoute.js';
 	import { getFlowContext } from '#lib/state/transactions/index.js';
-	import { Web3FlowSubmit } from '#lib/web3state/index.js';
+	import { Web3FlowSubmit } from 'web3state-svelte';
 	import { getAddressExplorerUrl, getTroveNftExplorerUrl } from '#lib/state/deployment/explorer.js';
 	import { shortAddress } from '#lib/utils/format.js';
 	import type { Address, BranchId, CollateralSymbol } from '#lib/types/index.js';
