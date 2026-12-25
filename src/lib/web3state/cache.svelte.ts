@@ -76,11 +76,19 @@ export function hashKey(value: unknown): string {
 				return `{${entries.map(([name, field]) => `${JSON.stringify(name)}:${hashKey(field)}`).join(',')}}`;
 			}
 			// A Date, a Map, a Set, a class: as JSON, every Map was {}
-			throw new TypeError(`A query key can't hold a ${prototype?.constructor?.name ?? 'object'}`);
+			throw refused(prototype?.constructor?.name ?? 'object');
 		}
 		default:
-			throw new TypeError(`A query key can't hold a ${typeof value}`);
+			throw refused(typeof value);
 	}
+}
+
+// What a key was refused for: a key is what a value's `of` returns, a call's
+// arguments, or what a shared request is named by
+function refused(kind: string): TypeError {
+	return new TypeError(
+		`A key can't hold a ${kind}: only strings, numbers, bigints, booleans, null, and lists and plain objects of them`
+	);
 }
 
 /**
@@ -331,7 +339,9 @@ export class Entry<T> {
 		this.#inProgress = null;
 		if (this.#failures === 0) report(`Failed to ${ask.label}:`, thrown);
 		this.#failures++;
-		const error = thrown instanceof Error ? thrown : new Error(`Failed to ${ask.label}`);
+		// What a reader threw that is no Error is the cause of one
+		const error =
+			thrown instanceof Error ? thrown : new Error(`Failed to ${ask.label}`, { cause: thrown });
 		this.failure = error;
 		this.reading = false;
 		this.settles++;

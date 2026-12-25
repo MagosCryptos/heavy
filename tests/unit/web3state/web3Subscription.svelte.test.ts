@@ -285,6 +285,22 @@ describe('Web3Subscription', () => {
 		stop();
 	});
 
+	it('reports what an opening threw that is no Error as the cause of its failure', () => {
+		const thrown = { code: 1006 };
+		const subscription = new Web3Subscription<number>({
+			label: 'follow the test value',
+			silenceMs: SILENCE_MS,
+			open: () => {
+				throw thrown;
+			}
+		});
+
+		const stop = subscription.start();
+
+		expect((logged.mock.calls[0]![1] as Error).cause).toBe(thrown);
+		stop();
+	});
+
 	it('is one subscription when started again while it is up, until the last stop', () => {
 		const subscription = create();
 		const stopFirst = subscription.start();

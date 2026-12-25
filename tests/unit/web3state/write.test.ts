@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import type { Config } from '@wagmi/core';
+import { ConnectorNotConnectedError, type Config } from '@wagmi/core';
 import {
 	BaseError,
 	ContractFunctionRevertedError,
@@ -19,7 +19,9 @@ const mockWriteContract = vi.fn();
 const mockEstimateGas = vi.fn();
 const mockGetBytecode = vi.fn();
 
-vi.mock('@wagmi/core', () => ({
+vi.mock('@wagmi/core', async (importOriginal) => ({
+	// wagmi's own error classes: the layer refuses with one
+	...(await import('../../mocks/wagmiAnswers.js')).walletErrorsOf(await importOriginal()),
 	simulateContract: (...args: unknown[]) => mockSimulateContract(...args),
 	writeContract: (...args: unknown[]) => mockWriteContract(...args),
 	estimateGas: (...args: unknown[]) => mockEstimateGas(...args),
@@ -95,6 +97,48 @@ describe('writeContract', () => {
 		expect(mockSimulateContract.mock.invocationCallOrder[0]).toBeLessThan(
 			mockWriteContract.mock.invocationCallOrder[0]!
 		);
+	});
+
+	// The layer was told who signs. wagmi's simulation asks the config it is
+	// handed for the connected account, and the reads' config holds no
+	// connection where the wallet's is another: such a call failed as not
+	// connected, with a wallet connected (until 2026-12-25)
+	describe('a call that names no account', () => {
+		const unnamed = () => {
+			const { account: _account, ...call } = params();
+			return call;
+		};
+
+		it('is made as the account that signs: simulated from it, and sent from it with gas over its estimate', async () => {
+			await expect(writeContract(unnamed())).resolves.toBe(HASH);
+
+			expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ account: ACCOUNT });
+			expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({
+				account: ACCOUNT,
+				gas: 300_000n
+			});
+		});
+
+		// The wallet says whether it holds the account named: wagmi's write
+		// refuses one it does not
+		it('leaves a call that names an account to that account, whoever signs', async () => {
+			const OTHER = '0x00000000000000000000000000000000000000Aa';
+
+			await writeContract({ ...params(), account: OTHER });
+
+			expect(mockSimulateContract.mock.calls[0]![1]).toMatchObject({ account: OTHER });
+			expect(mockWriteContract.mock.calls[0]![1]).toMatchObject({ account: OTHER });
+		});
+
+		it('is refused with no account connected, as wagmi’s write refuses it, before anything is simulated', async () => {
+			await tellSending(
+				{ signer: { account: () => null, chainId: () => 1, onChange: () => () => {} } },
+				READS
+			);
+
+			await expect(writeContract(unnamed())).rejects.toBeInstanceOf(ConnectorNotConnectedError);
+			expect(mockSimulateContract).not.toHaveBeenCalled();
+		});
 	});
 
 	// viem checks the wallet's chain against `chainId`, and wagmi has it check

@@ -59,6 +59,16 @@ describe('hashKey', () => {
 		expect(() => hashKey(['x', { nested: [value] }])).toThrow(TypeError);
 	});
 
+	// Whoever wrote the key is told which of its parts was refused
+	it.each<[string, unknown]>([
+		['Map', new Map()],
+		['Point', new (class Point {})()],
+		['function', () => 1],
+		['symbol', Symbol('a')]
+	])('says it was a %s it refused', (name, value) => {
+		expect(() => hashKey(['x', [value]])).toThrow(new RegExp(`can't hold a ${name}\\b`));
+	});
+
 	it('keeps the values of two keys that differ only in type apart', async () => {
 		const read = (five: bigint | string) => Promise.resolve(typeof five);
 		const asBigint = new Web3Value({ label: 'read test value', read, of: () => [5n] });

@@ -101,7 +101,11 @@ export class Web3Subscription<T> {
 			}, fail);
 		} catch (thrown) {
 			// One that throws as it opens has failed like any other
-			fail(thrown instanceof Error ? thrown : new Error(`Failed to ${this.#options.label}`));
+			fail(
+				thrown instanceof Error
+					? thrown
+					: new Error(`Failed to ${this.#options.label}`, { cause: thrown })
+			);
 			return;
 		}
 		this.#close = close;

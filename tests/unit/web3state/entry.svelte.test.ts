@@ -199,6 +199,19 @@ describe('the rules of a key', () => {
 		});
 	});
 
+	// A reader may throw anything. The failure a value holds is an Error, and
+	// what was thrown is its cause: until 2026-12-25 it was lost
+	it('keeps what a reader threw that is no Error as the cause of the failure', async () => {
+		const thrown = { code: 429, body: 'slow down' };
+		const query = keyed<number>(() => Promise.reject(thrown));
+
+		await query.freshValue().catch(() => {});
+
+		expect(query.error).toBeInstanceOf(Error);
+		expect(query.error?.message).toBe('Failed to read test value');
+		expect(query.error?.cause).toBe(thrown);
+	});
+
 	describe('the deadline', () => {
 		beforeEach(() => vi.useFakeTimers());
 		afterEach(() => vi.useRealTimers());

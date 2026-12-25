@@ -4,6 +4,7 @@
 // one that is no transaction's
 
 import {
+	ConnectorNotConnectedError,
 	estimateGas,
 	simulateContract,
 	writeContract as signAndSend,
@@ -153,7 +154,14 @@ export function writeContractOn(chain: number): WriteContract {
 		const signer = signerSettings();
 		const { errors } = config;
 		const wagmi = wagmiConfig();
-		const parameters = { ...named, chainId: chain } as typeof named;
+		// A call that names no account is made as whoever signs, which the
+		// layer was told: wagmi's simulation would ask the config it is handed
+		// for the connected account, and the reads' holds no connection where
+		// the wallet's is another. With nobody connected it is wagmi's own
+		// refusal, before anything is simulated
+		const account = named.account ?? signer.account();
+		if (!account) throw new ConnectorNotConnectedError();
+		const parameters = { ...named, account, chainId: chain } as typeof named;
 
 		try {
 			await simulateContract(wagmi, {
