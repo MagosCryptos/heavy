@@ -1,4 +1,4 @@
-import type { ReplacementReason } from 'viem';
+import type { ReplacementReason } from './sharedPackages.js';
 
 /**
  * A transaction that did not do its work for a reason the layer finds, not

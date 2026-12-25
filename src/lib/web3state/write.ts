@@ -5,20 +5,18 @@
 
 import {
 	ConnectorNotConnectedError,
-	estimateGas,
-	simulateContract,
-	writeContract as signAndSend,
-	type Config,
-	type WriteContractParameters
-} from '@wagmi/core';
-import {
 	encodeFunctionData,
+	wagmiEstimateGas,
+	wagmiSimulateContract,
+	wagmiWriteContract,
 	type Abi,
 	type Address,
+	type Config,
 	type ContractFunctionArgs,
 	type ContractFunctionName,
-	type Hash
-} from 'viem';
+	type Hash,
+	type WriteContractParameters
+} from './sharedPackages.js';
 import { config, signerSettings, wagmiConfig } from './config.js';
 import { isPlainAccount } from './plainAccount.js';
 import { revertOf } from './revert.js';
@@ -89,7 +87,7 @@ async function gasWithHeadroom(
 	if (!sender) return undefined;
 	try {
 		if (!(await isPlainAccount({ address: sender, chainId: chain }))) return undefined;
-		const estimate = await estimateGas(wagmi, {
+		const estimate = await wagmiEstimateGas(wagmi, {
 			account: sender,
 			to: parameters.address,
 			data: encodeFunctionData(parameters),
@@ -164,10 +162,10 @@ export function writeContractOn(chain: number): WriteContract {
 		const parameters = { ...named, account, chainId: chain } as typeof named;
 
 		try {
-			await simulateContract(wagmi, {
+			await wagmiSimulateContract(wagmi, {
 				...parameters,
 				abi: withErrors(parameters.abi as Abi, errors)
-			} as Parameters<typeof simulateContract>[1]);
+			} as Parameters<typeof wagmiSimulateContract>[1]);
 		} catch (error) {
 			if (revertOf(error)) simulationReverts.add(error as Error);
 			throw error;
@@ -177,7 +175,7 @@ export function writeContractOn(chain: number): WriteContract {
 		// be another than the reads'. The signature above is wagmi's own, so this
 		// hands over the very parameters the caller's types were checked against.
 		const gas = parameters.gas ?? (await gasWithHeadroom(parameters as never, minGasHeadroom));
-		return (await signAndSend(
+		return (await wagmiWriteContract(
 			signer.wagmi?.() ?? wagmi,
 			(gas === undefined ? parameters : { ...parameters, gas }) as never
 		)) as WalletAnswer;

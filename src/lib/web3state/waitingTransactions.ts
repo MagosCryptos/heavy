@@ -7,8 +7,12 @@
 // account's, which a bundler holds, or a multisig's, which its own service
 // does.
 
-import { getTransaction, getTransactionCount } from '@wagmi/core';
-import type { Address, Hash } from 'viem';
+import {
+	wagmiGetTransaction,
+	wagmiGetTransactionCount,
+	type Address,
+	type Hash
+} from './sharedPackages.js';
 import { minedCount } from './chain.js';
 import { signerSettings, wagmiConfig } from './config.js';
 import { invalidate } from './invalidation.js';
@@ -37,7 +41,7 @@ async function countWaiting(account: Address): Promise<number> {
 	// The pending count first: where the head has to be asked for, a
 	// transaction mined between the two reads then counts in both, rather than
 	// looking like one still waiting
-	const pending = await getTransactionCount(wagmi, {
+	const pending = await wagmiGetTransactionCount(wagmi, {
 		address: account,
 		blockTag: 'pending',
 		chainId: chain
@@ -47,7 +51,7 @@ async function countWaiting(account: Address): Promise<number> {
 		minedCount({ address: account, chainId: chain }),
 		...unread.map(async (hash) => {
 			try {
-				read.set(hash, (await getTransaction(wagmi, { hash, chainId: chain })).nonce);
+				read.set(hash, (await wagmiGetTransaction(wagmi, { hash, chainId: chain })).nonce);
 			} catch {
 				// Left for the next count
 			}

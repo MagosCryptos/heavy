@@ -11,7 +11,7 @@
 // each run, so a stranger's $derived that runs inside one of the layer's is
 // told from it: its signal is another.
 
-import { getAbortSignal } from 'svelte';
+import { getAbortSignal } from './sharedPackages.js';
 
 // The layer's own $derived that is running, and the values it may read
 // (null: any)

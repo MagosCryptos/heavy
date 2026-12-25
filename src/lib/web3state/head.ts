@@ -7,15 +7,15 @@
 // the config it was called with, and the block clock borrowed the last one:
 // before any call was made it could ask for no head, and beat for no block.
 
-import { getBlock } from '@wagmi/core';
+import { wagmiGetBlock } from './sharedPackages.js';
 import { wagmiConfig } from './config.js';
 import type { Block } from './position.js';
 import { Web3ReadError } from './web3ReadError.js';
 
 /** The head of `chainId` as the RPC has it now. Rejects before the layer is told a config */
 export async function headOf(chainId: number): Promise<Block> {
-	const head = await getBlock(wagmiConfig(), { chainId, blockTag: 'latest' } as Parameters<
-		typeof getBlock
+	const head = await wagmiGetBlock(wagmiConfig(), { chainId, blockTag: 'latest' } as Parameters<
+		typeof wagmiGetBlock
 	>[1]);
 	// The latest block has both; one still being built has neither
 	if (head.number === null || head.hash === null)

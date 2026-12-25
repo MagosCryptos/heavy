@@ -11,8 +11,7 @@
 // that shows it reads it, and one that doesn't reads nothing. A state object's value
 // is one, and so is a component's (a balance, a fee preview, a quote).
 
-import { tick, untrack } from 'svelte';
-import type { Hex } from 'viem';
+import { tick, untrack, type Hex } from './sharedPackages.js';
 import { asOwnDerived, readByOwnDerived } from './ownDerived.js';
 import {
 	entryFor,

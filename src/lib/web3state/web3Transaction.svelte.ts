@@ -11,8 +11,12 @@
 // summary to confirm first, and what a failure is said as, are whoever runs
 // them's.
 
-import { getTransactionReceipt } from '@wagmi/core';
-import type { Hash, ReplacementReason, TransactionReceipt } from 'viem';
+import {
+	wagmiGetTransactionReceipt,
+	type Hash,
+	type ReplacementReason,
+	type TransactionReceipt
+} from './sharedPackages.js';
 import { chainMoved } from './calls.js';
 import { wagmiConfig } from './config.js';
 import { invalidate, type Tag } from './invalidation.js';
@@ -190,7 +194,7 @@ export class Web3Transaction {
 		let receipt: TransactionReceipt | null = null;
 		if (this.hash) {
 			const sent = { hash: this.hash, chainId: this.#chain };
-			receipt = await getTransactionReceipt(wagmiConfig(), sent).catch(() => null);
+			receipt = await wagmiGetTransactionReceipt(wagmiConfig(), sent).catch(() => null);
 			if (stopped()) return 'stopped';
 			// Mined while nothing waited for it (its wait failed): the reads
 			// follow it now, unless a wait had them follow it already

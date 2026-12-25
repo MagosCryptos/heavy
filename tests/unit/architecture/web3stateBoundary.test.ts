@@ -15,112 +15,53 @@ const LAYER = 'src/lib/web3state';
 const PACKAGES = ['svelte', 'viem', '@wagmi/core'];
 
 /**
- * What the layer takes from the packages it shares with the app, all of it:
- * the functions it runs (`runs`) and the types its own are written in
- * (`types`). They are what the package it becomes declares as peer
- * dependencies, so that it runs the app's copies (two copies of viem, and no
- * error of one is an `instanceof` the other's; two of wagmi, and the config
- * the app tells is not the layer's `Config`). The functions say what the
- * layer does with a chain; the types of `@wagmi/core` are in what the layer
- * exports (the reads and the write take and hand back wagmi's shapes,
- * `configure` its `Config`), so a major version of wagmi is one of the
- * layer's. Svelte's runes are the compiler's and are not listed. One more
- * name, or one no longer taken, fails the test: what the layer needs of a
- * package changes by an edit here.
+ * The one file of the layer that imports a package, and so the list of what
+ * the layer takes from the packages it shares with the app, all of it: the
+ * functions it runs and the types its own are written in. They are what the
+ * package it becomes declares as peer dependencies. Every other file of the
+ * layer takes those names from it. Until 2026-12-25 thirteen files imported
+ * the packages by name, and a table here was the list.
  */
-const TAKEN: Record<string, { runs: string[]; types: string[] }> = {
-	svelte: { runs: ['flushSync', 'getAbortSignal', 'tick', 'untrack'], types: [] },
-	viem: {
-		// To tell a revert from a failure and a node's words from a call's, to
-		// estimate a call's gas, and to say which function of its ABI a call is
-		runs: [
-			'BaseError',
-			'ContractFunctionRevertedError',
-			'InternalRpcError',
-			'encodeFunctionData',
-			'getAbiItem'
-		],
-		types: [
-			'Abi',
-			'AbiParameter',
-			'Address',
-			'ContractFunctionArgs',
-			'ContractFunctionName',
-			'ContractFunctionParameters',
-			'Hash',
-			'Hex',
-			// viem's words for what took a transaction's place, which two of a
-			// transaction's reasons are
-			'ReplacementReason',
-			'TransactionReceipt'
-		]
-	},
-	// Through the chain's client itself, where wagmi's own drops a block's
-	// hash, merges calls its own way or throws for a mined revert
-	'viem/actions': {
-		runs: [
-			'getBalance',
-			'getCode',
-			'getTransactionCount',
-			'multicall',
-			'waitForTransactionReceipt'
-		],
-		types: []
-	},
-	'@wagmi/core': {
-		// The three errors are wagmi's own for a wallet that can't sign what it
-		// is asked to, which a flow refuses a step with: the ones wagmi's write
-		// would throw a moment later, so the app is handed one class either way
-		runs: [
-			'ConnectorAccountNotFoundError',
-			'ConnectorChainMismatchError',
-			'ConnectorNotConnectedError',
-			'estimateGas',
-			'getBalance',
-			'getBlock',
-			'getBlockNumber',
-			'getBytecode',
-			'getClient',
-			'getTransaction',
-			'getTransactionCount',
-			'getTransactionReceipt',
-			'readContract',
-			'readContracts',
-			'simulateContract',
-			'writeContract'
-		],
-		types: [
-			'Config',
-			'GetBalanceParameters',
-			'GetBalanceReturnType',
-			'GetBytecodeParameters',
-			'GetBytecodeReturnType',
-			'ReadContractParameters',
-			'ReadContractReturnType',
-			'ReadContractsParameters',
-			'ReadContractsReturnType',
-			'SimulateContractParameters',
-			'SimulateContractReturnType',
-			'WriteContractParameters'
-		]
-	}
-};
+const SHARED = `${LAYER}/sharedPackages.ts`;
 
-/** What `source` imports from packages: each name as the package has it, and whether only its type */
-export function takenFromPackages(source: string): { from: string; name: string; type: boolean }[] {
-	const imports = withoutComments(source).matchAll(
-		/\bimport\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]([^'".#][^'"]*)['"]/g
+/**
+ * What `source` hands on from packages, name by name: each as the package
+ * has it, as it is handed on, and whether only its type
+ */
+export function handedOn(
+	source: string
+): { from: string; name: string; as: string; type: boolean }[] {
+	const exports = withoutComments(source).matchAll(
+		/\bexport\s+(type\s+)?\{([^}]*)\}\s*from\s*['"]([^'".#][^'"]*)['"]/g
 	);
-	return [...imports].flatMap(([, allTypes, names, from]) =>
+	return [...exports].flatMap(([, allTypes, names, from]) =>
 		names!
 			.split(',')
-			.map((name) => name.trim())
+			// A comment beside a name is no name
+			.map((name) => name.replace(/\/\/.*$/gm, '').trim())
 			.filter((name) => name !== '')
-			.map((name) => ({
-				from: from!,
-				name: name.replace(/^type\s+/, '').split(/\s+as\s+/)[0]!,
-				type: allTypes !== undefined || name.startsWith('type ')
-			}))
+			.map((name) => {
+				const [of, as = of] = name.replace(/^type\s+/, '').split(/\s+as\s+/);
+				return {
+					from: from!,
+					name: of!,
+					as: as!,
+					type: allTypes !== undefined || name.startsWith('type ')
+				};
+			})
+	);
+}
+
+/** The names `source` imports from the layer's file of shared packages */
+export function takenFromShared(source: string): string[] {
+	const imports = withoutComments(source).matchAll(
+		/\bimport\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"]\.\/sharedPackages\.js['"]/g
+	);
+	return [...imports].flatMap(([, names]) =>
+		names!
+			.split(',')
+			.map((name) => name.trim().replace(/^type\s+/, ''))
+			.filter((name) => name !== '')
 	);
 }
 
@@ -163,22 +104,31 @@ describe('outsideTheLayer (the scan itself)', () => {
 	});
 });
 
-describe('takenFromPackages (the scan itself)', () => {
-	it('names what is imported as the package has it, and tells a type from a function', () => {
+describe('handedOn and takenFromShared (the scans themselves)', () => {
+	it('names what is handed on as the package has it and as the layer does, and tells a type from a function', () => {
 		const source = [
-			"import { getBalance as sendGetBalance, type Config } from '@wagmi/core';",
-			"import type {\n\tAbi,\n\tAddress\n} from 'viem';",
-			"import { multicall } from 'viem/actions';",
-			"// import { getBlock } from '@wagmi/core';",
+			"export { getBalance as wagmiGetBalance, type Config } from '@wagmi/core';",
+			"export type {\n\tAbi,\n\t// a word on the next\n\tAddress\n} from 'viem';",
+			"export { multicall as viemMulticall } from 'viem/actions';",
+			"// export { getBlock } from '@wagmi/core';",
+			"export { config } from './config.js';"
+		].join('\n');
+		expect(handedOn(source)).toEqual([
+			{ from: '@wagmi/core', name: 'getBalance', as: 'wagmiGetBalance', type: false },
+			{ from: '@wagmi/core', name: 'Config', as: 'Config', type: true },
+			{ from: 'viem', name: 'Abi', as: 'Abi', type: true },
+			{ from: 'viem', name: 'Address', as: 'Address', type: true },
+			{ from: 'viem/actions', name: 'multicall', as: 'viemMulticall', type: false }
+		]);
+	});
+
+	it('names what a file takes from the file of shared packages, and nothing taken from elsewhere', () => {
+		const source = [
+			"import { wagmiGetBlock, type Config } from './sharedPackages.js';",
+			"import type {\n\tAbi,\n\tAddress\n} from './sharedPackages.js';",
 			"import { config } from './config.js';"
 		].join('\n');
-		expect(takenFromPackages(source)).toEqual([
-			{ from: '@wagmi/core', name: 'getBalance', type: false },
-			{ from: '@wagmi/core', name: 'Config', type: true },
-			{ from: 'viem', name: 'Abi', type: true },
-			{ from: 'viem', name: 'Address', type: true },
-			{ from: 'viem/actions', name: 'multicall', type: false }
-		]);
+		expect(takenFromShared(source)).toEqual(['wagmiGetBlock', 'Config', 'Abi', 'Address']);
 	});
 });
 
@@ -190,34 +140,43 @@ describe('the web3state layer and the app', () => {
 		expect(found).toEqual([]);
 	});
 
-	it('takes from the packages it shares with the app what the table lists, and nothing else', () => {
-		const taken: typeof TAKEN = {};
-		for (const file of sources(LAYER)) {
-			for (const { from, name, type } of takenFromPackages(readFileSync(file, 'utf8'))) {
-				const of = (taken[from] ??= { runs: [], types: [] });
-				const list = type ? of.types : of.runs;
-				if (!list.includes(name)) list.push(name);
-			}
-		}
-		for (const of of Object.values(taken)) {
-			of.runs.sort();
-			of.types.sort();
-		}
-		expect(taken).toEqual(TAKEN);
+	it('reaches the packages it shares with the app through one file: no other file of the layer names a package', () => {
+		const found = sources(LAYER)
+			.filter((file) => file !== SHARED)
+			.flatMap((file) =>
+				specifiers(readFileSync(file, 'utf8'))
+					.filter((specifier) => !specifier.startsWith('./'))
+					.map((specifier) => `${file}: ${specifier}`)
+			);
+		expect(found).toEqual([]);
 	});
 
-	// A module taken whole names nothing the table could list
-	it('imports from a package by name: no module whole, and none loaded as it is needed', () => {
-		const whole = sources(LAYER).flatMap((file) => {
-			const code = withoutComments(readFileSync(file, 'utf8'));
-			return [
-				...code.matchAll(
-					/\bimport\s+(?:type\s+)?(?:\*|\w+\s*(?:,|from))[^;]*?['"]([^'".#][^'"]*)['"]/g
-				),
-				...code.matchAll(/\bimport\s*\(\s*['"]([^'".#][^'"]*)['"]/g),
-				...code.matchAll(/\bexport\s[^;]*?\bfrom\s*['"]([^'".#][^'"]*)['"]/g)
-			].map((match) => `${file}: ${match[1]}`);
-		});
-		expect(whole).toEqual([]);
+	// A module handed on whole, or imported and used there, names nothing a
+	// reader of the file could list
+	it('hands each on by name in that file, which does nothing else: no module whole, none imported, none loaded as it is needed', () => {
+		const code = withoutComments(readFileSync(SHARED, 'utf8'));
+		const byName = [
+			...code.matchAll(/\bexport\s+(?:type\s+)?\{[^}]*\}\s*from\s*['"][^'"]+['"]\s*;/g)
+		].map(([statement]) => statement);
+		expect(byName.length).toBeGreaterThan(0);
+		expect(byName.reduce((rest, statement) => rest.replace(statement, ''), code).trim()).toBe('');
+	});
+
+	it('hands on under one name what it takes once, and nothing of one name twice', () => {
+		const handed = handedOn(readFileSync(SHARED, 'utf8'));
+		const twice = (values: string[]) =>
+			values.filter((value, index) => values.indexOf(value) !== index);
+		expect(twice(handed.map(({ as }) => as))).toEqual([]);
+		expect(twice(handed.map(({ from, name }) => `${from}: ${name}`))).toEqual([]);
+		expect(outsideTheLayer(readFileSync(SHARED, 'utf8'))).toEqual([]);
+	});
+
+	// One nothing uses any longer is no longer what the layer takes
+	it('hands on what a file of the layer takes, and nothing more', () => {
+		const handed = handedOn(readFileSync(SHARED, 'utf8')).map(({ as }) => as);
+		const taken = sources(LAYER)
+			.filter((file) => file !== SHARED)
+			.flatMap((file) => takenFromShared(readFileSync(file, 'utf8')));
+		expect([...new Set(taken)].sort()).toEqual([...handed].sort());
 	});
 });

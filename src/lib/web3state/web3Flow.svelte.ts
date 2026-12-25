@@ -14,9 +14,10 @@
 import {
 	ConnectorAccountNotFoundError,
 	ConnectorChainMismatchError,
-	ConnectorNotConnectedError
-} from '@wagmi/core';
-import type { Address, Hash } from 'viem';
+	ConnectorNotConnectedError,
+	type Address,
+	type Hash
+} from './sharedPackages.js';
 import { everyBlock } from './blockClock.js';
 import { chainMoved } from './calls.js';
 import { chainId as chainNow } from './position.js';

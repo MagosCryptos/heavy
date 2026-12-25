@@ -2,7 +2,7 @@
 // layer's own read of it (`getBytecode`, chain.ts), so at the block the other
 // reads are made at, and once for a block however many steps of a flow ask
 
-import type { Address } from 'viem';
+import type { Address } from './sharedPackages.js';
 import { getBytecode } from './chain.js';
 
 // An account delegating to a contract under EIP-7702 has code too: 0xef0100

@@ -30,42 +30,38 @@
 // further requests, without saying which call went in which.
 
 import {
-	getBalance as sendGetBalance,
-	getBytecode as sendGetBytecode,
-	getClient,
-	getTransactionCount as sendGetTransactionCount,
-	readContract as sendReadContract,
-	readContracts as sendReadContracts,
-	simulateContract as sendSimulateContract,
+	BaseError,
+	getAbiItem,
+	viemGetBalance,
+	viemGetCode,
+	viemGetTransactionCount,
+	viemMulticall,
+	wagmiGetBalance,
+	wagmiGetBytecode,
+	wagmiGetClient,
+	wagmiGetTransactionCount,
+	wagmiReadContract,
+	wagmiReadContracts,
+	wagmiSimulateContract,
+	type Abi,
+	type AbiParameter,
+	type Address,
 	type Config,
+	type ContractFunctionArgs,
+	type ContractFunctionName,
+	type ContractFunctionParameters,
 	type GetBalanceParameters,
 	type GetBalanceReturnType,
 	type GetBytecodeParameters,
 	type GetBytecodeReturnType,
+	type Hex,
 	type ReadContractParameters,
 	type ReadContractReturnType,
 	type ReadContractsParameters,
 	type ReadContractsReturnType,
 	type SimulateContractParameters,
 	type SimulateContractReturnType
-} from '@wagmi/core';
-import {
-	BaseError,
-	getAbiItem,
-	type Abi,
-	type AbiParameter,
-	type Address,
-	type ContractFunctionArgs,
-	type ContractFunctionName,
-	type ContractFunctionParameters,
-	type Hex
-} from 'viem';
-import {
-	getBalance as getBalanceOf,
-	getCode as getCodeOf,
-	getTransactionCount as getTransactionCountOf,
-	multicall
-} from 'viem/actions';
+} from './sharedPackages.js';
 import { shareCalls, type CallOutcome } from './calls.js';
 import { config as settings, wagmiConfig } from './config.js';
 import { blockLeft, chainId as chainNow, pinFor, type Block, type Pin } from './position.js';
@@ -163,7 +159,7 @@ interface AtBlock {
 // The Multicall3 a chain's calls are merged through: the client they go out
 // through, and its address
 interface Merging {
-	client: NonNullable<ReturnType<typeof getClient>>;
+	client: NonNullable<ReturnType<typeof wagmiGetClient>>;
 	chainId: number;
 	address: Address;
 }
@@ -172,7 +168,7 @@ interface Merging {
 // through it, and `none`, where the chain has none to send a batch through.
 // With no client to ask (a chain wagmi was not given) neither is said
 function multicallOf(config: Config, chainId: number) {
-	const client = getClient(config, { chainId } as Parameters<typeof getClient>[1]);
+	const client = wagmiGetClient(config, { chainId } as Parameters<typeof wagmiGetClient>[1]);
 	const address: Address | undefined = client?.chain?.contracts?.multicall3?.address;
 	const merging: Merging | null =
 		client?.batch?.multicall && address ? { client, chainId, address } : null;
@@ -281,14 +277,14 @@ async function sendMerged(
 	const confirms = settings.chain.confirmsBlock?.(chainId) !== false;
 	// Through a client that batches nothing, or viem would merge this request
 	// with another, and as one request whatever its size
-	const ended = (await multicall({ ...client, batch: undefined }, {
+	const ended = (await viemMulticall({ ...client, batch: undefined }, {
 		...at,
 		allowFailure: true,
 		batchSize: 0,
 		contracts: confirms
 			? [{ abi: GET_BLOCK_NUMBER, address, functionName: 'getBlockNumber' }, ...calls]
 			: calls
-	} as Parameters<typeof multicall>[1])) as CallOutcome<unknown>[];
+	} as Parameters<typeof viemMulticall>[1])) as CallOutcome<unknown>[];
 	if (!confirms) return ended;
 	const [said, ...answers] = ended;
 	if (said?.status !== 'success')
@@ -353,7 +349,7 @@ function eachAlone(
 	return Promise.all(
 		contracts.map((contract) =>
 			outcomeOf(
-				sendReadContract(config, {
+				wagmiReadContract(config, {
 					...scope,
 					...contract,
 					...at
@@ -373,7 +369,7 @@ function batchAlone(
 	contracts: readonly ContractFunctionParameters[],
 	at: AtBlock | Record<string, never>
 ): Promise<CallOutcome<unknown>[]> {
-	return sendReadContracts(config, {
+	return wagmiReadContracts(config, {
 		...scope,
 		...at,
 		allowFailure: true,
@@ -416,7 +412,7 @@ function routed(
 			return {
 				route: 'alone',
 				send: (at) =>
-					sendReadContract(config, { ...call, ...at } as unknown as ReadContractParameters)
+					wagmiReadContract(config, { ...call, ...at } as unknown as ReadContractParameters)
 			};
 		}
 		case 'batch': {
@@ -434,7 +430,7 @@ function routed(
 				return {
 					route: 'at the number',
 					send: (_at, block) =>
-						sendGetBalance(config, { address, chainId, blockNumber: block.number })
+						wagmiGetBalance(config, { address, chainId, blockNumber: block.number })
 				};
 			}
 			const { nativeCurrency } = config.chains.find((each) => each.id === chainId) ?? client.chain;
@@ -457,7 +453,7 @@ function routed(
 				route: 'alone',
 				send: async (at) =>
 					balance(
-						await getBalanceOf(client, { address, ...at } as Parameters<typeof getBalanceOf>[1])
+						await viemGetBalance(client, { address, ...at } as Parameters<typeof viemGetBalance>[1])
 					)
 			};
 		}
@@ -468,10 +464,10 @@ function routed(
 				return {
 					route: 'at the number',
 					send: (_at, block) =>
-						sendGetTransactionCount(config, { address, chainId, blockNumber: block.number })
+						wagmiGetTransactionCount(config, { address, chainId, blockNumber: block.number })
 				};
 			}
-			return { route: 'alone', send: (at) => getTransactionCountOf(client, { address, ...at }) };
+			return { route: 'alone', send: (at) => viemGetTransactionCount(client, { address, ...at }) };
 		}
 		case 'code': {
 			// Multicall3 has no call that says it, so it is a request of its own
@@ -480,17 +476,17 @@ function routed(
 				return {
 					route: 'at the number',
 					send: (_at, block) =>
-						sendGetBytecode(config, { address, chainId, blockNumber: block.number })
+						wagmiGetBytecode(config, { address, chainId, blockNumber: block.number })
 				};
 			}
-			return { route: 'alone', send: (at) => getCodeOf(client, { address, ...at }) };
+			return { route: 'alone', send: (at) => viemGetCode(client, { address, ...at }) };
 		}
 		case 'simulation':
 			return {
 				route: 'alone',
 				send: (at) =>
-					sendSimulateContract(config, { ...read.call, ...at } as Parameters<
-						typeof sendSimulateContract
+					wagmiSimulateContract(config, { ...read.call, ...at } as Parameters<
+						typeof wagmiSimulateContract
 					>[1])
 			};
 	}
@@ -640,7 +636,8 @@ export function readContract<
 				config,
 				pin,
 				{ kind: 'call', chainId: call.chainId, call },
-				() => sendReadContract(config, call as unknown as ReadContractParameters) as Promise<Answer>
+				() =>
+					wagmiReadContract(config, call as unknown as ReadContractParameters) as Promise<Answer>
 			)
 		}
 	]);
@@ -750,7 +747,7 @@ export function getBalance(
 					config,
 					pin,
 					{ kind: 'balance', chainId, address },
-					() => sendGetBalance(config, asked as GetBalanceParameters)
+					() => wagmiGetBalance(config, asked as GetBalanceParameters)
 				)
 			}
 		]
@@ -781,7 +778,7 @@ export function getBytecode(
 					config,
 					pin,
 					{ kind: 'code', chainId, address },
-					() => sendGetBytecode(config, asked as GetBytecodeParameters)
+					() => wagmiGetBytecode(config, asked as GetBytecodeParameters)
 				)
 			}
 		]
@@ -838,9 +835,9 @@ export function simulateRead<
 			pin,
 			{ kind: 'simulation', chainId: call.chainId, call },
 			() =>
-				sendSimulateContract(
+				wagmiSimulateContract(
 					config,
-					call as Parameters<typeof sendSimulateContract>[1]
+					call as Parameters<typeof wagmiSimulateContract>[1]
 				) as unknown as Promise<Answer>
 		);
 	if (!call.account) return send();

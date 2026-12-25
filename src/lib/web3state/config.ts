@@ -7,8 +7,7 @@
 // (`configure`), and they are read as they are used, so the order of imports
 // doesn't matter.
 
-import type { Config } from '@wagmi/core';
-import type { Abi, Address } from 'viem';
+import type { Abi, Address, Config } from './sharedPackages.js';
 import type { Web3ChainSettings } from './position.js';
 import type { Web3FlowSettings } from './web3Flow.svelte.js';
 

@@ -1,4 +1,4 @@
-import { BaseError, ContractFunctionRevertedError, InternalRpcError } from 'viem';
+import { BaseError, ContractFunctionRevertedError, InternalRpcError } from './sharedPackages.js';
 
 /**
  * The revert a failed call is, or null where something else failed. viem words

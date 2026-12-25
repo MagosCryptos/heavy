@@ -33,7 +33,7 @@
 // (`learn`), which every block learnt goes through and which settles the pin
 // in the same step: a pin that is known is known at the floor.
 
-import type { Hex } from 'viem';
+import type { Hex } from './sharedPackages.js';
 import { blockTimeOf, config } from './config.js';
 import { headOf } from './head.js';
 import { inThisTurn, thisTurn } from './turn.js';

@@ -13,7 +13,7 @@
 // shown waiting: the count that finds the chain past all it had shown sent
 // says so (`unseen`), unless the layer's own account for it.
 
-import type { Address, Hash } from 'viem';
+import type { Address, Hash } from './sharedPackages.js';
 import { hashKey } from './cache.svelte.js';
 import { chainId } from './position.js';
 

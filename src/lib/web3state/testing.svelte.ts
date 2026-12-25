@@ -4,7 +4,7 @@
 // the index does not export it, and a test imports this file. With the index
 // it is all a test of an app takes from the layer (`web3stateEntry.test.ts`).
 
-import { flushSync } from 'svelte';
+import { flushSync } from './sharedPackages.js';
 import { entries, entryFor, valueKey } from './cache.svelte.js';
 import { forgetBeats } from './blockClock.js';
 import { forgetAnswers } from './calls.js';
