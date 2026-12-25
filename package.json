@@ -2,6 +2,7 @@
 	"name": "magoscryptos",
 	"private": true,
 	"version": "0.0.1",
+	"license": "MIT",
 	"type": "module",
 	"packageManager": "bun@1.4.2",
 	"engines": {
@@ -35,6 +36,7 @@
 		"@sveltejs/mcp": "^0.1.31",
 		"@sveltejs/ts-content-mapper": "^0.2.1",
 		"@sveltejs/vite-plugin-svelte": "^7.3.3",
+		"@types/node": "^26.6.12",
 		"@vitest/coverage-v8": "^5.1.2",
 		"codeceptjs": "4.2.12",
 		"jsdom": "^31.3.0",
